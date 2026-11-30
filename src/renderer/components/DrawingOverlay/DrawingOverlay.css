@@ -19,3 +19,12 @@
 .excalidraw .sidebar-trigger__label-element {
     display: none !important;
 }
+
+/*
+ * Hide all of Excalidraw's own UI (the tool bar at the top and the large
+ * properties panel on the left). It can't be moved or collapsed and covers
+ * the top of the video, e.g. the match timer. DrawingToolbar replaces it.
+ */
+.drawing-overlay .excalidraw .layer-ui__wrapper {
+    display: none !important;
+}
