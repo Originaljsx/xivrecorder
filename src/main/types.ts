@@ -191,6 +191,8 @@ type PvpStatsTeam = {
   damageDealt?: number;
   damageTaken?: number;
   hpRestored?: number;
+  /** Seconds (team total). */
+  timeOnCrystal?: number;
 };
 
 type PvpStatsRank = {
@@ -200,11 +202,88 @@ type PvpStatsRank = {
   credit: number;
 };
 
+type PvpStatsLimitBreak = {
+  actionId: number;
+  /** Epoch ms of cast. */
+  timestamp: number;
+  /** Epoch ms of impact (absent if ghosted). */
+  effectTimestamp?: number;
+  actor: string;
+  actorWorld: string;
+  targets: string[];
+  ghosted: boolean;
+};
+
+type PvpStatsKill = {
+  timestamp: number;
+  victim: string;
+  victimWorld?: string;
+  killer?: string;
+  killerWorld?: string;
+};
+
+type PvpStatsMapEvent = {
+  timestamp: number;
+  type: string;
+};
+
+type PvpStatsProgressPoint = {
+  /** Epoch ms. */
+  t: number;
+  /** Progress percentage (0..100 for team/mid, -100..100 for crystal). */
+  p: number;
+};
+
+type PvpStatsKeyCasts = {
+  recuperate: number;
+  guard: number;
+  purify: number;
+  elixir: number;
+  sprint: number;
+  medkits: number;
+  limitBreaks: number;
+};
+
+type PvpStatsActionSummary = {
+  id: number;
+  isStatus?: boolean;
+  isMedkit?: boolean;
+  casts: number;
+  targets: number;
+  impacts: number;
+  damage: number;
+  heal: number;
+  statusHits: number;
+  statusMisses: number;
+};
+
+/**
+ * Full timeline and action analytics exported from PvpStats' `cctimeline`
+ * collection for a single Crystalline Conflict match.
+ */
+type PvpStatsTimeline = {
+  limitBreaks: PvpStatsLimitBreak[];
+  kills: PvpStatsKill[];
+  mapEvents: PvpStatsMapEvent[];
+  crystalPosition: PvpStatsProgressPoint[];
+  teamProgress: {
+    Astra?: PvpStatsProgressPoint[];
+    Umbra?: PvpStatsProgressPoint[];
+  };
+  teamMidProgress: {
+    Astra?: PvpStatsProgressPoint[];
+    Umbra?: PvpStatsProgressPoint[];
+  };
+  keyCasts: Record<string, PvpStatsKeyCasts>;
+  actions: Record<string, PvpStatsActionSummary[]>;
+};
+
 /**
  * A completed Crystalline Conflict match from PvpStats.
  */
 type PvpStatsMatch = {
   id: string;
+  timelineId?: string | null;
   dutyStart?: number;
   matchStart?: number;
   matchEnd?: number;
@@ -215,11 +294,21 @@ type PvpStatsMatch = {
   localPlayer?: string;
   localTeam?: 'Astra' | 'Umbra';
   isOvertime?: boolean;
+  isBookmarked?: boolean;
+  tags?: string;
+  dataCenter?: string | null;
   /** Seconds. */
   duration?: number;
   rankBefore?: PvpStatsRank;
   rankAfter?: PvpStatsRank;
   teams: { Astra?: PvpStatsTeam; Umbra?: PvpStatsTeam };
+  timeline?: PvpStatsTimeline;
+};
+
+type PvpStatsStatus = {
+  enabled: boolean;
+  available: boolean;
+  databasePath?: string;
 };
 
 /**
@@ -298,6 +387,7 @@ enum Pages {
   'None',
   'SceneEditor',
   'Settings',
+  'CCStats',
 }
 
 /**
@@ -393,10 +483,21 @@ enum DeathMarkers {
   ALL = 'All',
 }
 
+enum LimitBreakMarkers {
+  NONE = 'None',
+  OWN = 'Own',
+  TEAM = 'Team',
+  ALL = 'All',
+}
+
 enum MarkerColors {
   WIN = 'rgba(30, 255, 0, 1)',
   LOSS = 'rgba(255, 0, 0, 1)',
   ENCOUNTER = 'rgba(163, 53, 238, 1)',
+  LB_OWN = 'rgba(250, 204, 21, 1)',
+  LB_TEAM = 'rgba(56, 189, 248, 1)',
+  LB_ENEMY = 'rgba(251, 113, 133, 1)',
+  EVENT = 'rgba(192, 132, 252, 1)',
 }
 
 type VideoMarker = {
@@ -404,6 +505,9 @@ type VideoMarker = {
   duration: number;
   text: string;
   color: string;
+  kind?: 'death' | 'kill' | 'lb' | 'event';
+  team?: 'own' | 'friendly' | 'enemy' | 'neutral';
+  ghosted?: boolean;
 };
 
 type SliderMark = {
@@ -574,6 +678,15 @@ export {
   PvpStatsPlayer,
   PvpStatsTeam,
   PvpStatsRank,
+  PvpStatsTimeline,
+  PvpStatsLimitBreak,
+  PvpStatsKill,
+  PvpStatsMapEvent,
+  PvpStatsProgressPoint,
+  PvpStatsKeyCasts,
+  PvpStatsActionSummary,
+  PvpStatsStatus,
+  LimitBreakMarkers,
   TPreviewPosition,
   DeviceType,
   Pages,

@@ -34,6 +34,8 @@ export type ConfigurationSchema = {
   chatOverlayCropX: number;
   chatOverlayCropY: number;
   deathMarkers: number;
+  limitBreakMarkers: number;
+  matchEventMarkers: boolean;
   pushToTalk: boolean;
   pushToTalkKey: number;
   pushToTalkMouseButton: number;
@@ -229,6 +231,16 @@ export const configSchema: Record<string, any> = {
     description: Phrase.DeathMarkersDescription,
     type: 'integer',
     default: 0,
+  },
+  limitBreakMarkers: {
+    description: 'Which Limit Break markers to show on Crystalline Conflict timelines (0=None, 1=Own, 2=Team, 3=All)',
+    type: 'integer',
+    default: 3,
+  },
+  matchEventMarkers: {
+    description: 'Show match event markers (checkpoints, overtime, map hazards) on Crystalline Conflict timelines',
+    type: 'boolean',
+    default: true,
   },
   pushToTalk: {
     description: Phrase.PushToTalkDescription,

@@ -1,6 +1,12 @@
 import ElectronStore from 'electron-store';
 import { Channels } from 'main/preload';
-import { AudioSourceType, SceneItem } from 'main/types';
+import {
+  AudioSourceType,
+  PvpStatsMatch,
+  PvpStatsStatus,
+  PvpStatsTimeline,
+  SceneItem,
+} from 'main/types';
 import { ObsProperty, SceneItemPosition, SourceDimensions } from 'noobs';
 
 declare global {
@@ -74,6 +80,13 @@ declare global {
         getHardwareAcceleration(): Promise<boolean>;
         toggleManualRecording(): void;
         forceStopRecording(): void;
+
+        getPvpStatsStatus(): Promise<PvpStatsStatus>;
+        getPvpStatsMatches(forceRefresh?: boolean): Promise<PvpStatsMatch[]>;
+        getPvpStatsTimeline(
+          timelineId: string,
+        ): Promise<PvpStatsTimeline | null>;
+        backfillPvpStats(): Promise<number>;
       };
     };
   }

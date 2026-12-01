@@ -7,6 +7,7 @@ import { ffxivJobs } from 'main/constants';
 import {
   MarkerColors,
   DeathMarkers,
+  LimitBreakMarkers,
   Encoder,
   EncoderType,
   PlayerDeathType,
@@ -16,6 +17,11 @@ import {
   AudioSource,
   AppState,
 } from 'main/types';
+import {
+  findPlayerInMatch,
+  getLimitBreakName,
+  getSpecialEventLabel,
+} from './pvpStatsConstants';
 import { VideoCategory } from 'types/VideoCategory';
 import { ESupportedEncoders } from 'main/obsEnums';
 import {
@@ -203,6 +209,134 @@ const getKillMarkers = (video: RendererVideo, language: Language) => {
       });
     }
   });
+
+  return videoMarkers;
+};
+
+/**
+ * Return an array of Limit Break usage markers from PvpStats timeline data.
+ */
+const getLimitBreakMarkers = (
+  video: RendererVideo,
+  mode: LimitBreakMarkers,
+): VideoMarker[] => {
+  const videoMarkers: VideoMarker[] = [];
+  if (mode === LimitBreakMarkers.NONE) return videoMarkers;
+
+  const stats = video.pvpStats;
+  const lbs = stats?.timeline?.limitBreaks;
+  const videoStart = getVideoStartEpoch(video);
+
+  if (!stats || !lbs || lbs.length === 0 || !videoStart) {
+    return videoMarkers;
+  }
+
+  const localName = video.player?._name;
+  const localTeam = stats.localTeam;
+
+  for (const lb of lbs) {
+    const actorPlayer = findPlayerInMatch(stats, lb.actor);
+    const isOwn = Boolean(localName && lb.actor === localName);
+    const isFriendly = Boolean(
+      isOwn || (localTeam && actorPlayer?.team === localTeam),
+    );
+
+    if (mode === LimitBreakMarkers.OWN && !isOwn) continue;
+    if (mode === LimitBreakMarkers.TEAM && !isFriendly) continue;
+
+    const lbName = getLimitBreakName(lb.actionId);
+    const jobTag = actorPlayer?.job ? ` (${actorPlayer.job})` : '';
+    const targetSummary =
+      lb.targets.length > 0
+        ? ` → ${lb.targets.slice(0, 3).join(', ')}${lb.targets.length > 3 ? ` +${lb.targets.length - 3}` : ''}`
+        : '';
+    const ghostTag = lb.ghosted ? ' [ghosted]' : '';
+
+    const color = isOwn
+      ? MarkerColors.LB_OWN
+      : isFriendly
+        ? MarkerColors.LB_TEAM
+        : MarkerColors.LB_ENEMY;
+
+    const team: VideoMarker['team'] = isOwn
+      ? 'own'
+      : isFriendly
+        ? 'friendly'
+        : 'enemy';
+
+    videoMarkers.push({
+      time: toRelativeSeconds(lb.timestamp, videoStart),
+      text: `${lb.actor}${jobTag}: ${lbName}${targetSummary}${ghostTag}`,
+      color,
+      duration: 5,
+      kind: 'lb',
+      team,
+      ghosted: lb.ghosted,
+    });
+  }
+
+  return videoMarkers;
+};
+
+/**
+ * Return match milestone/map event markers (checkpoints, overtime, map hazards)
+ * from PvpStats timeline data.
+ */
+const getMatchEventMarkers = (video: RendererVideo): VideoMarker[] => {
+  const videoMarkers: VideoMarker[] = [];
+  const stats = video.pvpStats;
+  const timeline = stats?.timeline;
+  const videoStart = getVideoStartEpoch(video);
+
+  if (!stats || !timeline || !videoStart) {
+    return videoMarkers;
+  }
+
+  // Special map events (eruption, wind, parade, heatwave)
+  for (const ev of timeline.mapEvents ?? []) {
+    const label =
+      ev.type === 'SpecialEvent'
+        ? getSpecialEventLabel(stats.arena)
+        : ev.type;
+    videoMarkers.push({
+      time: toRelativeSeconds(ev.timestamp, videoStart),
+      text: label,
+      color: MarkerColors.EVENT,
+      duration: 5,
+      kind: 'event',
+      team: 'neutral',
+    });
+  }
+
+  // Checkpoint breaches (first time TeamMidProgress reaches 100%)
+  for (const teamName of ['Astra', 'Umbra'] as const) {
+    const mid = timeline.teamMidProgress?.[teamName] ?? [];
+    const breach = mid.find((pt) => pt.p >= 100);
+    if (breach) {
+      const isFriendly = stats.localTeam === teamName;
+      videoMarkers.push({
+        time: toRelativeSeconds(breach.t, videoStart),
+        text: `${teamName} breached checkpoint`,
+        color: isFriendly ? MarkerColors.LB_TEAM : MarkerColors.LB_ENEMY,
+        duration: 5,
+        kind: 'event',
+        team: isFriendly ? 'friendly' : 'enemy',
+      });
+    }
+  }
+
+  // Overtime start (5:00 into match)
+  if (stats.isOvertime && (stats.duration ?? 0) > 300) {
+    const otEpoch = (stats.matchStart ?? videoStart) + 300_000;
+    videoMarkers.push({
+      time: toRelativeSeconds(otEpoch, videoStart),
+      text: 'Overtime started',
+      color: MarkerColors.EVENT,
+      duration: 5,
+      kind: 'event',
+      team: 'neutral',
+    });
+  }
 
   return videoMarkers;
 };
@@ -480,6 +614,20 @@ const convertDeathMarkersToNum = (d: DeathMarkers) => {
   return 0;
 };
 
+const convertNumToLimitBreakMarkers = (n: number | undefined) => {
+  if (n === 3) return LimitBreakMarkers.ALL;
+  if (n === 2) return LimitBreakMarkers.TEAM;
+  if (n === 1) return LimitBreakMarkers.OWN;
+  return LimitBreakMarkers.NONE;
+};
+
+const convertLimitBreakMarkersToNum = (l: LimitBreakMarkers) => {
+  if (l === LimitBreakMarkers.ALL) return 3;
+  if (l === LimitBreakMarkers.TEAM) return 2;
+  if (l === LimitBreakMarkers.OWN) return 1;
+  return 0;
+};
+
 const getPTTKeyPressEventFromConfig = (
   config: ConfigurationSchema,
 ): PTTKeyPressEvent => {
@@ -718,9 +866,13 @@ export {
   imageSelect,
   convertNumToDeathMarkers,
   convertDeathMarkersToNum,
+  convertNumToLimitBreakMarkers,
+  convertLimitBreakMarkersToNum,
   getAllDeathMarkers,
   getOwnDeathMarkers,
   getKillMarkers,
+  getLimitBreakMarkers,
+  getMatchEventMarkers,
   isHighRes,
   getPTTKeyPressEventFromConfig,
   getManualRecordHotKeyFromConfig,

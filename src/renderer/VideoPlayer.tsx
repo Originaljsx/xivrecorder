@@ -1,6 +1,7 @@
 import {
   AppState,
   DeathMarkers,
+  LimitBreakMarkers,
   RendererVideo,
   SliderMark,
   VideoMarker,
@@ -37,8 +38,11 @@ import KillIcon from '../../assets/icon/swords.png';
 import { ExcalidrawElement } from '@excalidraw/excalidraw/dist/types/excalidraw/element/types';
 import {
   convertNumToDeathMarkers,
+  convertNumToLimitBreakMarkers,
   getAllDeathMarkers,
   getKillMarkers,
+  getLimitBreakMarkers,
+  getMatchEventMarkers,
   getOwnDeathMarkers,
   isClip,
   secToMmSs,
@@ -46,7 +50,7 @@ import {
 import { Button } from './components/Button/Button';
 import { Tooltip } from './components/Tooltip/Tooltip';
 import { DrawingOverlay } from './components/DrawingOverlay/DrawingOverlay';
-import { FolderOpen, Pencil } from 'lucide-react';
+import { BarChart3, Flag, FolderOpen, Pencil, Zap } from 'lucide-react';
 import Separator from './components/Separator/Separator';
 import { Phrase } from 'localisation/phrases';
 
@@ -57,6 +61,7 @@ interface IProps {
   config: ConfigurationSchema;
   appState: AppState;
   setAppState: React.Dispatch<React.SetStateAction<AppState>>;
+  onOpenMatchDetail?: () => void;
 }
 
 const ipc = window.electron.ipcRenderer;
@@ -89,8 +94,10 @@ const sliderBaseSx = {
 
 export interface VideoPlayerRef {
   // Exposes external seeking of the video player.
-  // For example from by clicking a timestamp in chat.
+  // For example from by clicking a timestamp in chat or the match timeline.
   seekAllPlayersTo: (seconds: number) => void;
+  /** Seek using a real UTC epoch millisecond timestamp from match metadata / PvpStats. */
+  seekToMatchEpoch: (epochMs: number) => void;
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
@@ -100,6 +107,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
     config,
     appState,
     setAppState,
+    onOpenMatchDetail,
   } = props;
 
   const { playing, multiPlayerMode, language } = appState;
@@ -123,6 +131,27 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       // Seek all players
       players.forEach((player) => player.current?.seekTo(seconds, 'seconds'));
       persistentProgress.current = seconds;
+      setProgress(seconds);
+    },
+    seekToMatchEpoch(epochMs: number) {
+      const video = videos[0];
+      if (!video) return;
+      const videoStart = video.date || video.start || 0;
+      if (!videoStart) return;
+      const actualDuration =
+        duration || players[0]?.current?.getDuration() || video.duration || 0;
+      const metaDuration = video.duration || actualDuration;
+      const bufferOffset = Math.max(0, actualDuration - metaDuration);
+      const targetSec = Math.max(
+        0,
+        Math.min(
+          actualDuration || Number.POSITIVE_INFINITY,
+          (epochMs - videoStart) / 1000 + bufferOffset,
+        ),
+      );
+      players.forEach((player) => player.current?.seekTo(targetSec, 'seconds'));
+      persistentProgress.current = targetSec;
+      setProgress(targetSec);
     },
   }));
 
@@ -247,6 +276,55 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   };
 
   /**
+   * Return a Limit Break marker appropriate for the MUI slider component.
+   */
+  const getLimitBreakMark = (marker: VideoMarker): SliderMark => {
+    const iconColor =
+      marker.team === 'own'
+        ? '#facc15' // gold for local player LB
+        : marker.team === 'friendly'
+          ? '#38bdf8' // sky blue for friendly LB
+          : '#fb7185'; // rose red for enemy LB
+
+    return {
+      value: marker.time,
+      label: (
+        <Tooltip content={marker.text}>
+          <span
+            className="inline-flex items-center justify-center"
+            style={{ opacity: marker.ghosted ? 0.55 : 1 }}
+          >
+            <Zap size={12} color={iconColor} fill={iconColor} />
+          </span>
+        </Tooltip>
+      ),
+    };
+  };
+
+  /**
+   * Return a Match Event marker (checkpoint, overtime, map hazard) for the slider.
+   */
+  const getMatchEventMark = (marker: VideoMarker): SliderMark => {
+    const iconColor =
+      marker.team === 'friendly'
+        ? '#38bdf8'
+        : marker.team === 'enemy'
+          ? '#fb7185'
+          : '#c084fc';
+
+    return {
+      value: marker.time,
+      label: (
+        <Tooltip content={marker.text}>
+          <span className="inline-flex items-center justify-center">
+            <Flag size={11} color={iconColor} fill={iconColor} />
+          </span>
+        </Tooltip>
+      ),
+    };
+  };
+
+  /**
    * Get the video timeline markers appropriate for the current video and
    * configuration.
    */
@@ -265,7 +343,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
 
     const applyOffset = (marker: VideoMarker): VideoMarker => ({
       ...marker,
-      time: marker.time + bufferOffset,
+      time: Math.max(0, Math.min(duration, marker.time + bufferOffset)),
     });
 
     const deathMarkerConfig = convertNumToDeathMarkers(config.deathMarkers);
@@ -288,6 +366,24 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
         .map(applyOffset)
         .map(getKillMark)
         .forEach((m) => marks.push(m));
+    }
+
+    // PvpStats Limit Break & match event markers (optional, when linked).
+    if (config.linkPvpStats && videos[0].pvpStats?.timeline) {
+      const lbConfig = convertNumToLimitBreakMarkers(config.limitBreakMarkers);
+      if (lbConfig !== LimitBreakMarkers.NONE) {
+        getLimitBreakMarkers(videos[0], lbConfig)
+          .map(applyOffset)
+          .map(getLimitBreakMark)
+          .forEach((m) => marks.push(m));
+      }
+
+      if (config.matchEventMarkers ?? true) {
+        getMatchEventMarkers(videos[0])
+          .map(applyOffset)
+          .map(getMatchEventMark)
+          .forEach((m) => marks.push(m));
+      }
     }
 
     return marks;
@@ -1000,6 +1096,20 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   );
 
   /**
+   * Returns the Match Detail / Scoreboard pop-up button when PvpStats data is linked.
+   */
+  const renderMatchDetailButton = () => {
+    if (!onOpenMatchDetail || !videos[0]?.pvpStats) return null;
+    return (
+      <Tooltip content="Match Scoreboard & CCStats Detail">
+        <Button variant="ghost" size="xs" onClick={onOpenMatchDetail}>
+          <BarChart3 size={19} color="#38bdf8" />
+        </Button>
+      </Tooltip>
+    );
+  };
+
+  /**
    * Returns the entire video control component.
    */
   const renderControls = () => {
@@ -1013,9 +1123,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
         {!multiPlayerMode && !clipMode && (
           <Separator className="mx-2" orientation="vertical" />
         )}
-        {!multiPlayerMode && !clipMode && (
-          <Separator className="mx-2" orientation="vertical" />
-        )}
+        {!multiPlayerMode && !clipMode && renderMatchDetailButton()}
         {!multiPlayerMode && !clipMode && renderOpenFolderButton()}
         <Separator className="mx-2" orientation="vertical" />
         {renderDrawingButton()}
@@ -1037,6 +1145,17 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
    * such events, so instead we do this.
    */
   const handleKeyDown = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
     const [primary] = players;
 
     if (!primary.current) {

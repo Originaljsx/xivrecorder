@@ -130,18 +130,48 @@ With FFXIV running and XIV Recorder configured, you can test recording by clicki
 
 ### 5. Viewing a CC recording's stats
 
-Select a Crystalline Conflict recording and open the side panel (arrow button at the top right of
-the video page). If the match was linked to PvpStats you'll see the arena, match type, win/loss,
-the Astra/Umbra crystal progress, your rank change (ranked only) and both teams' scoreboards:
-job, kills, deaths, assists, damage dealt, damage taken, healing and time on the crystal. Your
-own row is highlighted and your team is listed first.
+The CC screens copy the look and layout of the PvpStats plugin's own windows, so they should feel
+familiar if you use `/pvpstats` in game.
+
+- **Side panel:** select a Crystalline Conflict recording and open the side panel (arrow button at
+  the top right of the video page). If the match is linked to PvpStats you'll see the match header
+  (arena, queue, result, duration, Astra/Umbra progress), both rosters with ranks and job icons,
+  your rank change (ranked only) and the scoreboard with team totals. Your own row is in yellow.
+- **Match Details:** the "Match Details" button opens the full PvpStats match window, which you
+  can drag and resize. It has the same four tabs as the plugin:
+  - **Scoreboard:** sortable; right-click the header to show extra columns (per-life stats, KDA),
+    toggle team contributions and team totals.
+  - **Timeline:** every knockout, Limit Break, checkpoint breach and map event with the progress
+    at that moment. Searchable and filterable. Click a row to jump the video to that moment.
+  - **Graphs:** crystal position, team progress and checkpoint progress over time, with knockout
+    and Limit Break icons (click an icon to jump the video there).
+  - **Actions:** key casts (Recuperate, Guard, Purify, Elixir, Sprint, medkits) per player, or
+    one player's full action and status table.
+- **Timeline markers:** Limit Breaks (All / Team / Own / None) and match events (checkpoints,
+  overtime, map hazards) can be shown on the video's seek bar from the marker toggles.
+
+### 6. CC Stats page
+
+**CC Stats** in the side menu (shown while the PvpStats import is on) is a port of the PvpStats
+Crystalline Conflict Tracker, covering all matches in the PvpStats database, recorded or not:
+
+- **Filters:** queue, arena, time range, your job or role, other player (teammate/opponent/job),
+  result, duration, favorites, tags, and "recorded matches only".
+- **Matches:** your match history, 100 per page. Click a match for its Match Details window; if
+  XIV Recorder has a recording of it, the window has a button to watch it.
+- **Summary, Records, Jobs, Players, Credit:** the same tables, records and crystal credit graph
+  as the plugin. Right-click table headers in Jobs and Players to show more columns.
+
+Job, action and status icons and action names are looked up on [XIVAPI](https://v2.xivapi.com)
+(only numeric game IDs are sent) and cached. Without a connection the screens fall back to text.
+Favorites and tags are read-only: set them in the plugin.
 
 ## Supported Content
 
 | Content Type | Support |
 |---|---|
 | Crystalline Conflict (Ranked/Casual/Custom) | Yes |
-| CC scoreboard via PvpStats | Yes (optional plugin) |
+| CC scoreboard, timeline & stats via PvpStats | Yes (optional plugin) |
 | Savage Raids | Yes |
 | Ultimate Raids | Yes |
 | Normal Raids | No |
@@ -201,7 +231,9 @@ How the link works:
    3 min in case PvpStats hasn't written the match yet. Every start-up also runs a backfill over
    any CC recordings that don't have PvpStats data yet, so older videos get linked when you
    install this version or PvpStats later.
-5. **Display.** The side panel on the video page renders the `pvpStats` block as a scoreboard.
+5. **Display.** The side panel and Match Details window render the `pvpStats` block, and the
+   match timeline (knockouts, Limit Breaks, progress, action stats) is read from PvpStats'
+   timeline collection on demand. The CC Stats page reads all matches straight from the database.
 
 The link is on by default and can be disabled in Settings (**Import PvpStats results**). If
 PvpStats isn't installed or its database isn't found, XIV Recorder logs why and falls back to

@@ -34,6 +34,7 @@ import DiskClient from 'storage/DiskClient';
 import Poller from 'utils/Poller';
 import Recorder from './Recorder';
 import AsyncQueue from 'utils/AsyncQueue';
+import PvpStatsLink from './PvpStatsLink';
 
 const logDir = setupApplicationLogging();
 const appVersion = app.getVersion();
@@ -412,6 +413,25 @@ ipcMain.on('openURL', (event, args) => {
  */
 ipcMain.handle('getAllDisplays', (): OurDisplayType[] => {
   return getAvailableDisplays();
+});
+
+/**
+ * PvpStats (CCStats) plugin integration IPC handlers.
+ */
+ipcMain.handle('pvpstats:getStatus', () => {
+  return PvpStatsLink.getInstance().getStatus();
+});
+
+ipcMain.handle('pvpstats:getMatches', async (_event, forceRefresh = false) => {
+  return PvpStatsLink.getInstance().fetchAllMatches(Boolean(forceRefresh));
+});
+
+ipcMain.handle('pvpstats:getTimeline', async (_event, timelineId: string) => {
+  return PvpStatsLink.getInstance().fetchTimeline(timelineId);
+});
+
+ipcMain.handle('pvpstats:backfill', async () => {
+  return PvpStatsLink.getInstance().linkAllUnlinked();
 });
 
 /**

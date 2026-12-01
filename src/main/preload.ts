@@ -47,7 +47,11 @@ export type Channels =
   | 'reconfigureAudio'
   | 'reconfigureOverlay'
   | 'getSensibleEncoderDefault'
-  | 'getHardwareAcceleration';
+  | 'getHardwareAcceleration'
+  | 'pvpstats:getStatus'
+  | 'pvpstats:getMatches'
+  | 'pvpstats:getTimeline'
+  | 'pvpstats:backfill';
 
 contextBridge.exposeInMainWorld('electron', {
   ipcRenderer: {
@@ -207,6 +211,22 @@ contextBridge.exposeInMainWorld('electron', {
 
     forceStopRecording() {
       ipcRenderer.send('forceStopRecording');
+    },
+
+    getPvpStatsStatus() {
+      return ipcRenderer.invoke('pvpstats:getStatus');
+    },
+
+    getPvpStatsMatches(forceRefresh = false) {
+      return ipcRenderer.invoke('pvpstats:getMatches', forceRefresh);
+    },
+
+    getPvpStatsTimeline(timelineId: string) {
+      return ipcRenderer.invoke('pvpstats:getTimeline', timelineId);
+    },
+
+    backfillPvpStats() {
+      return ipcRenderer.invoke('pvpstats:backfill');
     },
   },
 });

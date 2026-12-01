@@ -120,3 +120,44 @@ describe('PvpStatsLink.apply', () => {
     expect(metadata).toEqual(copy);
   });
 });
+
+describe('PvpStatsLink.needsLinkOrUpgrade', () => {
+  it('returns true for unlinked CC recordings', () => {
+    expect(PvpStatsLink.needsLinkOrUpgrade(metadata)).toBe(true);
+  });
+
+  it('returns true for older linked CC recordings missing timeline data', () => {
+    const legacy = PvpStatsLink.apply(metadata, match);
+    expect(PvpStatsLink.needsLinkOrUpgrade(legacy)).toBe(true);
+  });
+
+  it('returns false when timeline is already attached', () => {
+    const withTimeline: PvpStatsMatch = {
+      ...match,
+      timelineId: 'tl-1',
+      timeline: {
+        limitBreaks: [],
+        kills: [],
+        mapEvents: [],
+        crystalPosition: [],
+        teamProgress: {},
+        teamMidProgress: {},
+        keyCasts: {},
+        actions: {},
+      },
+    };
+    const linked = PvpStatsLink.apply(metadata, withTimeline);
+    expect(PvpStatsLink.needsLinkOrUpgrade(linked)).toBe(false);
+  });
+
+  it('returns false when PvpStats explicitly has no timelineId', () => {
+    const noTl: PvpStatsMatch = { ...match, timelineId: null };
+    const linked = PvpStatsLink.apply(metadata, noTl);
+    expect(PvpStatsLink.needsLinkOrUpgrade(linked)).toBe(false);
+  });
+
+  it('returns false for non-CC recordings', () => {
+    const raid = { ...metadata, category: VideoCategory.Raids };
+    expect(PvpStatsLink.needsLinkOrUpgrade(raid)).toBe(false);
+  });
+});

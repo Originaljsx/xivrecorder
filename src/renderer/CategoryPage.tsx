@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   GripHorizontal,
@@ -34,6 +35,7 @@ import VideoPlayer, { VideoPlayerRef } from './VideoPlayer';
 import Label from './components/Label/Label';
 import ViewpointSelection from './components/Viewpoints/ViewpointSelection';
 import MatchStats from './MatchStats';
+import { CCMatchDetailWindow } from './components/PvpStats/CCMatchDetail';
 import useTable from './components/Tables/TableData';
 import { Tooltip } from './components/Tooltip/Tooltip';
 import DateRangePicker from './DateRangePicker';
@@ -101,6 +103,7 @@ const CategoryPage = (props: IProps) => {
   // Handle to reset the video player height.
   const resizableRef = useRef<Resizable>(null);
   const videoPlayerRef = useRef<VideoPlayerRef>(null);
+  const [matchDetailOpen, setMatchDetailOpen] = useState(false);
 
   useEffect(() => {
     const handleWindowResize = () => {
@@ -147,7 +150,7 @@ const CategoryPage = (props: IProps) => {
 
     const activeParentVideo = selectedRow
       ? selectedRow.original
-      : filteredState[0];
+      : (selectedVideos[0] ?? filteredState[0]);
 
     return (
       <div className="max-w-[500px] min-w-[500px] h-full bg-background-higher flex flex-col mx-2 gap-y-2">
@@ -178,7 +181,17 @@ const CategoryPage = (props: IProps) => {
         </div>
         {activeParentVideo.category === VideoCategory.CrystallineConflict && (
           <div className="w-full overflow-y-auto">
-            <MatchStats video={activeParentVideo} />
+            <MatchStats
+              video={activeParentVideo}
+              onOpenFullModal={
+                activeParentVideo.pvpStats
+                  ? () => setMatchDetailOpen(true)
+                  : undefined
+              }
+              onSeekToEpoch={(epochMs) =>
+                videoPlayerRef.current?.seekToMatchEpoch(epochMs)
+              }
+            />
           </div>
         )}
       </div>
@@ -217,48 +230,68 @@ const CategoryPage = (props: IProps) => {
     const selectedVideoAppVersion =
       videosToPlay.length > 1 ? undefined : videosToPlay[0].appVersion;
 
-    return (
-      <Resizable
-        ref={resizableRef}
-        defaultSize={{
-          height: `${playerHeight.current}px`,
-          width: '100%',
-        }}
-        enable={{ bottom: true }}
-        bounds="parent"
-        onResize={onResize}
-        minHeight={drawerOpen ? 500 : undefined}
-        handleStyles={{
-          bottom: {
-            width: '50%',
-            left: '25%',
-            height: '10px',
-            bottom: '-10px',
-            position: 'absolute',
-            display: 'flex',
-            justifyContent: 'center',
-          },
-        }}
-        handleComponent={{
-          bottom: <GripHorizontal />,
-        }}
-      >
-        <div className="flex h-full w-full">
-          <VideoPlayer
-            ref={videoPlayerRef}
-            key={videosToPlay.map((rv) => rv.videoName).join(', ')}
-            videos={videosToPlay}
-            categoryState={categoryState}
-            persistentProgress={persistentProgress}
-            config={config}
-            appState={appState}
-            setAppState={setAppState}
-          />
+    const activeVideoForModal = videosToPlay[0];
 
-          {drawerOpen && renderDrawerOpen(selectedVideoAppVersion)}
-          {!drawerOpen && renderDrawerClosed()}
-        </div>
-      </Resizable>
+    return (
+      <>
+        <Resizable
+          ref={resizableRef}
+          defaultSize={{
+            height: `${playerHeight.current}px`,
+            width: '100%',
+          }}
+          enable={{ bottom: true }}
+          bounds="parent"
+          onResize={onResize}
+          minHeight={drawerOpen ? 500 : undefined}
+          handleStyles={{
+            bottom: {
+              width: '50%',
+              left: '25%',
+              height: '10px',
+              bottom: '-10px',
+              position: 'absolute',
+              display: 'flex',
+              justifyContent: 'center',
+            },
+          }}
+          handleComponent={{
+            bottom: <GripHorizontal />,
+          }}
+        >
+          <div className="flex h-full w-full">
+            <VideoPlayer
+              ref={videoPlayerRef}
+              key={videosToPlay.map((rv) => rv.videoName).join(', ')}
+              videos={videosToPlay}
+              categoryState={categoryState}
+              persistentProgress={persistentProgress}
+              config={config}
+              appState={appState}
+              setAppState={setAppState}
+              onOpenMatchDetail={
+                activeVideoForModal?.pvpStats
+                  ? () => setMatchDetailOpen(true)
+                  : undefined
+              }
+            />
+
+            {drawerOpen && renderDrawerOpen(selectedVideoAppVersion)}
+            {!drawerOpen && renderDrawerClosed()}
+          </div>
+        </Resizable>
+
+        {matchDetailOpen && activeVideoForModal?.pvpStats && (
+          <CCMatchDetailWindow
+            key={activeVideoForModal.pvpStats.id}
+            match={activeVideoForModal.pvpStats}
+            onClose={() => setMatchDetailOpen(false)}
+            onSeekToEpoch={(epochMs) =>
+              videoPlayerRef.current?.seekToMatchEpoch(epochMs)
+            }
+          />
+        )}
+      </>
     );
   };
 

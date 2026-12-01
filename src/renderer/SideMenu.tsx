@@ -7,6 +7,7 @@ import {
   Shield,
   Square,
   Swords,
+  Trophy,
 } from 'lucide-react';
 import {
   ActivityStatus,
@@ -199,6 +200,20 @@ const SideMenu = (props: IProps) => {
     );
   };
 
+  const renderCCStatsTab = () => {
+    if (!config.linkPvpStats) {
+      return <></>;
+    }
+    return (
+      <Menu.Item value={Pages.CCStats} className="py-1.5">
+        <Menu.Item.Icon>
+          <Trophy />
+        </Menu.Item.Icon>
+        CC Stats
+      </Menu.Item>
+    );
+  };
+
   const handleChangeCategory = (newCategory: VideoCategory) => {
     const index = getCategoryIndex(newCategory);
     setConfigValue('selectedCategory', index);
@@ -263,6 +278,7 @@ const SideMenu = (props: IProps) => {
           <Menu.Label>
             {getLocalePhrase(language, Phrase.SettingsHeading)}
           </Menu.Label>
+          {renderCCStatsTab()}
           {renderSettingsTab()}
           {renderSceneTab()}
         </Menu>

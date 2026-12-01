@@ -51,6 +51,8 @@ export const getSettings = (): ConfigurationSchema => {
     chatOverlayCropY: getConfigValue<number>('chatOverlayCropY'),
     selectedCategory: getConfigValue<number>('selectedCategory'),
     deathMarkers: getConfigValue<number>('deathMarkers'),
+    limitBreakMarkers: getConfigValue<number>('limitBreakMarkers'),
+    matchEventMarkers: getConfigValue<boolean>('matchEventMarkers'),
     pushToTalk: getConfigValue<boolean>('pushToTalk'),
     pushToTalkKey: getConfigValue<number>('pushToTalkKey'),
     pushToTalkMouseButton: getConfigValue<number>('pushToTalkMouseButton'),

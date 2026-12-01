@@ -1,0 +1,1318 @@
+/**
+ * Port of PvpStats' CrystallineConflictMatchDetail window
+ * (Windows/Detail/CrystallineConflictMatchDetail.cs).
+ */
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Clipboard, Film } from 'lucide-react';
+import {
+  PvpStatsActionSummary,
+  PvpStatsKill,
+  PvpStatsLimitBreak,
+  PvpStatsMatch,
+  PvpStatsPlayer,
+  PvpStatsTimeline,
+} from 'main/types';
+import {
+  CC,
+  TeamName,
+  arenaName,
+  findPlayer,
+  jobOrder,
+  localDateTimeLong,
+  matchPlayers,
+  matchResult,
+  num,
+  pct,
+  playerAlias,
+  playerRankString,
+  rankString,
+  resultColor,
+  teamColor,
+  timeSpan,
+  withAlpha,
+} from './ccData';
+import { derived, teamBoard } from './ccStats';
+import {
+  ActionIcon,
+  HelpMarker,
+  Hover,
+  ImButton,
+  ImCheckbox,
+  ImColumn,
+  ImCombo,
+  ImInput,
+  ImPopup,
+  ImTabBar,
+  ImTable,
+  ImToggle,
+  ImWindow,
+  JobIcon,
+  MedkitIcon,
+} from './imgui';
+import { getAction, getStatus, useGameData } from './xivGameData';
+import {
+  getLimitBreakName,
+  getSpecialEventLabel,
+} from '../../pvpStatsConstants';
+import CCProgressGraph from './CCProgressGraph';
+
+const TEAMS: TeamName[] = ['Astra', 'Umbra'];
+const KEY_ACTIONS: [
+  number,
+  keyof NonNullable<PvpStatsTimeline['keyCasts'][string]>,
+][] = [
+  [29711, 'recuperate'],
+  [29054, 'guard'],
+  [29056, 'purify'],
+  [29055, 'elixir'],
+  [29057, 'sprint'],
+];
+/** Secondary LB hits that PvpStats folds into their parent cast. */
+const SKIPPED_LBS = new Set([29499, 29469, 29267]);
+
+type Props = {
+  match: PvpStatsMatch;
+  onSeekToEpoch?: (epochMs: number) => void;
+  onWatchVideo?: () => void;
+};
+
+type Tab = 'Scoreboard' | 'Timeline' | 'Graphs' | 'Actions';
+
+const useTimeline = (match: PvpStatsMatch) => {
+  const [tl, setTl] = useState<PvpStatsTimeline | null | undefined>(
+    match.timeline,
+  );
+  useEffect(() => {
+    let live = true;
+    setTl(match.timeline);
+    if (!match.timeline && match.timelineId) {
+      window.electron.ipcRenderer
+        .getPvpStatsTimeline(match.timelineId)
+        .then((t) => live && setTl(t))
+        .catch(() => live && setTl(null));
+    }
+    return () => {
+      live = false;
+    };
+  }, [match]);
+  return tl ?? null;
+};
+
+/* ================================================================== */
+/* Header + roster (shared with the side drawer)                       */
+/* ================================================================== */
+
+export const matchDurationSec = (match: PvpStatsMatch) =>
+  match.matchStart && match.matchEnd
+    ? (match.matchEnd - match.matchStart) / 1000
+    : match.duration;
+
+export const CCMatchHeader = ({
+  match,
+  buttons,
+  compact = false,
+}: {
+  match: PvpStatsMatch;
+  buttons?: ReactNode;
+  compact?: boolean;
+}) => {
+  const local = match.localTeam;
+  const result = matchResult(match);
+  const resultText = result === 'OTHER' ? 'UNKNOWN' : result;
+  const durationSec = matchDurationSec(match);
+  const isLocal = (p?: PvpStatsPlayer) =>
+    Boolean(p && playerAlias(p) === match.localPlayer);
+  const sortedTeam = (t: TeamName) =>
+    [...(match.teams[t]?.players ?? [])].sort(
+      (a, b) => jobOrder(a.job) - jobOrder(b.job),
+    );
+  const rankW = compact ? 70 : 90;
+  const iconSize = compact ? 20 : 24;
+
+  return (
+    <>
+      <table style={{ width: '100%', tableLayout: 'fixed' }}>
+        <tbody>
+          <tr>
+            <td>{arenaName(match.arena)}</td>
+            <td style={{ textAlign: 'center' }}>
+              <span style={{ display: 'inline-flex', gap: 4 }}>{buttons}</span>
+            </td>
+            <td style={{ textAlign: 'right' }}>
+              {localDateTimeLong(match.dutyStart)}
+            </td>
+          </tr>
+          <tr style={{ height: 5 }} />
+          <tr>
+            <td>{match.matchType ?? 'Unknown'}</td>
+            <td style={{ textAlign: 'center', color: resultColor(result) }}>
+              {resultText}
+            </td>
+            <td style={{ textAlign: 'right' }}>{timeSpan(durationSec)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table style={{ width: '100%', tableLayout: 'fixed', marginTop: 4 }}>
+        <tbody>
+          <tr>
+            {TEAMS.map((t) => (
+              <td key={t} style={{ textAlign: 'center' }}>
+                {t}
+              </td>
+            ))}
+          </tr>
+          <tr>
+            {TEAMS.map((t) => (
+              <td key={t} style={{ textAlign: 'center' }}>
+                {(match.teams[t]?.progress ?? 0).toFixed(1)}%
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+
+      <table style={{ width: '100%', borderSpacing: 0 }}>
+        <colgroup>
+          <col style={{ width: rankW }} />
+          <col />
+          <col style={{ width: 28 }} />
+          <col style={{ width: 28 }} />
+          <col />
+          <col style={{ width: rankW }} />
+        </colgroup>
+        <tbody>
+          {Array.from({
+            length: Math.max(
+              sortedTeam('Astra').length,
+              sortedTeam('Umbra').length,
+            ),
+          }).map((_, i) => {
+            const a = sortedTeam('Astra')[i];
+            const u = sortedTeam('Umbra')[i];
+            const nameColor = (p: PvpStatsPlayer) =>
+              isLocal(p) ? CC.localPlayer : teamColor(local, p.team);
+            return (
+              // eslint-disable-next-line react/no-array-index-key
+              <tr key={i} style={{ height: iconSize + 2 }}>
+                <td style={{ textAlign: 'right', paddingRight: 6 }}>
+                  {a ? playerRankString(a) : ''}
+                </td>
+                <td style={{ textAlign: 'right' }}>
+                  {a && (
+                    <Hover tip={a.world} style={{ color: nameColor(a) }}>
+                      {a.name}
+                    </Hover>
+                  )}
+                </td>
+                <td style={{ textAlign: 'right', paddingLeft: 4 }}>
+                  {a && <JobIcon job={a.job} size={iconSize} />}
+                </td>
+                <td style={{ paddingLeft: 4 }}>
+                  {u && <JobIcon job={u.job} size={iconSize} />}
+                </td>
+                <td style={{ paddingLeft: 16 }}>
+                  {u && (
+                    <Hover tip={u.world} style={{ color: nameColor(u) }}>
+                      {u.name}
+                    </Hover>
+                  )}
+                </td>
+                <td style={{ paddingLeft: 6 }}>
+                  {u ? playerRankString(u) : ''}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div style={{ height: compact ? 8 : 18 }} />
+      {(match.matchType === 'Ranked' || match.matchType === 'Unknown') &&
+        match.rankBefore &&
+        match.rankAfter && (
+          <div>
+            {rankString(match.rankBefore)} → {rankString(match.rankAfter)}
+          </div>
+        )}
+      <div style={{ height: compact ? 8 : 18 }} />
+    </>
+  );
+};
+
+/* ================================================================== */
+
+const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
+  const timeline = useTimeline(match);
+  const [tab, setTab] = useState<Tab>('Scoreboard');
+  const local = match.localTeam;
+  const start = match.matchStart ?? match.dutyStart ?? 0;
+
+  const sortedTeam = (t: TeamName) =>
+    [...(match.teams[t]?.players ?? [])].sort(
+      (a, b) => jobOrder(a.job) - jobOrder(b.job),
+    );
+
+  const isLocal = (p?: PvpStatsPlayer) =>
+    Boolean(p && playerAlias(p) === match.localPlayer);
+
+  /* ---------- names / icons for actions ---------- */
+  const actionIds = useMemo(() => {
+    const ids = new Set<number>(KEY_ACTIONS.map(([id]) => id));
+    timeline?.limitBreaks.forEach((lb) => ids.add(lb.actionId));
+    Object.values(timeline?.actions ?? {}).forEach((list) =>
+      list.forEach((a) => !a.isStatus && !a.isMedkit && ids.add(a.id)),
+    );
+    return [...ids].sort((a, b) => a - b);
+  }, [timeline]);
+  const statusIds = useMemo(() => {
+    const ids = new Set<number>();
+    Object.values(timeline?.actions ?? {}).forEach((list) =>
+      list.forEach((a) => a.isStatus && ids.add(a.id)),
+    );
+    return [...ids].sort((a, b) => a - b);
+  }, [timeline]);
+  useGameData(actionIds, statusIds);
+
+  const actionName = (id: number) =>
+    getAction(id)?.name ?? getLimitBreakName(id);
+
+  /* ---------- player rendering (DrawPlayer) ---------- */
+  const playerTag = (name?: string, highlightLocal = false) => {
+    const p = findPlayer(match, name);
+    let color = teamColor(local, p?.team);
+    if (highlightLocal && isLocal(p)) color = CC.localPlayer;
+    return (
+      <span
+        key={name}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          verticalAlign: 'middle',
+        }}
+      >
+        {p && <JobIcon job={p.job} size={20} />}
+        <span style={{ color }}>{p?.name ?? name}</span>
+      </span>
+    );
+  };
+
+  /* ---------- header ---------- */
+  const durationSec = matchDurationSec(match);
+
+  const copyCsv = () => {
+    let csv =
+      'Id,Start Time,Arena,Queue,Winner,Duration,Astra Progress,Umbra Progress,\n';
+    csv += `${match.id},${localDateTimeLong(match.dutyStart)},${arenaName(match.arena)},${
+      match.matchType ?? ''
+    },${match.winner},${timeSpan(durationSec)},${match.teams.Astra?.progress ?? ''},${
+      match.teams.Umbra?.progress ?? ''
+    },\n\n\n\n`;
+    csv +=
+      'Name,HomeWorld,Job,Team,Kills,Deaths,Assists,Damage Dealt,Damage Taken,HP Restored,Time on Crystal,\n';
+    matchPlayers(match).forEach((p) => {
+      csv += `${p.name},${p.world},${p.job},${p.team},${p.kills ?? ''},${p.deaths ?? ''},${
+        p.assists ?? ''
+      },${p.damageDealt ?? ''},${p.damageTaken ?? ''},${p.hpRestored ?? ''},${timeSpan(p.timeOnCrystal)},\n`;
+    });
+    navigator.clipboard?.writeText(csv);
+  };
+
+  /* ================================================================ */
+  /* Scoreboard                                                       */
+  /* ================================================================ */
+  const [showPct, setShowPct] = useState(false);
+  const [showTeams, setShowTeams] = useState(true);
+  const [teamFilter, setTeamFilter] = useState<Record<TeamName, boolean>>({
+    Astra: true,
+    Umbra: true,
+  });
+
+  type SbRow = {
+    key: string;
+    isTeam: boolean;
+    team: TeamName;
+    player?: PvpStatsPlayer;
+    b: ReturnType<typeof teamBoard>;
+    teamB: ReturnType<typeof teamBoard>;
+  };
+
+  const sbRows = useMemo<SbRow[]>(() => {
+    const rows: SbRow[] = [];
+    TEAMS.forEach((t) => {
+      if (!teamFilter[t]) return;
+      const tb = teamBoard(match.teams[t]);
+      if (showTeams && match.teams[t])
+        rows.push({
+          key: `team-${t}`,
+          isTeam: true,
+          team: t,
+          b: tb,
+          teamB: tb,
+        });
+    });
+    TEAMS.forEach((t) => {
+      if (!teamFilter[t]) return;
+      const tb = teamBoard(match.teams[t]);
+      (match.teams[t]?.players ?? []).forEach((p) => {
+        rows.push({
+          key: playerAlias(p),
+          isTeam: false,
+          team: t,
+          player: p,
+          teamB: tb,
+          b: {
+            kills: p.kills ?? 0,
+            deaths: p.deaths ?? 0,
+            assists: p.assists ?? 0,
+            damageDealt: p.damageDealt ?? 0,
+            damageTaken: p.damageTaken ?? 0,
+            hpRestored: p.hpRestored ?? 0,
+            timeOnCrystal: p.timeOnCrystal ?? 0,
+            killsAndAssists: (p.kills ?? 0) + (p.assists ?? 0),
+          },
+        });
+      });
+    });
+    return rows;
+  }, [match, showTeams, teamFilter]);
+
+  const sbText = (r: SbRow) =>
+    !r.isTeam && isLocal(r.player) ? CC.localPlayer : CC.white;
+
+  const statCol = (
+    id: keyof SbRow['b'],
+    header: string,
+    width: number,
+    isTime = false,
+  ): ImColumn<SbRow> => ({
+    id,
+    header,
+    width,
+    sort: (r) =>
+      showPct && !r.isTeam ? r.b[id] / (r.teamB[id] || 1) : r.b[id],
+    render: (r) => {
+      let text: string;
+      if (showPct && !r.isTeam)
+        text = pct(r.teamB[id] ? r.b[id] / r.teamB[id] : 0);
+      else text = isTime ? timeSpan(r.b[id]) : String(r.b[id]);
+      return <span style={{ color: sbText(r) }}>{text}</span>;
+    },
+  });
+
+  const derivedCol = (
+    id: keyof ReturnType<typeof derived>,
+    header: string,
+    width: number,
+    digits = 0,
+  ): ImColumn<SbRow> => ({
+    id,
+    header,
+    width,
+    defaultHide: true,
+    sort: (r) => derived(r.b)[id],
+    render: (r) => (
+      <span style={{ color: sbText(r) }}>{num(derived(r.b)[id], digits)}</span>
+    ),
+  });
+
+  const sbColumns: ImColumn<SbRow>[] = [
+    {
+      id: 'name',
+      header: 'Name',
+      align: 'left',
+      width: 120,
+      noHide: true,
+      stretch: true,
+      sort: (r) => (r.isTeam ? r.team : r.player!.name),
+      render: (r) => (
+        <span style={{ color: sbText(r) }}>
+          {r.isTeam ? r.team : r.player!.name}
+        </span>
+      ),
+    },
+    {
+      id: 'world',
+      header: 'Home World',
+      align: 'left',
+      width: 110,
+      defaultHide: true,
+      sort: (r) => r.player?.world ?? '',
+      render: (r) => (
+        <span style={{ color: sbText(r) }}>{r.player?.world ?? ''}</span>
+      ),
+    },
+    {
+      id: 'job',
+      header: 'Job',
+      align: 'center',
+      width: 50,
+      sort: (r) => jobOrder(r.player?.job),
+      render: (r) => (
+        <span style={{ color: sbText(r) }}>{r.player?.job ?? ''}</span>
+      ),
+    },
+    statCol('kills', 'Kills', 52),
+    statCol('deaths', 'Deaths', 52),
+    statCol('assists', 'Assists', 52),
+    statCol('damageDealt', 'Damage\nDealt', 65),
+    statCol('damageTaken', 'Damage\nTaken', 65),
+    statCol('hpRestored', 'HP\nRestored', 65),
+    statCol('timeOnCrystal', 'Time on\nCrystal', 60, true),
+    derivedCol('damagePerKA', 'Damage Dealt\nper Kill/Assist', 100),
+    derivedCol('damagePerLife', 'Damage Dealt\nper Life', 100),
+    derivedCol('damageTakenPerLife', 'Damage Taken\nper Life', 100),
+    derivedCol('hpRestoredPerLife', 'HP Restored\nper Life', 100),
+    derivedCol('kda', 'KDA\nRatio', 50, 2),
+  ];
+
+  const renderScoreboard = () => (
+    <div style={{ overflow: 'auto', minHeight: 0 }}>
+      <div style={{ height: 18 }} />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 20,
+          marginBottom: 6,
+          flexWrap: 'wrap',
+        }}
+      >
+        <HelpMarker text="Right-click table header to show and hide columns including extra metrics." />
+        <ImToggle
+          checked={showPct}
+          onChange={setShowPct}
+          label="Show team contributions"
+        />
+        <ImCheckbox
+          checked={showTeams}
+          onChange={setShowTeams}
+          label="Show team totals"
+        />
+        <span style={{ display: 'inline-flex', gap: 10 }}>
+          {TEAMS.map((t) => (
+            <ImCheckbox
+              key={t}
+              checked={teamFilter[t]}
+              onChange={(v) => setTeamFilter((f) => ({ ...f, [t]: v }))}
+              label={<span style={{ color: teamColor(local, t) }}>{t}</span>}
+            />
+          ))}
+        </span>
+      </div>
+      <ImTable
+        tableId="cc-scoreboard"
+        columns={sbColumns}
+        rows={sbRows}
+        rowKey={(r) => r.key}
+        pinTop={(r) => r.isTeam}
+        defaultSort={{ id: 'name', asc: true }}
+        style={{ width: '100%' }}
+        rowStyle={(r) => ({
+          background: withAlpha(
+            teamColor(local, r.team),
+            r.isTeam ? CC.teamRowAlpha : CC.playerRowAlpha,
+          ),
+        })}
+      />
+    </div>
+  );
+
+  /* ================================================================ */
+  /* Timeline                                                         */
+  /* ================================================================ */
+  const [filtersOpen, setFiltersOpen] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const [evFilter, setEvFilter] = useState({
+    map: true,
+    ko: true,
+    lb: true,
+    kills: true,
+    deaths: true,
+    lbUses: true,
+    lbAffected: true,
+  });
+  const [search, setSearch] = useState('');
+  const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
+
+  const lbTime = (lb: PvpStatsLimitBreak) =>
+    timing === 'On Impact'
+      ? (lb.effectTimestamp ?? lb.timestamp)
+      : lb.timestamp;
+
+  const describeKill = (k: PvpStatsKill): ReactNode => (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 4,
+      }}
+    >
+      {k.killer ? (
+        playerTag(k.killerWorld ? `${k.killer} ${k.killerWorld}` : k.killer)
+      ) : (
+        <span>A gentle breeze somehow</span>
+      )}
+      <span>knocked out</span>
+      {playerTag(k.victimWorld ? `${k.victim} ${k.victimWorld}` : k.victim)}
+      <span style={{ marginLeft: -4 }}>.</span>
+    </span>
+  );
+
+  const describeLb = (lb: PvpStatsLimitBreak): ReactNode => {
+    const verb = lb.ghosted
+      ? 'ghosted'
+      : timing === 'On Impact'
+        ? 'used'
+        : 'cast';
+    const [first, ...rest] = lb.targets;
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 4,
+        }}
+      >
+        {playerTag(`${lb.actor} ${lb.actorWorld}`)}
+        <span>{verb}</span>
+        <ActionIcon id={lb.actionId} size={20} />
+        <span>{actionName(lb.actionId)}</span>
+        {first && (
+          <>
+            <span>on</span>
+            {playerTag(first)}
+          </>
+        )}
+        {rest.length > 0 && (
+          <Hover
+            className="im-disabled"
+            tip={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {rest.map((n) => playerTag(n))}
+              </div>
+            }
+          >
+            +{rest.length}
+          </Hover>
+        )}
+        <span style={{ marginLeft: -4 }}>{lb.ghosted ? '...' : '.'}</span>
+      </span>
+    );
+  };
+
+  type Ev =
+    | {
+        kind: 'map';
+        t: number;
+        type: 'unchained' | 'overtime' | 'end' | 'special';
+      }
+    | { kind: 'progress'; t: number; team: TeamName }
+    | { kind: 'ko'; t: number; k: PvpStatsKill }
+    | { kind: 'lb'; t: number; lb: PvpStatsLimitBreak };
+
+  const events = useMemo<Ev[]>(() => {
+    if (!timeline) return [];
+    const evs: Ev[] = [];
+    timeline.kills.forEach((k) => evs.push({ kind: 'ko', t: k.timestamp, k }));
+    timeline.mapEvents.forEach((e) =>
+      evs.push({ kind: 'map', t: e.timestamp, type: 'special' }),
+    );
+    if ((durationSec ?? 0) > 300 && match.matchStart) {
+      evs.push({
+        kind: 'map',
+        t: match.matchStart + 300_000,
+        type: 'overtime',
+      });
+    }
+    if (match.matchEnd)
+      evs.push({ kind: 'map', t: match.matchEnd, type: 'end' });
+    if (match.matchStart)
+      evs.push({
+        kind: 'map',
+        t: match.matchStart + 20_000,
+        type: 'unchained',
+      });
+    TEAMS.forEach((t) => {
+      const breach = timeline.teamMidProgress?.[t]?.find((p) => p.p >= 100);
+      if (breach) evs.push({ kind: 'progress', t: breach.t, team: t });
+    });
+    timeline.limitBreaks
+      .filter((lb) => !SKIPPED_LBS.has(lb.actionId))
+      .forEach((lb) => evs.push({ kind: 'lb', t: lbTime(lb), lb }));
+    return evs.sort((a, b) => a.t - b.t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeline, match, timing]);
+
+  const pointsAt = (e: Ev) => {
+    const last = (arr: { t: number; p: number }[] | undefined) => {
+      if (!arr || arr.length === 0) return 0;
+      if (e.kind === 'map' && e.type === 'end') return arr[arr.length - 1].p;
+      let v = 0;
+      for (const p of arr) {
+        if (p.t <= e.t) v = p.p;
+        else break;
+      }
+      return v;
+    };
+    if (e.kind === 'map' && e.type === 'end') {
+      return {
+        crystal: last(timeline?.crystalPosition),
+        astra: match.teams.Astra?.progress ?? 0,
+        umbra: match.teams.Umbra?.progress ?? 0,
+      };
+    }
+    return {
+      crystal: last(timeline?.crystalPosition),
+      astra: last(timeline?.teamProgress?.Astra),
+      umbra: last(timeline?.teamProgress?.Umbra),
+    };
+  };
+
+  const filteredEvents = useMemo(() => {
+    const frags = search
+      .trim()
+      .split(',')
+      .map((s) => s.trim().toLowerCase());
+    const has = (s: string | undefined, f: string) =>
+      (s ?? '').toLowerCase().includes(f);
+    return events.filter((e) => {
+      if (e.kind === 'map' || e.kind === 'progress') return evFilter.map;
+      if (e.kind === 'ko') {
+        if (!evFilter.ko) return false;
+        const victim = `${e.k.victim} ${e.k.victimWorld ?? ''}`;
+        const killer = `${e.k.killer ?? ''} ${e.k.killerWorld ?? ''}`;
+        return frags.some(
+          (f) =>
+            (has(victim, f) && evFilter.deaths) ||
+            (Boolean(e.k.killer) && has(killer, f) && evFilter.kills),
+        );
+      }
+      if (!evFilter.lb) return false;
+      const actor = `${e.lb.actor} ${e.lb.actorWorld}`;
+      return frags.some(
+        (f) =>
+          (has(actor, f) && evFilter.lbUses) ||
+          (e.lb.targets.some((t) => has(t, f)) && evFilter.lbAffected) ||
+          has(actionName(e.lb.actionId), f),
+      );
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, evFilter, search]);
+
+  const renderEventText = (e: Ev): ReactNode => {
+    if (e.kind === 'ko') return describeKill(e.k);
+    if (e.kind === 'lb') return describeLb(e.lb);
+    if (e.kind === 'progress') {
+      return (
+        <span>
+          <span style={{ color: teamColor(local, e.team) }}>Team {e.team}</span>{' '}
+          has breached the checkpoint.
+        </span>
+      );
+    }
+    switch (e.type) {
+      case 'unchained':
+        return 'The crystal has been unchained.';
+      case 'overtime':
+        return 'Overtime has started.';
+      case 'special':
+        return match.arena &&
+          [
+            'VolcanicHeart',
+            'CloudNine',
+            'ClockworkCastleTown',
+            'RedSands',
+          ].includes(match.arena)
+          ? getSpecialEventLabel(match.arena)
+          : 'A special map event has occurred.';
+      default:
+        if (match.winner === 'Astra' || match.winner === 'Umbra') {
+          return (
+            <span>
+              <span style={{ color: teamColor(local, match.winner) }}>
+                Team {match.winner}
+              </span>{' '}
+              is victorious!
+            </span>
+          );
+        }
+        return 'The match has ended...';
+    }
+  };
+
+  const renderTimeline = () => {
+    const astraC = teamColor(local, 'Astra');
+    const umbraC = teamColor(local, 'Umbra');
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          flex: 1,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 6,
+          }}
+        >
+          <ImButton
+            onClick={(ev) => {
+              const r = ev.currentTarget.getBoundingClientRect();
+              setFiltersOpen({ x: r.left, y: r.bottom + 2 });
+            }}
+          >
+            Filters
+          </ImButton>
+          <ImInput
+            value={search}
+            onChange={setSearch}
+            hint="Search for players and actions..."
+            width={260}
+          />
+          <HelpMarker text="Comma separate multiple phrases." />
+          <ImCombo
+            value={timing}
+            options={['On Cast', 'On Impact'] as const}
+            onChange={setTiming}
+            width={120}
+          />
+          <span>Action timing</span>
+          <HelpMarker text="Affects the ordering of action events." />
+        </div>
+        {filtersOpen && (
+          <ImPopup
+            x={filtersOpen.x}
+            y={filtersOpen.y}
+            onClose={() => setFiltersOpen(null)}
+          >
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, auto)',
+                gap: '4px 16px',
+              }}
+            >
+              <ImCheckbox
+                checked={evFilter.map}
+                onChange={(v) => setEvFilter((f) => ({ ...f, map: v }))}
+                label="Map Events"
+              />
+              <ImCheckbox
+                checked={evFilter.ko}
+                onChange={(v) => setEvFilter((f) => ({ ...f, ko: v }))}
+                label="Knockouts"
+              />
+              <ImCheckbox
+                checked={evFilter.lb}
+                onChange={(v) => setEvFilter((f) => ({ ...f, lb: v }))}
+                label="Limit Breaks"
+              />
+              <span />
+              <span />
+              <span />
+              <ImCheckbox
+                checked={evFilter.kills}
+                onChange={(v) => setEvFilter((f) => ({ ...f, kills: v }))}
+                label="Kills"
+              />
+              <ImCheckbox
+                checked={evFilter.deaths}
+                onChange={(v) => setEvFilter((f) => ({ ...f, deaths: v }))}
+                label="Deaths"
+              />
+              <span />
+              <ImCheckbox
+                checked={evFilter.lbUses}
+                onChange={(v) => setEvFilter((f) => ({ ...f, lbUses: v }))}
+                label="Limit Break Uses"
+              />
+              <ImCheckbox
+                checked={evFilter.lbAffected}
+                onChange={(v) => setEvFilter((f) => ({ ...f, lbAffected: v }))}
+                label="Limit Break Affected"
+              />
+            </div>
+          </ImPopup>
+        )}
+        <div className="im-child" style={{ flex: 1 }}>
+          {match.dutyStart &&
+            match.matchStart &&
+            match.dutyStart >= match.matchStart && (
+              <div style={{ color: CC.red }}>
+                Timeline incomplete due to duty joined in progress.
+              </div>
+            )}
+          <table className="im-table" style={{ width: '100%' }}>
+            <colgroup>
+              <col style={{ width: 52 }} />
+              <col style={{ width: 38 }} />
+              <col style={{ width: 38 }} />
+              <col style={{ width: 38 }} />
+              <col />
+            </colgroup>
+            <tbody>
+              {filteredEvents.map((e, i) => {
+                const pts = pointsAt(e);
+                const crystalC =
+                  pts.crystal > 0
+                    ? astraC
+                    : pts.crystal < 0
+                      ? umbraC
+                      : CC.white;
+                return (
+                  <tr
+                    // eslint-disable-next-line react/no-array-index-key
+                    key={i}
+                    className={onSeekToEpoch ? 'im-row-hover' : undefined}
+                    style={{
+                      height: 26,
+                      cursor: onSeekToEpoch ? 'pointer' : undefined,
+                    }}
+                    title={
+                      onSeekToEpoch
+                        ? 'Click to jump to this moment in the recording'
+                        : undefined
+                    }
+                    onClick={
+                      onSeekToEpoch ? () => onSeekToEpoch(e.t) : undefined
+                    }
+                  >
+                    <td className="im-num">
+                      {timeSpan((e.t - start) / 1000)} :
+                    </td>
+                    <td className="im-num" style={{ color: astraC }}>
+                      {pts.astra.toFixed(1)}
+                    </td>
+                    <td className="im-num" style={{ color: crystalC }}>
+                      {Math.abs(pts.crystal).toFixed(1)}
+                    </td>
+                    <td className="im-num" style={{ color: umbraC }}>
+                      {pts.umbra.toFixed(1)}
+                    </td>
+                    <td style={{ whiteSpace: 'normal' }}>
+                      {renderEventText(e)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  /* ================================================================ */
+  /* Graphs                                                           */
+  /* ================================================================ */
+  const [koIcons, setKoIcons] = useState(true);
+  const [lbIcons, setLbIcons] = useState(true);
+
+  const renderGraphs = () => (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        flex: 1,
+      }}
+    >
+      <div style={{ display: 'flex', gap: 12, marginBottom: 6 }}>
+        <ImCheckbox checked={koIcons} onChange={setKoIcons} label="Knockouts" />
+        <ImCheckbox
+          checked={lbIcons}
+          onChange={setLbIcons}
+          label="Limit Breaks"
+        />
+      </div>
+      <div className="im-child" style={{ flex: 1 }}>
+        {timeline && (
+          <CCProgressGraph
+            match={match}
+            timeline={{
+              ...timeline,
+              limitBreaks: timeline.limitBreaks.filter(
+                (lb) => !SKIPPED_LBS.has(lb.actionId),
+              ),
+            }}
+            showKnockouts={koIcons}
+            showLimitBreaks={lbIcons}
+            lbTime={lbTime}
+            describeKill={describeKill}
+            describeLb={describeLb}
+            onSeekToEpoch={onSeekToEpoch}
+          />
+        )}
+      </div>
+    </div>
+  );
+
+  /* ================================================================ */
+  /* Actions                                                          */
+  /* ================================================================ */
+  const [source, setSource] = useState('ALL');
+  const allPlayers = useMemo(
+    () => [...sortedTeam('Astra'), ...sortedTeam('Umbra')],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [match],
+  );
+
+  const renderKeyCasts = () => (
+    <table className="im-table im-borders" style={{ width: '65%' }}>
+      <thead>
+        <tr>
+          <th />
+          {KEY_ACTIONS.map(([id]) => (
+            <th key={id} style={{ width: 32, textAlign: 'center' }}>
+              <Hover tip={actionName(id)}>
+                <ActionIcon id={id} />
+              </Hover>
+            </th>
+          ))}
+          <th style={{ width: 32, textAlign: 'center' }}>
+            <Hover tip="Medicine Kits">
+              <MedkitIcon />
+            </Hover>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {allPlayers.map((p) => {
+          const kc = timeline?.keyCasts?.[playerAlias(p)];
+          return (
+            <tr key={playerAlias(p)}>
+              <td>{playerTag(playerAlias(p), true)}</td>
+              {KEY_ACTIONS.map(([id, k]) => (
+                <td key={id} className="im-num">
+                  {kc ? kc[k] : ''}
+                </td>
+              ))}
+              <td className="im-num">{kc ? kc.medkits : ''}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+
+  const actionCols: ImColumn<PvpStatsActionSummary>[] = [
+    {
+      id: 'action',
+      header: 'Action/Status',
+      align: 'left',
+      width: 200,
+      noHide: true,
+      stretch: true,
+      sort: (a) => a.id,
+      render: (a) => {
+        let name: string;
+        let icon: ReactNode;
+        if (a.isMedkit) {
+          name = 'Medicine Kits';
+          icon = <MedkitIcon />;
+        } else if (a.isStatus) {
+          name = getStatus(a.id)?.name ?? `Status ${a.id}`;
+          icon = <ActionIcon id={a.id} status />;
+        } else {
+          name = actionName(a.id);
+          icon = <ActionIcon id={a.id} />;
+        }
+        return (
+          <Hover
+            tip={`ID: ${a.id}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            {icon}
+            {name}
+          </Hover>
+        );
+      },
+    },
+    {
+      id: 'casts',
+      header: 'Casts',
+      width: 52,
+      sort: (a) => a.casts,
+      render: (a) => a.casts,
+    },
+    {
+      id: 'targets',
+      header: 'Total\nHits',
+      width: 65,
+      sort: (a) => a.targets,
+      render: (a) => (a.isMedkit ? '' : a.targets),
+    },
+    {
+      id: 'avgTargets',
+      header: 'Average\nHits',
+      width: 65,
+      sort: (a) => (a.casts ? a.targets / a.casts : 0),
+      render: (a) =>
+        a.isMedkit || !a.casts ? '' : (a.targets / a.casts).toFixed(1),
+    },
+    {
+      id: 'damage',
+      header: 'Total\nDamage',
+      width: 65,
+      sort: (a) => a.damage,
+      render: (a) => (a.isMedkit ? '' : a.damage),
+    },
+    {
+      id: 'avgDamage',
+      header: 'Average\nDamage',
+      width: 65,
+      sort: (a) => (a.impacts ? a.damage / a.impacts : 0),
+      render: (a) =>
+        a.isMedkit || !a.impacts ? '' : Math.round(a.damage / a.impacts),
+    },
+    {
+      id: 'heal',
+      header: 'Total\nHeal',
+      width: 65,
+      sort: (a) => a.heal,
+      render: (a) => a.heal,
+    },
+    {
+      id: 'avgHeal',
+      header: 'Average\nHeal',
+      width: 65,
+      sort: (a) => (a.impacts ? a.heal / a.impacts : 0),
+      render: (a) => (a.impacts ? Math.round(a.heal / a.impacts) : ''),
+    },
+    {
+      id: 'statusHits',
+      header: 'Status\nHits',
+      width: 65,
+      sort: (a) => a.statusHits,
+      render: (a) => (a.isMedkit || a.isStatus ? '' : a.statusHits),
+    },
+    {
+      id: 'statusRate',
+      header: 'Status\nRate',
+      width: 65,
+      sort: (a) => {
+        const n = a.statusHits + a.statusMisses;
+        return n ? a.statusHits / n : -1;
+      },
+      render: (a) => {
+        const n = a.statusHits + a.statusMisses;
+        return a.isMedkit || a.isStatus || !n ? '' : pct(a.statusHits / n);
+      },
+    },
+  ];
+
+  const renderActions = () => {
+    const options = [
+      { value: 'ALL', label: 'ALL' },
+      ...allPlayers.map((p) => ({
+        value: playerAlias(p),
+        label: playerAlias(p),
+      })),
+    ];
+    const list = source === 'ALL' ? null : (timeline?.actions?.[source] ?? []);
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          flex: 1,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 6,
+          }}
+        >
+          <ImCombo
+            value={source}
+            options={options}
+            onChange={setSource}
+            width="25%"
+          />
+          <span>Source</span>
+        </div>
+        <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
+          {list === null && renderKeyCasts()}
+          {list !== null && list.length === 0 && (
+            <span className="im-disabled">No actions by actor.</span>
+          )}
+          {list !== null && list.length > 0 && (
+            <ImTable
+              tableId="cc-actions"
+              columns={actionCols}
+              rows={list}
+              rowKey={(a) =>
+                `${a.isStatus ? 's' : a.isMedkit ? 'm' : 'a'}${a.id}`
+              }
+              borders
+              defaultSort={{ id: 'casts', asc: false }}
+              style={{ width: '100%' }}
+            />
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  /* ================================================================ */
+
+  const hasPostMatch = matchPlayers(match).some((p) => p.kills !== undefined);
+  const tabs: Tab[] = timeline
+    ? [
+        'Scoreboard',
+        'Timeline',
+        'Graphs',
+        ...(Object.keys(timeline.actions ?? {}).length
+          ? (['Actions'] as Tab[])
+          : []),
+      ]
+    : ['Scoreboard'];
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        flex: 1,
+        overflow: 'hidden',
+      }}
+    >
+      <CCMatchHeader
+        match={match}
+        buttons={
+          <>
+            <ImButton icon tip="Copy CSV to clipboard" onClick={copyCsv}>
+              <Clipboard size={13} />
+            </ImButton>
+            {onWatchVideo && (
+              <ImButton icon tip="Watch recording" onClick={onWatchVideo}>
+                <Film size={13} />
+              </ImButton>
+            )}
+          </>
+        }
+      />
+      {!hasPostMatch ? (
+        <div>Post game statistics unavailable.</div>
+      ) : (
+        <>
+          {tabs.length > 1 && (
+            <ImTabBar tabs={tabs} active={tab} onChange={setTab} />
+          )}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+              flex: 1,
+            }}
+          >
+            {tab === 'Scoreboard' && renderScoreboard()}
+            {tab === 'Timeline' && renderTimeline()}
+            {tab === 'Graphs' && renderGraphs()}
+            {tab === 'Actions' && renderActions()}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+/* ================================================================== */
+/* Floating window                                                     */
+/* ================================================================== */
+
+/**
+ * "Match Details: {id}" window, floating over the app like an ImGui window:
+ * drag by the title bar, resize from the corner, Esc or ✕ to close.
+ */
+export const CCMatchDetailWindow = ({
+  match,
+  onClose,
+  onSeekToEpoch,
+  onWatchVideo,
+}: Props & { onClose: () => void }) => {
+  const [pos, setPos] = useState(() => ({
+    x: Math.max(20, (window.innerWidth - 780) / 2),
+    y: Math.max(20, (window.innerHeight - 900) / 2),
+  }));
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const move = (e: MouseEvent) => {
+      if (!drag.current) return;
+      setPos({
+        x: Math.max(
+          0,
+          Math.min(window.innerWidth - 120, e.clientX - drag.current.dx),
+        ),
+        y: Math.max(
+          0,
+          Math.min(window.innerHeight - 30, e.clientY - drag.current.dy),
+        ),
+      });
+    };
+    const up = () => {
+      drag.current = null;
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+  }, [onClose]);
+
+  return (
+    <ImWindow
+      title={`Match Details: ${match.id}`}
+      onClose={onClose}
+      onTitleMouseDown={(e) => {
+        drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
+      }}
+      style={{
+        position: 'fixed',
+        left: pos.x,
+        top: pos.y,
+        width: 780,
+        height: Math.min(900, window.innerHeight - 40),
+        minWidth: 650,
+        minHeight: 420,
+        maxWidth: '98vw',
+        maxHeight: '98vh',
+        zIndex: 50,
+        resize: 'both',
+        overflow: 'hidden',
+        boxShadow: '0 8px 30px rgba(0,0,0,0.6)',
+      }}
+    >
+      <CCMatchDetail
+        match={match}
+        onSeekToEpoch={onSeekToEpoch}
+        onWatchVideo={onWatchVideo}
+      />
+    </ImWindow>
+  );
+};
+
+export default CCMatchDetail;

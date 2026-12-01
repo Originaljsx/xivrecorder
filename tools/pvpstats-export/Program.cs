@@ -1,25 +1,52 @@
-// pvpstats-export: dumps Crystalline Conflict matches from the PvpStats
-// Dalamud plugin's LiteDB database as JSON, for XIV Recorder.
+// pvpstats-export: dumps Crystalline Conflict matches (and optional timelines)
+// from the PvpStats Dalamud plugin's LiteDB database as JSON, for XIV Recorder.
 //
-// Usage: pvpstats-export <pvpstats-config-dir> <output.json> [sinceUnixMs]
+// Usage:
+//   pvpstats-export <pvpstats-dir> <output.json> [sinceUnixMs] [--include-timelines]
+//   pvpstats-export --timeline <pvpstats-dir> <timelineId> <output.json>
 //
 // The database is copied (data.db + data-log.db) to a temp folder before
 // opening so we never contend with the plugin's own file handle, and so the
 // write-ahead log is applied to the copy rather than the live file.
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiteDB;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("usage: pvpstats-export <pvpstats-dir> <output.json> [sinceUnixMs]");
+    Console.Error.WriteLine("usage: pvpstats-export <pvpstats-dir> <output.json> [sinceUnixMs] [--include-timelines]");
+    Console.Error.WriteLine("   or: pvpstats-export --timeline <pvpstats-dir> <timelineId> <output.json>");
     return 2;
 }
 
-var dir = args[0];
-var outFile = args[1];
-long sinceMs = args.Length > 2 && long.TryParse(args[2], out var s) ? s : 0;
+bool singleTimelineMode = args[0] == "--timeline";
+if (singleTimelineMode && args.Length < 4)
+{
+    Console.Error.WriteLine("usage: pvpstats-export --timeline <pvpstats-dir> <timelineId> <output.json>");
+    return 2;
+}
+
+var dir = singleTimelineMode ? args[1] : args[0];
+var timelineIdArg = singleTimelineMode ? args[2] : null;
+var outFile = singleTimelineMode ? args[3] : args[1];
+
+long sinceMs = 0;
+bool includeTimelines = false;
+
+if (!singleTimelineMode)
+{
+    for (int i = 2; i < args.Length; i++)
+    {
+        if (args[i] == "--include-timelines")
+        {
+            includeTimelines = true;
+        }
+        else if (long.TryParse(args[i], out var parsed))
+        {
+            sinceMs = parsed;
+        }
+    }
+}
 
 var src = Path.Combine(dir, "data.db");
 if (!File.Exists(src))
@@ -40,24 +67,66 @@ try
         File.Copy(log, Path.Combine(temp, "data-log.db"));
     }
 
-    var results = new JsonArray();
+    var jsonOpts = new JsonSerializerOptions { WriteIndented = false };
 
     using (var db = new LiteDatabase($"Filename={Path.Combine(temp, "data.db")};ReadOnly=false"))
     {
+        if (singleTimelineMode)
+        {
+            var tlCol = db.GetCollection("cctimeline");
+            BsonDocument? tdoc = null;
+            if (!string.IsNullOrEmpty(timelineIdArg))
+            {
+                try
+                {
+                    tdoc = tlCol.FindById(new ObjectId(timelineIdArg));
+                }
+                catch
+                {
+                    tdoc = tlCol.FindById(timelineIdArg);
+                }
+            }
+
+            if (tdoc == null)
+            {
+                File.WriteAllText(outFile, "null");
+                Console.WriteLine("timeline not found");
+                return 0;
+            }
+
+            var timelineJson = ConvertTimeline(tdoc);
+            File.WriteAllText(outFile, timelineJson.ToJsonString(jsonOpts));
+            Console.WriteLine("exported 1 timeline");
+            return 0;
+        }
+
+        var results = new JsonArray();
         var col = db.GetCollection("ccmatch");
+        var timelines = includeTimelines ? db.GetCollection("cctimeline") : null;
+
         foreach (var doc in col.FindAll())
         {
-            var match = Convert(doc);
+            var match = ConvertMatch(doc);
             if (match == null) continue;
             var start = match["matchStart"]?.GetValue<long?>() ?? match["dutyStart"]?.GetValue<long?>() ?? 0;
             if (start < sinceMs) continue;
-            results.Add(match);
-        }
-    }
 
-    File.WriteAllText(outFile, results.ToJsonString(new JsonSerializerOptions { WriteIndented = false }));
-    Console.WriteLine($"exported {results.Count} matches");
-    return 0;
+            if (timelines != null && !doc["TimelineId"].IsNull)
+            {
+                var tdoc = timelines.FindById(doc["TimelineId"]);
+                if (tdoc != null)
+                {
+                    match["timeline"] = ConvertTimeline(tdoc);
+                }
+            }
+
+            results.Add((JsonNode)match);
+        }
+
+        File.WriteAllText(outFile, results.ToJsonString(jsonOpts));
+        Console.WriteLine($"exported {results.Count} matches");
+        return 0;
+    }
 }
 catch (Exception e)
 {
@@ -80,9 +149,19 @@ static string? Alias(BsonValue v)
     return string.IsNullOrEmpty(name) ? null : $"{name} {world}".Trim();
 }
 
-static JsonObject? Convert(BsonDocument doc)
+static (string Name, string World) AliasParts(BsonValue v)
+{
+    if (!v.IsDocument) return ("", "");
+    var d = v.AsDocument;
+    var name = d["Name"].IsString ? d["Name"].AsString : "";
+    var world = d["HomeWorld"].IsString ? d["HomeWorld"].AsString : "";
+    return (name, world);
+}
+
+static JsonObject? ConvertMatch(BsonDocument doc)
 {
     if (!doc["IsCompleted"].AsBoolean) return null;
+    if (doc["IsDeleted"].IsBoolean && doc["IsDeleted"].AsBoolean) return null;
 
     var teams = new JsonObject();
     var postTeams = doc["PostMatch"].IsDocument ? doc["PostMatch"].AsDocument["Teams"] : BsonValue.Null;
@@ -106,6 +185,8 @@ static JsonObject? Convert(BsonDocument doc)
             }
         }
 
+        double teamCrystalTime = 0;
+
         if (team.AsDocument["Players"].IsArray)
         {
             foreach (var p in team.AsDocument["Players"].AsArray)
@@ -113,13 +194,13 @@ static JsonObject? Convert(BsonDocument doc)
                 if (!p.IsDocument) continue;
                 var pd = p.AsDocument;
                 var alias = Alias(pd["Alias"]) ?? "";
-                var aliasDoc = pd["Alias"].IsDocument ? pd["Alias"].AsDocument : new BsonDocument();
+                var (pName, pWorld) = AliasParts(pd["Alias"]);
                 statsByAlias.TryGetValue(alias, out var st);
 
                 var player = new JsonObject
                 {
-                    ["name"] = aliasDoc["Name"].IsString ? aliasDoc["Name"].AsString : "",
-                    ["world"] = aliasDoc["HomeWorld"].IsString ? aliasDoc["HomeWorld"].AsString : "",
+                    ["name"] = pName,
+                    ["world"] = pWorld,
                     ["job"] = pd["Job"].IsString ? pd["Job"].AsString : "",
                     ["jobId"] = pd["ClassJobId"].IsNumber ? pd["ClassJobId"].AsInt32 : 0,
                     ["team"] = teamName,
@@ -141,10 +222,12 @@ static JsonObject? Convert(BsonDocument doc)
                     player["damageTaken"] = st["DamageTaken"].IsNumber ? st["DamageTaken"].AsInt64 : 0;
                     player["hpRestored"] = st["HPRestored"].IsNumber ? st["HPRestored"].AsInt64 : 0;
                     // TimeOnCrystal is a .NET TimeSpan (ticks, 100ns).
-                    player["timeOnCrystal"] = st["TimeOnCrystal"].IsNumber ? st["TimeOnCrystal"].AsInt64 / 10_000_000.0 : 0;
+                    var toc = st["TimeOnCrystal"].IsNumber ? st["TimeOnCrystal"].AsInt64 / 10_000_000.0 : 0;
+                    player["timeOnCrystal"] = toc;
+                    teamCrystalTime += toc;
                 }
 
-                players.Add(player);
+                players.Add((JsonNode)player);
             }
         }
 
@@ -163,6 +246,9 @@ static JsonObject? Convert(BsonDocument doc)
             t["damageDealt"] = ts["DamageDealt"].IsNumber ? ts["DamageDealt"].AsInt64 : 0;
             t["damageTaken"] = ts["DamageTaken"].IsNumber ? ts["DamageTaken"].AsInt64 : 0;
             t["hpRestored"] = ts["HPRestored"].IsNumber ? ts["HPRestored"].AsInt64 : 0;
+            t["timeOnCrystal"] = ts["TimeOnCrystal"].IsNumber
+                ? ts["TimeOnCrystal"].AsInt64 / 10_000_000.0
+                : teamCrystalTime;
         }
 
         teams[teamName] = t;
@@ -171,6 +257,7 @@ static JsonObject? Convert(BsonDocument doc)
     var o = new JsonObject
     {
         ["id"] = doc["_id"].IsObjectId ? doc["_id"].AsObjectId.ToString() : doc["_id"].ToString(),
+        ["timelineId"] = doc["TimelineId"].IsObjectId ? doc["TimelineId"].AsObjectId.ToString() : null,
         ["dutyStart"] = Ms(doc["DutyStartTime"]),
         ["matchStart"] = Ms(doc["MatchStartTime"]),
         ["matchEnd"] = Ms(doc["MatchEndTime"]),
@@ -180,6 +267,9 @@ static JsonObject? Convert(BsonDocument doc)
         ["winner"] = doc["MatchWinner"].IsString ? doc["MatchWinner"].AsString : "Unknown",
         ["localPlayer"] = Alias(doc["LocalPlayer"]),
         ["isOvertime"] = doc["IsOvertime"].IsBoolean && doc["IsOvertime"].AsBoolean,
+        ["isBookmarked"] = doc["IsBookmarked"].IsBoolean && doc["IsBookmarked"].AsBoolean,
+        ["tags"] = doc["Tags"].IsString ? doc["Tags"].AsString : "",
+        ["dataCenter"] = doc["DataCenter"].IsString ? doc["DataCenter"].AsString : null,
         ["teams"] = teams,
     };
 
@@ -216,4 +306,364 @@ static JsonObject? Convert(BsonDocument doc)
     }
 
     return o;
+}
+
+static JsonArray ConvertProgressArray(BsonValue arrVal, double divisor)
+{
+    var arr = new JsonArray();
+    if (!arrVal.IsArray) return arr;
+    foreach (var item in arrVal.AsArray)
+    {
+        if (!item.IsDocument) continue;
+        var d = item.AsDocument;
+        var ts = Ms(d["Timestamp"]);
+        if (ts == null) continue;
+        var pts = d["Points"].IsNumber ? d["Points"].AsDouble / divisor : 0.0;
+        arr.Add((JsonNode)new JsonObject
+        {
+            ["t"] = ts,
+            ["p"] = Math.Round(pts, 1),
+        });
+    }
+    return arr;
+}
+
+static JsonObject ConvertTimeline(BsonDocument tdoc)
+{
+    // Secondary LB action IDs that PvpStats folds into the primary cast.
+    const long SkyShatter = 29498;
+    const long SkyShatter2 = 29499;
+    const long TerminalTrigger = 29131;
+    const long TerminalTrigger2 = 29469;
+    const long Mesotes2 = 29267;
+    const long SouthernCross = 41498;
+    const long EverlastingFlight = 29680;
+
+    // 1. Limit Breaks (combining casts + matched impact effects)
+    var lbEffects = new List<(long ActionId, string ActorAlias, long Ts, List<string> TargetNames)>();
+    if (tdoc["LimitBreakEffects"].IsArray)
+    {
+        foreach (var item in tdoc["LimitBreakEffects"].AsArray)
+        {
+            if (!item.IsDocument) continue;
+            var d = item.AsDocument;
+            var ts = Ms(d["Timestamp"]);
+            if (ts == null || !d["ActionId"].IsNumber) continue;
+            var actionId = d["ActionId"].AsInt64;
+            var actorAlias = Alias(d["Actor"]) ?? "";
+            var targets = new List<string>();
+            if (d["PlayerTargets"].IsArray)
+            {
+                foreach (var pt in d["PlayerTargets"].AsArray)
+                {
+                    var (tn, _) = AliasParts(pt);
+                    if (!string.IsNullOrEmpty(tn)) targets.Add(tn);
+                }
+            }
+            lbEffects.Add((actionId, actorAlias, ts.Value, targets));
+        }
+    }
+
+    var lbArray = new JsonArray();
+    var lbCountByAlias = new Dictionary<string, int>();
+
+    if (tdoc["LimitBreakCasts"].IsArray)
+    {
+        foreach (var item in tdoc["LimitBreakCasts"].AsArray)
+        {
+            if (!item.IsDocument) continue;
+            var d = item.AsDocument;
+            var ts = Ms(d["Timestamp"]);
+            if (ts == null || !d["ActionId"].IsNumber) continue;
+            var actionId = d["ActionId"].AsInt64;
+            if (actionId == SkyShatter2 || actionId == TerminalTrigger2 || actionId == Mesotes2)
+                continue;
+
+            var (actorName, actorWorld) = AliasParts(d["Actor"]);
+            var actorAlias = Alias(d["Actor"]) ?? "";
+            bool includeSelf = actionId == SouthernCross || actionId == EverlastingFlight;
+
+            var affected = new List<string>();
+            void AddTarget(string name)
+            {
+                if (string.IsNullOrEmpty(name)) return;
+                if (!includeSelf && name == actorName) return;
+                if (!affected.Contains(name)) affected.Add(name);
+            }
+
+            if (d["PlayerTargets"].IsArray)
+            {
+                foreach (var pt in d["PlayerTargets"].AsArray)
+                {
+                    var (tn, _) = AliasParts(pt);
+                    AddTarget(tn);
+                }
+            }
+
+            // Find matching impact effect within 8s after cast.
+            long? effectTs = null;
+            foreach (var ef in lbEffects)
+            {
+                if (ef.ActionId == actionId && ef.ActorAlias == actorAlias &&
+                    ef.Ts >= ts.Value && (ef.Ts - ts.Value) <= 8000)
+                {
+                    effectTs = ef.Ts;
+                    foreach (var tn in ef.TargetNames) AddTarget(tn);
+                    break;
+                }
+            }
+
+            // Merge secondary impact targets for SkyShatter and TerminalTrigger.
+            if (effectTs != null && (actionId == SkyShatter || actionId == TerminalTrigger))
+            {
+                var secondaryId = actionId == SkyShatter ? SkyShatter2 : TerminalTrigger2;
+                foreach (var ef in lbEffects)
+                {
+                    if (ef.ActionId == secondaryId && ef.ActorAlias == actorAlias &&
+                        ef.Ts >= ts.Value && (ef.Ts - ts.Value) <= 8000)
+                    {
+                        foreach (var tn in ef.TargetNames) AddTarget(tn);
+                        break;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(actorAlias))
+            {
+                lbCountByAlias[actorAlias] = lbCountByAlias.GetValueOrDefault(actorAlias) + 1;
+            }
+
+            var targetJson = new JsonArray();
+            foreach (var tn in affected) targetJson.Add((JsonNode?)JsonValue.Create(tn));
+
+            var lbObj = new JsonObject
+            {
+                ["actionId"] = actionId,
+                ["timestamp"] = ts.Value,
+                ["actor"] = actorName,
+                ["actorWorld"] = actorWorld,
+                ["targets"] = targetJson,
+                ["ghosted"] = effectTs == null,
+            };
+            if (effectTs != null) lbObj["effectTimestamp"] = effectTs.Value;
+            lbArray.Add((JsonNode)lbObj);
+        }
+    }
+
+    // 2. Kills / Knockouts
+    var killsArray = new JsonArray();
+    if (tdoc["Kills"].IsArray)
+    {
+        foreach (var item in tdoc["Kills"].AsArray)
+        {
+            if (!item.IsDocument) continue;
+            var d = item.AsDocument;
+            var ts = Ms(d["Timestamp"]);
+            if (ts == null) continue;
+            var (vName, vWorld) = AliasParts(d["Victim"]);
+            var (kName, kWorld) = AliasParts(d["CreditedKiller"]);
+            var ko = new JsonObject
+            {
+                ["timestamp"] = ts.Value,
+                ["victim"] = vName,
+                ["victimWorld"] = vWorld,
+            };
+            if (!string.IsNullOrEmpty(kName))
+            {
+                ko["killer"] = kName;
+                ko["killerWorld"] = kWorld;
+            }
+            killsArray.Add((JsonNode)ko);
+        }
+    }
+
+    // 3. Map events
+    var mapEventsArray = new JsonArray();
+    if (tdoc["MapEvents"].IsArray)
+    {
+        foreach (var item in tdoc["MapEvents"].AsArray)
+        {
+            if (!item.IsDocument) continue;
+            var d = item.AsDocument;
+            var ts = Ms(d["Timestamp"]);
+            if (ts == null) continue;
+            mapEventsArray.Add((JsonNode)new JsonObject
+            {
+                ["timestamp"] = ts.Value,
+                ["type"] = d["Type"].IsString ? d["Type"].AsString : d["Type"].ToString(),
+            });
+        }
+    }
+
+    // 4. Crystal & team progress graphs
+    var crystalPos = ConvertProgressArray(tdoc["CrystalPosition"], 10.0);
+
+    var teamProgress = new JsonObject();
+    if (tdoc["TeamProgress"].IsDocument)
+    {
+        foreach (var teamName in new[] { "Astra", "Umbra" })
+        {
+            teamProgress[teamName] = ConvertProgressArray(tdoc["TeamProgress"].AsDocument[teamName], 10.0);
+        }
+    }
+
+    var teamMidProgress = new JsonObject();
+    if (tdoc["TeamMidProgress"].IsDocument)
+    {
+        foreach (var teamName in new[] { "Astra", "Umbra" })
+        {
+            teamMidProgress[teamName] = ConvertProgressArray(tdoc["TeamMidProgress"].AsDocument[teamName], 1.0);
+        }
+    }
+
+    // 5. Key casts & per-player action analytics
+    var keyCastsObj = new JsonObject();
+    var actionsObj = new JsonObject();
+    var medkitsByAlias = new Dictionary<string, (int Impacts, long Heal)>();
+
+    if (tdoc["PlayerMedkitAnalytics"].IsDocument)
+    {
+        foreach (var kv in tdoc["PlayerMedkitAnalytics"].AsDocument)
+        {
+            if (!kv.Value.IsDocument) continue;
+            var md = kv.Value.AsDocument;
+            var imp = md["Impacts"].IsNumber ? md["Impacts"].AsInt32 : 0;
+            var heal = md["Heal"].IsNumber ? md["Heal"].AsInt64 : 0;
+            medkitsByAlias[kv.Key] = (imp, heal);
+        }
+    }
+
+    void SummarizeTargetedMap(BsonValue mapVal, bool isStatus)
+    {
+        if (!mapVal.IsDocument) return;
+        foreach (var playerKv in mapVal.AsDocument)
+        {
+            var playerAlias = playerKv.Key;
+            if (!playerKv.Value.IsDocument) continue;
+
+            if (actionsObj[playerAlias] is not JsonArray list)
+            {
+                list = new JsonArray();
+                actionsObj[playerAlias] = list;
+            }
+
+            foreach (var actionKv in playerKv.Value.AsDocument)
+            {
+                if (!uint.TryParse(actionKv.Key, out var actionId)) continue;
+                if (!actionKv.Value.IsDocument) continue;
+                var tad = actionKv.Value.AsDocument;
+
+                int casts = tad["Casts"].IsNumber ? tad["Casts"].AsInt32 : 0;
+                int targets = tad["Targets"].IsNumber ? tad["Targets"].AsInt32 : 0;
+                int impacts = 0;
+                int statusHits = 0;
+                int statusMisses = 0;
+                long damage = 0;
+                long heal = 0;
+
+                foreach (var targetMapKey in new[] { "PlayerAnalytics", "NameIdAnalytics" })
+                {
+                    if (!tad[targetMapKey].IsDocument) continue;
+                    foreach (var tkv in tad[targetMapKey].AsDocument)
+                    {
+                        if (!tkv.Value.IsDocument) continue;
+                        var aa = tkv.Value.AsDocument;
+                        impacts += aa["Impacts"].IsNumber ? aa["Impacts"].AsInt32 : 0;
+                        statusHits += aa["StatusHits"].IsNumber ? aa["StatusHits"].AsInt32 : 0;
+                        statusMisses += aa["StatusMisses"].IsNumber ? aa["StatusMisses"].AsInt32 : 0;
+                        var dmg = aa["Damage"].IsNumber ? aa["Damage"].AsInt64 : 0;
+                        // Subtract self-reflect damage to match PvpStats.
+                        if (!(targetMapKey == "PlayerAnalytics" && tkv.Key == playerAlias && !isStatus))
+                        {
+                            damage += dmg;
+                        }
+                        heal += aa["Heal"].IsNumber ? aa["Heal"].AsInt64 : 0;
+                    }
+                }
+
+                var row = new JsonObject
+                {
+                    ["id"] = actionId,
+                    ["casts"] = casts,
+                    ["targets"] = targets,
+                    ["impacts"] = impacts,
+                    ["damage"] = damage,
+                    ["heal"] = heal,
+                    ["statusHits"] = statusHits,
+                    ["statusMisses"] = statusMisses,
+                };
+                if (isStatus) row["isStatus"] = true;
+                list.Add((JsonNode)row);
+            }
+        }
+    }
+
+    SummarizeTargetedMap(tdoc["PlayerTargetedActionAnalytics"], false);
+    SummarizeTargetedMap(tdoc["PlayerTargetedStatusAnalytics"], true);
+
+    // Add medkits into actions and build per-player keyCasts summary
+    var allPlayerAliases = new HashSet<string>(actionsObj.Select(kv => kv.Key));
+    foreach (var k in medkitsByAlias.Keys) allPlayerAliases.Add(k);
+    foreach (var k in lbCountByAlias.Keys) allPlayerAliases.Add(k);
+
+    foreach (var alias in allPlayerAliases)
+    {
+        if (medkitsByAlias.TryGetValue(alias, out var mk) && mk.Impacts > 0)
+        {
+            if (actionsObj[alias] is not JsonArray list)
+            {
+                list = new JsonArray();
+                actionsObj[alias] = list;
+            }
+            list.Add((JsonNode)new JsonObject
+            {
+                ["id"] = 3000001,
+                ["isMedkit"] = true,
+                ["casts"] = mk.Impacts,
+                ["targets"] = mk.Impacts,
+                ["impacts"] = mk.Impacts,
+                ["damage"] = 0,
+                ["heal"] = mk.Heal,
+                ["statusHits"] = 0,
+                ["statusMisses"] = 0,
+            });
+        }
+
+        int GetCasts(uint id)
+        {
+            if (actionsObj[alias] is not JsonArray list) return 0;
+            foreach (var node in list)
+            {
+                if (node?["isStatus"] == null && node?["isMedkit"] == null &&
+                    node?["id"]?.GetValue<uint>() == id)
+                {
+                    return node["casts"]?.GetValue<int>() ?? 0;
+                }
+            }
+            return 0;
+        }
+
+        keyCastsObj[alias] = new JsonObject
+        {
+            ["recuperate"] = GetCasts(29711),
+            ["guard"] = GetCasts(29054),
+            ["purify"] = GetCasts(29056),
+            ["elixir"] = GetCasts(29055),
+            ["sprint"] = GetCasts(29057),
+            ["medkits"] = medkitsByAlias.TryGetValue(alias, out var mk2) ? mk2.Impacts : 0,
+            ["limitBreaks"] = lbCountByAlias.GetValueOrDefault(alias),
+        };
+    }
+
+    return new JsonObject
+    {
+        ["limitBreaks"] = lbArray,
+        ["kills"] = killsArray,
+        ["mapEvents"] = mapEventsArray,
+        ["crystalPosition"] = crystalPos,
+        ["teamProgress"] = teamProgress,
+        ["teamMidProgress"] = teamMidProgress,
+        ["keyCasts"] = keyCastsObj,
+        ["actions"] = actionsObj,
+    };
 }

@@ -5,6 +5,7 @@ import { ConfigurationSchema } from 'config/configSchema';
 import SceneEditor from './SceneEditor';
 import SettingsPage from './SettingsPage';
 import CategoryPage from './CategoryPage';
+import CCStatsPage from './CCStatsPage';
 
 interface IProps {
   recorderStatus: RecStatus;
@@ -72,10 +73,22 @@ const Layout = (props: IProps) => {
     );
   };
 
+  const renderCCStatsPage = () => {
+    return (
+      <CCStatsPage
+        videoState={videoState}
+        appState={appState}
+        setAppState={setAppState}
+        persistentProgress={persistentProgress}
+      />
+    );
+  };
+
   return (
     <>
       {page === Pages.Settings && renderSettingsPage()}
       {page === Pages.SceneEditor && renderSceneEditor()}
+      {page === Pages.CCStats && renderCCStatsPage()}
       {page === Pages.None && renderCategoryPage()}
     </>
   );
