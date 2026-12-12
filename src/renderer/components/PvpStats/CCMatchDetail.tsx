@@ -5,6 +5,7 @@
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Film } from 'lucide-react';
 import {
+  CCLogDeath,
   PvpStatsActionSummary,
   PvpStatsKill,
   PvpStatsLimitBreak,
@@ -55,6 +56,19 @@ import {
   getSpecialEventLabel,
 } from '../../pvpStatsConstants';
 import CCProgressGraph from './CCProgressGraph';
+import CCReplayTab from './replay/CCReplayTab';
+import {
+  DeathAgg,
+  GUARD_ACTION_ID,
+  RECUPERATE_MP,
+  addDeath,
+  alignLogDeaths,
+  avgMp,
+  guardLeft,
+  guardReady,
+  newDeathAgg,
+  useLogDeaths,
+} from './ccLogDeaths';
 
 const TEAMS: TeamName[] = ['Astra', 'Umbra'];
 const KEY_ACTIONS: [
@@ -67,6 +81,12 @@ const KEY_ACTIONS: [
   [29055, 'elixir'],
   [29057, 'sprint'],
 ];
+const LOG_NOTE =
+  'MP and Guard at each knockout come from your IINACT log, not PvpStats ' +
+  '(its snapshot is taken after death, when MP is already 0). MP is the ' +
+  'last value seen while the player was still alive; orange means at least ' +
+  'one Recuperate (2,500 MP) went unused. A faded Guard icon means Guard was ' +
+  'still on its 30s cooldown.';
 /** Secondary LB hits that PvpStats folds into their parent cast. */
 const SKIPPED_LBS = new Set([29499, 29469, 29267]);
 
@@ -74,9 +94,11 @@ type Props = {
   match: PvpStatsMatch;
   onSeekToEpoch?: (epochMs: number) => void;
   onWatchVideo?: () => void;
+  /** Asks the host window for more room (the Replay tab needs it). */
+  onWantWide?: () => void;
 };
 
-type Tab = 'Scoreboard' | 'Timeline' | 'Graphs' | 'Actions';
+type Tab = 'Scoreboard' | 'Timeline' | 'Graphs' | 'Actions' | 'Replay';
 
 const useTimeline = (match: PvpStatsMatch) => {
   const [tl, setTl] = useState<PvpStatsTimeline | null | undefined>(
@@ -241,9 +263,30 @@ export const CCMatchHeader = ({
 
 /* ================================================================== */
 
-const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
+const CCMatchDetail = ({
+  match,
+  onSeekToEpoch,
+  onWatchVideo,
+  onWantWide,
+}: Props) => {
   const timeline = useTimeline(match);
   const [tab, setTab] = useState<Tab>('Scoreboard');
+  const logDeaths = useLogDeaths(useMemo(() => [match], [match]));
+  const logList = logDeaths?.[match.id];
+  /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
+  const koLog = useMemo(
+    () => alignLogDeaths(timeline?.kills ?? [], logList ?? []),
+    [timeline, logList],
+  );
+  /** Per character name, over the knockouts found in the log. */
+  const deathAggs = useMemo(() => {
+    const m = new Map<string, DeathAgg>();
+    koLog.forEach((d) => {
+      if (!m.has(d.name)) m.set(d.name, newDeathAgg());
+      addDeath(m.get(d.name)!, d);
+    });
+    return m;
+  }, [koLog]);
   const local = match.localTeam;
   const start = match.matchStart ?? match.dutyStart ?? 0;
 
@@ -335,6 +378,8 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
     player?: PvpStatsPlayer;
     b: ReturnType<typeof teamBoard>;
     teamB: ReturnType<typeof teamBoard>;
+    /** Knockouts found in the IINACT log (MP / Guard at death). */
+    da?: DeathAgg;
   };
 
   const sbRows = useMemo<SbRow[]>(() => {
@@ -342,6 +387,15 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
     TEAMS.forEach((t) => {
       if (!teamFilter[t]) return;
       const tb = teamBoard(match.teams[t]);
+      let teamDa: DeathAgg | undefined;
+      (match.teams[t]?.players ?? []).forEach((p) => {
+        const a = deathAggs.get(p.name);
+        if (!a) return;
+        teamDa = teamDa ?? newDeathAgg();
+        (Object.keys(a) as (keyof DeathAgg)[]).forEach((k) => {
+          teamDa![k] += a[k];
+        });
+      });
       if (showTeams && match.teams[t])
         rows.push({
           key: `team-${t}`,
@@ -349,6 +403,7 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
           team: t,
           b: tb,
           teamB: tb,
+          da: teamDa,
         });
     });
     TEAMS.forEach((t) => {
@@ -361,6 +416,7 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
           team: t,
           player: p,
           teamB: tb,
+          da: deathAggs.get(p.name),
           b: {
             kills: p.kills ?? 0,
             deaths: p.deaths ?? 0,
@@ -375,7 +431,7 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
       });
     });
     return rows;
-  }, [match, showTeams, teamFilter]);
+  }, [match, showTeams, teamFilter, deathAggs]);
 
   const sbText = (r: SbRow) =>
     !r.isTeam && isLocal(r.player) ? CC.localPlayer : CC.white;
@@ -464,6 +520,36 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
     derivedCol('damageTakenPerLife', 'Damage Taken\nper Life', 100),
     derivedCol('hpRestoredPerLife', 'HP Restored\nper Life', 100),
     derivedCol('kda', 'KDA\nRatio', 50, 2),
+    {
+      id: 'mpOnDeath',
+      header: 'Avg. MP\non Death',
+      width: 70,
+      sort: (r) => (r.da ? avgMp(r.da) || 0 : -1),
+      render: (r) =>
+        r.da && r.da.mpDeaths ? (
+          <Hover
+            tip={`${r.da.recuperate} of ${r.da.mpDeaths} knockouts with enough MP left for a Recuperate.`}
+          >
+            <span style={{ color: sbText(r) }}>{num(avgMp(r.da))}</span>
+          </Hover>
+        ) : (
+          ''
+        ),
+    },
+    {
+      id: 'guardOnDeath',
+      header: 'Guard Ready\non Death',
+      width: 80,
+      sort: (r) => (r.da && r.da.deaths ? r.da.guardReady / r.da.deaths : -1),
+      render: (r) =>
+        r.da && r.da.deaths ? (
+          <span style={{ color: sbText(r) }}>
+            {r.da.guardReady} / {r.da.deaths}
+          </span>
+        ) : (
+          ''
+        ),
+    },
   ];
 
   const renderScoreboard = () => (
@@ -478,7 +564,9 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
           flexWrap: 'wrap',
         }}
       >
-        <HelpMarker text="Right-click table header to show and hide columns including extra metrics." />
+        <HelpMarker
+          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}`}
+        />
         <ImToggle
           checked={showPct}
           onChange={setShowPct}
@@ -542,6 +630,48 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
       ? (lb.effectTimestamp ?? lb.timestamp)
       : lb.timestamp;
 
+  /** "4,500 MP [Guard]" after a knockout, from the IINACT log. */
+  const koDetail = (d: CCLogDeath): ReactNode => {
+    const recups = Math.floor((d.mp ?? 0) / RECUPERATE_MP);
+    const ready = guardReady(d);
+    const left = Math.ceil(guardLeft(d));
+    let guardTip = 'Guard was ready.';
+    if (!ready) {
+      guardTip =
+        (d.guardAgo ?? 0) < 4
+          ? `Guard was used ${d.guardAgo}s before the knockout.`
+          : `Guard was on cooldown: ${left}s left (used ${d.guardAgo}s before the knockout).`;
+    }
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          marginLeft: 6,
+        }}
+      >
+        {d.mp !== undefined && (
+          <Hover tip={`MP when knocked out: ${num(d.mp)} / 10,000.`}>
+            <span style={{ color: recups > 0 ? CC.orange : CC.grey3 }}>
+              {num(d.mp)} MP
+            </span>
+          </Hover>
+        )}
+        <Hover tip={guardTip}>
+          <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}
+          >
+            <span style={{ opacity: ready ? 1 : 0.3, display: 'inline-flex' }}>
+              <ActionIcon id={GUARD_ACTION_ID} size={18} />
+            </span>
+            {!ready && <span className="im-disabled">{left}s</span>}
+          </span>
+        </Hover>
+      </span>
+    );
+  };
+
   const describeKill = (k: PvpStatsKill): ReactNode => (
     <span
       style={{
@@ -559,6 +689,7 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
       <span>knocked out</span>
       {playerTag(k.victimWorld ? `${k.victim} ${k.victimWorld}` : k.victim)}
       <span style={{ marginLeft: -4 }}>.</span>
+      {koLog.has(k) && koDetail(koLog.get(k)!)}
     </span>
   );
 
@@ -788,6 +919,14 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
           />
           <span>Action timing</span>
           <HelpMarker text="Affects the ordering of action events." />
+          <span className="im-disabled" style={{ marginLeft: 'auto' }}>
+            {logDeaths === undefined
+              ? 'Reading IINACT log...'
+              : logList
+                ? ''
+                : 'No IINACT log for this match'}
+          </span>
+          <HelpMarker text={LOG_NOTE} />
         </div>
         {filtersOpen && (
           <ImPopup
@@ -1179,8 +1318,9 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
         ...(Object.keys(timeline.actions ?? {}).length
           ? (['Actions'] as Tab[])
           : []),
+        'Replay',
       ]
-    : ['Scoreboard'];
+    : ['Scoreboard', 'Replay'];
 
   return (
     <div
@@ -1212,7 +1352,14 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
       ) : (
         <>
           {tabs.length > 1 && (
-            <ImTabBar tabs={tabs} active={tab} onChange={setTab} />
+            <ImTabBar
+              tabs={tabs}
+              active={tab}
+              onChange={(t) => {
+                setTab(t);
+                if (t === 'Replay') onWantWide?.();
+              }}
+            />
           )}
           <div
             style={{
@@ -1226,6 +1373,13 @@ const CCMatchDetail = ({ match, onSeekToEpoch, onWatchVideo }: Props) => {
             {tab === 'Timeline' && renderTimeline()}
             {tab === 'Graphs' && renderGraphs()}
             {tab === 'Actions' && renderActions()}
+            {tab === 'Replay' && (
+              <CCReplayTab
+                match={match}
+                timeline={timeline}
+                onSeekToEpoch={onSeekToEpoch}
+              />
+            )}
           </div>
         </>
       )}
@@ -1252,6 +1406,16 @@ export const CCMatchDetailWindow = ({
     y: Math.max(20, (window.innerHeight - 900) / 2),
   }));
   const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const [width, setWidth] = useState(780);
+  const widen = () => {
+    const w = Math.min(1280, window.innerWidth - 40);
+    if (w <= width) return;
+    setWidth(w);
+    setPos((p) => ({
+      ...p,
+      x: Math.max(10, Math.min(p.x, window.innerWidth - w - 20)),
+    }));
+  };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -1294,7 +1458,7 @@ export const CCMatchDetailWindow = ({
         position: 'fixed',
         left: pos.x,
         top: pos.y,
-        width: 780,
+        width,
         height: Math.min(900, window.innerHeight - 40),
         minWidth: 650,
         minHeight: 420,
@@ -1310,6 +1474,7 @@ export const CCMatchDetailWindow = ({
         match={match}
         onSeekToEpoch={onSeekToEpoch}
         onWatchVideo={onWatchVideo}
+        onWantWide={widen}
       />
     </ImWindow>
   );

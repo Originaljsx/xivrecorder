@@ -1,0 +1,210 @@
+import { CCReplay, PvpStatsMatch } from '../../main/types';
+import {
+  buildModel,
+  buildTerrain,
+  firstEventAt,
+  heightAt,
+  matchClock,
+  newActorState,
+  sampleActor,
+  sampleIndex,
+  samplePosition,
+  spansAt,
+} from '../../renderer/components/PvpStats/replay/replayModel';
+
+const replay: CCReplay = {
+  v: 1,
+  zone: 1138,
+  zoneName: 'the Red Sands',
+  t0: 1_000_000,
+  length: 60_000,
+  start: 10_000,
+  end: 50_000,
+  actors: [
+    {
+      id: '10000001',
+      name: 'Alice Aa',
+      kind: 'player',
+      job: 23,
+      // Walks east, stands still for 10s, steps north, then respawns far away.
+      pos: [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1000,
+        10,
+        0,
+        1,
+        0,
+        11_000,
+        10,
+        -4,
+        3,
+        Math.PI,
+        12_000,
+        90,
+        0,
+        9,
+        0,
+      ],
+      vit: [
+        0, 60000, 60000, 10000, 5000, 0, 60000, 2500, 12_000, 60000, 60000,
+        10000,
+      ],
+      tgt: [2000, 1, 4000, -1],
+    },
+    {
+      id: '10000002',
+      name: 'Bob Bb',
+      kind: 'player',
+      pos: [0, 50, 50, 2, 0],
+      vit: [0, 55000, 55000, 10000],
+      tgt: [],
+    },
+    {
+      id: '40000001',
+      name: 'Tactical Crystal',
+      kind: 'crystal',
+      pos: [0, 0, 0, 1.5, 0],
+      vit: [],
+      tgt: [],
+    },
+  ],
+  events: [
+    { t: 1000, k: 's', s: 0, id: 3054, n: 'Guard', g: 0, d: 4 },
+    { t: 2000, k: 'c', s: 1, id: 100, n: 'Fall Malefic', g: 0, d: 1.5 },
+    { t: 2500, k: 'x', s: 1 },
+    { t: 3000, k: 'r', s: 0, id: 3054 },
+    { t: 3500, k: 's', s: 0, id: 9, n: 'Sprint', g: 0, d: 10 },
+    { t: 4000, k: 'a', s: 1, id: 101, n: 'Hit', g: [[0, 9000, 1]] },
+    { t: 5000, k: 'd', s: 0, g: 1 },
+  ],
+};
+
+const match = {
+  id: 'm',
+  matchStart: 1_008_000,
+  winner: 'Astra',
+  localPlayer: 'Alice Aa World',
+  localTeam: 'Astra',
+  teams: {
+    Astra: {
+      progress: 100,
+      players: [
+        {
+          name: 'Alice Aa',
+          world: 'World',
+          job: 'BRD',
+          jobId: 23,
+          team: 'Astra',
+        },
+      ],
+    },
+    Umbra: {
+      progress: 50,
+      players: [
+        {
+          name: 'Bob Bb',
+          world: 'World',
+          job: 'AST',
+          jobId: 33,
+          team: 'Umbra',
+        },
+      ],
+    },
+  },
+} as unknown as PvpStatsMatch;
+
+test('finds samples by time', () => {
+  const track = [0, 1, 10, 2, 20, 3];
+  expect(sampleIndex(track, 2, -1)).toBe(-1);
+  expect(sampleIndex(track, 2, 0)).toBe(0);
+  expect(sampleIndex(track, 2, 15)).toBe(1);
+  expect(sampleIndex(track, 2, 99)).toBe(2);
+  expect(firstEventAt([{ t: 1 }, { t: 5 }, { t: 5 }, { t: 9 }], 5)).toBe(1);
+});
+
+test('interpolates movement but not standing still or respawns', () => {
+  const a = replay.actors[0];
+  const p = { x: 0, y: 0, z: 0, h: 0 };
+  samplePosition(a, 500, p);
+  expect(p.x).toBeCloseTo(5);
+  // Stood still for most of the 10s gap, then moved in its last moments.
+  samplePosition(a, 6000, p);
+  expect([p.x, p.y]).toEqual([10, 0]);
+  samplePosition(a, 10_650, p);
+  expect(p.y).toBeCloseTo(-2);
+  expect(p.z).toBeCloseTo(2);
+  expect(p.h).toBeCloseTo(Math.PI / 2);
+  // 80 yalms in a second is a respawn: hold, then jump.
+  samplePosition(a, 11_900, p);
+  expect(p.x).toBe(10);
+  samplePosition(a, 12_000, p);
+  expect(p.x).toBe(90);
+  // Before the first sample, show the first known position.
+  expect(samplePosition(a, -50, p)).toBe(true);
+  expect(p.x).toBe(0);
+});
+
+test('samples vitals, death and target', () => {
+  const a = replay.actors[0];
+  const s = newActorState();
+  sampleActor(a, 3000, s);
+  expect([s.hp, s.mp, s.dead, s.target]).toEqual([60000, 10000, false, 1]);
+  sampleActor(a, 6000, s);
+  expect([s.hp, s.mp, s.dead, s.target]).toEqual([0, 2500, true, -1]);
+  sampleActor(a, 12_500, s);
+  expect(s.dead).toBe(false);
+});
+
+test('builds teams, spans and the clock offset', () => {
+  const m = buildModel(replay, match);
+  expect(m.players).toEqual([0, 1]);
+  expect(m.crystal).toBe(2);
+  expect(m.actors[0]).toMatchObject({
+    job: 'BRD',
+    team: 'Astra',
+    isLocal: true,
+  });
+  expect(m.actors[1]).toMatchObject({
+    job: 'AST',
+    team: 'Umbra',
+    isLocal: false,
+  });
+  expect(m.actors[0].color).not.toBe(m.actors[1].color);
+  // Log clock is 2s ahead of the PC clock here.
+  expect(m.clockOffset).toBe(2000);
+
+  // Guard was removed early; Sprint ended by the knockout.
+  expect(spansAt(m.statuses[0], 2000).map((s) => s.name)).toEqual(['Guard']);
+  expect(spansAt(m.statuses[0], 3200)).toEqual([]);
+  expect(spansAt(m.statuses[0], 4500).map((s) => s.name)).toEqual(['Sprint']);
+  expect(spansAt(m.statuses[0], 5500)).toEqual([]);
+  // The cast was cancelled half a second in.
+  expect(spansAt(m.casts[1], 2400)).toHaveLength(1);
+  expect(spansAt(m.casts[1], 2600)).toEqual([]);
+  expect(m.deaths).toHaveLength(1);
+  expect(m.actions).toHaveLength(1);
+
+  expect(matchClock(m, 10_000)).toBe('0:00');
+  expect(matchClock(m, 75_500)).toBe('1:05');
+  expect(matchClock(m, 7_000)).toBe('-0:03');
+});
+
+test('falls back to log job ids without a PvpStats match', () => {
+  const m = buildModel(replay);
+  expect(m.actors[0].job).toBe('BRD');
+  expect(m.actors[0].team).toBeUndefined();
+  expect(m.clockOffset).toBe(0);
+});
+
+test('learns ground height from where players stood', () => {
+  const t = buildTerrain(replay);
+  expect(heightAt(t, 0, 0)).toBeCloseTo(1, 0);
+  expect(heightAt(t, 90, 0)).toBeGreaterThan(5);
+  // Unvisited ground takes the height of what is nearby.
+  expect(heightAt(t, 100, 10)).toBeGreaterThan(4);
+  expect(t.visited.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(4);
+});

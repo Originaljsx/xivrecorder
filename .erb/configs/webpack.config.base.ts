@@ -1,3 +1,4 @@
+import path from 'path';
 /**
  * Base webpack config used across other specific configs
  */
@@ -46,11 +47,20 @@ const configuration: webpack.Configuration = {
     modules: [webpackPaths.srcPath, 'node_modules'],
     // There is no need to add aliases here, the paths in tsconfig get mirrored
     plugins: [new TsconfigPathsPlugins()],
+    alias: {
+      // Our TypeScript compiles to require(), which would pick three's
+      // deprecated CommonJS build and load a second copy next to the ES
+      // module its own addons import.
+      three$: path.resolve(
+        webpackPaths.rootPath,
+        'node_modules/three/build/three.module.js',
+      ),
+    },
     fallback: {
       'roughjs/bin/rough': require.resolve('roughjs/bin/rough'),
       'roughjs/bin/generator': require.resolve('roughjs/bin/generator'),
-      'roughjs/bin/math': require.resolve('roughjs/bin/math')
-    }
+      'roughjs/bin/math': require.resolve('roughjs/bin/math'),
+    },
   },
 
   plugins: [

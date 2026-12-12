@@ -84,6 +84,12 @@ import {
   Separator,
 } from './components/PvpStats/imgui';
 import { CCMatchDetailWindow } from './components/PvpStats/CCMatchDetail';
+import {
+  avgMp,
+  guardReadyRate,
+  recuperateRate,
+  useLogDeaths,
+} from './components/PvpStats/ccLogDeaths';
 
 interface IProps {
   videoState: RendererVideo[];
@@ -1051,23 +1057,44 @@ const CCStatsPage = ({
   const [minMatches, setMinMatches] = useState('1');
   const [playerSearch, setPlayerSearch] = useState('');
 
+  // MP / Guard at knockout from the IINACT log. The first load reads the
+  // logs for every match (cached by the main process afterwards).
+  const logDeaths = useLogDeaths(matches, tab === 'Jobs' || tab === 'Players');
+  const logNote =
+    'MP / Guard on Death come from your IINACT log (PvpStats only snapshots ' +
+    'a player after death, when MP is already 0), so only matches with a log ' +
+    'count. MP is the last value seen while alive. "Recuperate Unused" is the ' +
+    'share of knockouts with at least 2,500 MP left.';
+  const logStatus = (
+    <>
+      <HelpMarker
+        text={`Right-click table header to show and hide columns.\n\n${logNote}`}
+      />
+      {logDeaths === undefined && (
+        <span className="im-disabled">Reading IINACT logs...</span>
+      )}
+    </>
+  );
+
   const jobStats = useMemo(
     () =>
       tab === 'Jobs'
-        ? computeJobStats(filtered, jobSrc).filter((j) => j.all.matches > 0)
+        ? computeJobStats(filtered, jobSrc, logDeaths).filter(
+            (j) => j.all.matches > 0,
+          )
         : [],
-    [tab, filtered, jobSrc],
+    [tab, filtered, jobSrc, logDeaths],
   );
   const playerStats = useMemo(() => {
     if (tab !== 'Players') return [];
     const min = Math.max(0, parseInt(minMatches, 10) || 0);
     const needle = playerSearch.trim().toLowerCase();
-    return computePlayerStats(filtered, playerSrc).filter(
+    return computePlayerStats(filtered, playerSrc, logDeaths).filter(
       (p) =>
         p.all.matches >= min &&
         (!needle || p.alias.toLowerCase().includes(needle)),
     );
-  }, [tab, filtered, playerSrc, minMatches, playerSearch]);
+  }, [tab, filtered, playerSrc, minMatches, playerSearch, logDeaths]);
 
   type SRow = StatBlock;
 
@@ -1276,6 +1303,57 @@ const CCStatsPage = ({
         (v) => pct(v),
       ),
     );
+    const logCol = (
+      id: string,
+      header: string,
+      value: (r: SRow) => number,
+      rg: readonly number[],
+      f: (v: number) => string,
+      defaultHide = false,
+    ): ImColumn<SRow> => ({
+      id: `deathLog.${id}`,
+      header,
+      width: 85,
+      defaultHide,
+      sort: (r) => (Number.isFinite(value(r)) ? value(r) : -1),
+      render: (r) => {
+        const v = value(r);
+        if (!Number.isFinite(v)) return '';
+        return (
+          <Hover
+            tip={`Over ${r.deathLog.deaths} knockouts found in the IINACT log.`}
+          >
+            <span style={{ color: colorScale(v, rg[0], rg[1], true) }}>
+              {f(v)}
+            </span>
+          </Hover>
+        );
+      },
+    });
+    cols.push(
+      logCol(
+        'mp',
+        'Avg. MP\non Death',
+        (r) => avgMp(r.deathLog),
+        STAT_RANGES.mpOnDeath,
+        (v) => num(v),
+      ),
+      logCol(
+        'recuperate',
+        'Recuperate\nUnused',
+        (r) => recuperateRate(r.deathLog),
+        STAT_RANGES.recuperateOnDeath,
+        (v) => pct(v),
+        true,
+      ),
+      logCol(
+        'guard',
+        'Guard Ready\non Death',
+        (r) => guardReadyRate(r.deathLog),
+        STAT_RANGES.guardOnDeath,
+        (v) => pct(v),
+      ),
+    );
     return cols;
   };
 
@@ -1392,7 +1470,7 @@ const CCStatsPage = ({
         }}
       >
         {sourceFilter(jobSrc, setJobSrc)}
-        <HelpMarker text="Right-click table header to show and hide columns." />
+        {logStatus}
       </div>
       <div className="im-child" style={{ flex: 1, padding: 0 }}>
         <ImTable
@@ -1436,7 +1514,7 @@ const CCStatsPage = ({
           hint="Search..."
           width={160}
         />
-        <HelpMarker text="Right-click table header to show and hide columns." />
+        {logStatus}
       </div>
       <div className="im-child" style={{ flex: 1, padding: 0 }}>
         <ImTable

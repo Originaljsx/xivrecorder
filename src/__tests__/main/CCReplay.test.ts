@@ -1,0 +1,192 @@
+jest.mock('electron', () => ({ app: { getPath: jest.fn(() => '/tmp') } }));
+jest.mock('../../config/ConfigService', () => ({
+  __esModule: true,
+  default: { getInstance: () => ({ get: () => '' }) },
+}));
+
+// eslint-disable-next-line import/first
+import { ReplayBuilder, decodeEffect } from '../../main/CCReplay';
+
+const S = Date.parse('2026-12-12T06:00:00.000Z');
+const A = ['10000001', 'Alice Aa'];
+const B = ['10000002', 'Bob Bb'];
+const CRYSTAL = ['40000010', 'Tactical Crystal'];
+
+const add = (b: ReplayBuilder, ms: number, line: string) =>
+  b.add(line.split('|'), S + ms);
+
+const combatant = (who: string[], job: string, x: number, y: number) =>
+  `03|ts|${who[0]}|${who[1]}|${job}|64|0000|28|World|0|0|60000|60000|10000|10000|||${x}|${y}|1.50|0.00|hash`;
+
+const ability = (
+  src: string[],
+  tgt: string[],
+  action: string[],
+  effect: [string, string],
+  tgtHp: number,
+  seq = '0001',
+  type = '21',
+) => {
+  const f = Array(48).fill('0');
+  f[0] = type;
+  f[1] = 'ts';
+  [f[2], f[3]] = src;
+  [f[4], f[5]] = action;
+  [f[6], f[7]] = tgt;
+  [f[8], f[9]] = effect;
+  f[24] = String(tgtHp);
+  f[25] = '60000';
+  f[26] = '8000';
+  f[27] = '10000';
+  [f[30], f[31], f[32], f[33]] = ['5.00', '6.00', '1.50', '1.00'];
+  f[34] = '50000';
+  f[35] = '60000';
+  f[36] = '9000';
+  f[37] = '10000';
+  [f[40], f[41], f[42], f[43]] = ['1.00', '2.00', '1.50', '0.50'];
+  f[44] = seq;
+  return f.join('|');
+};
+
+const build = () => {
+  const b = new ReplayBuilder(S + 40_000);
+  // Someone in the city before the match must not leak into the replay.
+  add(b, 0, combatant(['10000099', 'City Person'], '13', 0, 0));
+  add(b, 5000, '01|ts|472|the Red Sands|hash');
+  add(b, 5100, combatant(A, '17', -80, 10));
+  add(b, 5100, combatant(B, '21', 80, -10));
+  add(
+    b,
+    5100,
+    `03|ts|${CRYSTAL[0]}|${CRYSTAL[1]}|00|1|0000|00||0|0|100|100|100|10000|||0.00|0.00|1.50|-0.00|hash`,
+  );
+  add(b, 40_000, '33|ts|80039C68|40000001|12C|00|00|00|hash');
+  add(
+    b,
+    41_000,
+    `261|ts|Change|${A[0]}|Heading|1.5000|PosX|-70.0000|PCTargetID|${B[0]}|hash`,
+  );
+  add(
+    b,
+    42_000,
+    `270|ts|${CRYSTAL[0]}|-1.5709|0000|002D|-10.0000|0.0000|1.5000|hash`,
+  );
+  add(
+    b,
+    43_000,
+    `20|ts|${A[0]}|${A[1]}|723A|Fall Malefic|${B[0]}|${B[1]}|1.440|-70.00|10.00|1.50|1.50|hash`,
+  );
+  add(
+    b,
+    44_400,
+    ability(A, B, ['723A', 'Fall Malefic'], ['750003', '1F400000'], 60000),
+  );
+  add(
+    b,
+    45_000,
+    `26|ts|BEE|Guard|4.00|${B[0]}|${B[1]}|${B[0]}|${B[1]}|00|60000|60000|hash`,
+  );
+  add(
+    b,
+    46_000,
+    `30|ts|BEE|Guard|0.00|${B[0]}|${B[1]}|${B[0]}|${B[1]}|00|60000|60000|hash`,
+  );
+  add(
+    b,
+    47_000,
+    ability(
+      A,
+      B,
+      ['A209', 'Frost Star'],
+      ['750003', '2EE00000'],
+      0,
+      '0002',
+      '22',
+    ),
+  );
+  add(
+    b,
+    47_000,
+    ability(A, A, ['A209', 'Frost Star'], ['0', '0'], 50000, '0002', '22'),
+  );
+  add(b, 49_000, `25|ts|${B[0]}|${B[1]}|${A[0]}|${A[1]}|hash`);
+  add(b, 300_000, '33|ts|80039C68|40000002|12|00|00|00|hash');
+  add(b, 320_000, '01|ts|81|Limsa Lominsa Lower Decks|hash');
+  add(b, 321_000, combatant(['10000098', 'Later Person'], '13', 0, 0));
+  return b;
+};
+
+test('decodes damage, heals and large values', () => {
+  expect(decodeEffect(['750003', '1F400000'], 0)).toEqual([8000, 1]);
+  expect(decodeEffect(['4', '03E80000'], 0)).toEqual([1000, 2]);
+  // 0x0186A0 = 100000 damage, byte-scrambled.
+  expect(decodeEffect(['750003', '86A14001'], 0)).toEqual([100000, 1]);
+  expect(decodeEffect(['F', '10E28000'], 0)).toEqual([0, 0]);
+});
+
+test('builds a replay of only the match', () => {
+  const b = build();
+  expect(b.finished).toBe(true);
+  const r = b.build()!;
+  expect(r.zone).toBe(0x472);
+  expect(r.actors.map((a) => a.name)).toEqual([
+    'Alice Aa',
+    'Bob Bb',
+    'Tactical Crystal',
+  ]);
+  expect(r.t0).toBe(S + 5100);
+  expect(r.start).toBe(40_000 - 5100);
+  expect(r.end).toBe(300_000 - 5100);
+
+  const [alice, bob, crystal] = r.actors;
+  expect(alice.job).toBe(0x17);
+  expect(crystal.kind).toBe('crystal');
+  // Memory lines only list what changed; the rest carries over.
+  expect(alice.pos.slice(5, 10)).toEqual([41_000 - 5100, -70, 10, 1.5, 1.5]);
+  expect(alice.tgt).toEqual([41_000 - 5100, 1]);
+  expect(crystal.pos.slice(-5)).toEqual([42_000 - 5100, -10, 0, 1.5, -1.57]);
+  // The killing blow shows Bob at 0 HP.
+  expect(bob.vit.slice(-4)).toEqual([47_000 - 5100, 0, 60000, 8000]);
+});
+
+test('records casts, actions, statuses and knockouts', () => {
+  const r = build().build()!;
+  const at = (ms: number) => ms - 5100;
+  expect(r.events).toEqual([
+    {
+      t: at(43_000),
+      k: 'c',
+      s: 0,
+      id: 0x723a,
+      n: 'Fall Malefic',
+      g: 1,
+      d: 1.44,
+    },
+    {
+      t: at(44_400),
+      k: 'a',
+      s: 0,
+      id: 0x723a,
+      n: 'Fall Malefic',
+      g: [[1, 8000, 1]],
+    },
+    { t: at(45_000), k: 's', s: 1, id: 0xbee, n: 'Guard', g: 1, d: 4 },
+    { t: at(46_000), k: 'r', s: 1, id: 0xbee },
+    // Both lines of the AoE fold into one event; the no-effect self hit goes.
+    {
+      t: at(47_000),
+      k: 'a',
+      s: 0,
+      id: 0xa209,
+      n: 'Frost Star',
+      g: [[1, 12000, 1]],
+    },
+    { t: at(49_000), k: 'd', s: 1, g: 0 },
+  ]);
+});
+
+test('returns null when the window holds no players', () => {
+  const b = new ReplayBuilder(S);
+  add(b, 0, '01|ts|472|the Red Sands|hash');
+  expect(b.build()).toBeNull();
+});

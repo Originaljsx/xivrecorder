@@ -1,0 +1,624 @@
+/**
+ * "Replay" tab of the match details: the whole match played back from the
+ * IINACT log, top-down or in 3D, with a roster, an event feed and a scrubber.
+ */
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Pause, Play, SkipBack } from 'lucide-react';
+import { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
+import { CC, withAlpha } from '../ccData';
+import { ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
+import { useArenaMap } from './arenaMap';
+import {
+  ActorState,
+  ReplayModel,
+  buildModel,
+  buildTerrain,
+  firstEventAt,
+  matchClock,
+  newActorState,
+  sampleActor,
+  spansAt,
+} from './replayModel';
+import {
+  DAMAGE,
+  HEAL,
+  MP,
+  SELECT,
+  ViewOptions,
+  shortNumber,
+} from './replayDraw';
+import Replay2D from './Replay2D';
+import Replay3D from './Replay3D';
+
+type Props = {
+  match: PvpStatsMatch;
+  timeline?: PvpStatsTimeline | null;
+  onSeekToEpoch?: (epochMs: number) => void;
+};
+
+const SPEEDS = ['0.25x', '0.5x', '1x', '2x', '4x', '8x'] as const;
+type Speed = (typeof SPEEDS)[number];
+type Mode = '2D' | '3D';
+
+/** Replay to show before the gates open and after the match ends. */
+const LEAD_IN_MS = 3000;
+const LEAD_OUT_MS = 4000;
+
+const useReplay = (match: PvpStatsMatch) => {
+  const [replay, setReplay] = useState<CCReplay | null | undefined>();
+  const start = match.matchStart ?? match.dutyStart;
+  const end =
+    match.matchEnd ??
+    (start && match.duration ? start + match.duration * 1000 : 0);
+  useEffect(() => {
+    let live = true;
+    setReplay(undefined);
+    if (!start || !end) {
+      setReplay(null);
+      return undefined;
+    }
+    window.electron.ipcRenderer
+      .getPvpStatsReplay({ id: match.id, start, end })
+      .then((r) => live && setReplay(r))
+      .catch(() => live && setReplay(null));
+    return () => {
+      live = false;
+    };
+  }, [match.id, start, end]);
+  return replay;
+};
+
+type FeedRow = {
+  t: number;
+  key: string;
+  node: React.ReactNode;
+};
+
+const Bar = ({
+  value,
+  color,
+  height,
+}: {
+  value: number;
+  color: string;
+  height: number;
+}) => (
+  <div style={{ height, background: 'rgba(0, 0, 0, 0.6)' }}>
+    <div
+      style={{
+        height: '100%',
+        width: `${Math.max(0, Math.min(1, value)) * 100}%`,
+        background: color,
+      }}
+    />
+  </div>
+);
+
+const ReplayPlayer = ({
+  replay,
+  match,
+  timeline,
+  onSeekToEpoch,
+}: Props & { replay: CCReplay }) => {
+  const model: ReplayModel = useMemo(
+    () => buildModel(replay, match),
+    [replay, match],
+  );
+  const terrain = useMemo(() => buildTerrain(replay), [replay]);
+  const arena = useArenaMap(replay.zone, terrain);
+
+  const minT = Math.max(0, model.start - LEAD_IN_MS);
+  const maxT = Math.min(replay.length, model.end + LEAD_OUT_MS);
+
+  const timeRef = useRef(minT);
+  const [uiTime, setUiTime] = useState(minT);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<Speed>('1x');
+  const [mode, setMode] = useState<Mode>('3D');
+  const [selected, setSelected] = useState<number | null>(null);
+  const [options, setOptions] = useState<ViewOptions>({
+    names: true,
+    trails: true,
+    targets: false,
+    effects: true,
+    follow: false,
+  });
+  const playRef = useRef({ playing, rate: 1 });
+  playRef.current = { playing, rate: parseFloat(speed) };
+
+  const seek = useCallback(
+    (t: number) => {
+      timeRef.current = Math.max(minT, Math.min(maxT, t));
+      setUiTime(timeRef.current);
+    },
+    [minT, maxT],
+  );
+
+  useEffect(() => {
+    seek(minT);
+    setSelected(null);
+    setPlaying(false);
+  }, [model, minT, seek]);
+
+  /* The clock: advances the shared time ref every frame; React state only
+     follows a few times a second, for the roster, feed and scrubber. */
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let shown = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(100, now - last);
+      last = now;
+      if (!playRef.current.playing) return;
+      timeRef.current = Math.min(
+        maxT,
+        timeRef.current + dt * playRef.current.rate,
+      );
+      if (timeRef.current >= maxT) setPlaying(false);
+      if (now - shown > 100 || timeRef.current >= maxT) {
+        shown = now;
+        setUiTime(timeRef.current);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [maxT]);
+
+  const togglePlay = () => {
+    if (!playing && timeRef.current >= maxT) seek(minT);
+    setPlaying(!playing);
+  };
+
+  /* ---------- roster ---------- */
+  const states = useMemo(() => {
+    const out = new Map<number, ActorState>();
+    model.players.forEach((i) =>
+      out.set(i, sampleActor(model.actors[i].actor, uiTime, newActorState())),
+    );
+    return out;
+  }, [model, uiTime]);
+
+  const actorTag = (i: number, fallback = 'Unknown') => {
+    const a = i >= 0 ? model.actors[i] : undefined;
+    if (!a) return <span style={{ color: CC.grey }}>{fallback}</span>;
+    return (
+      <span style={{ color: a.isLocal ? CC.localPlayer : a.textColor }}>
+        {a.name}
+      </span>
+    );
+  };
+
+  /* ---------- feed ---------- */
+  const lbIds = useMemo(
+    () => new Set((timeline?.limitBreaks ?? []).map((lb) => lb.actionId)),
+    [timeline],
+  );
+  const feed = useMemo(() => {
+    const rows: FeedRow[] = [];
+    model.deaths.forEach((d, n) =>
+      rows.push({
+        t: d.t,
+        key: `d${n}`,
+        node: (
+          <>
+            {actorTag(d.s)} <span style={{ color: DAMAGE }}>knocked out</span>
+            {d.g >= 0 && <> by {actorTag(d.g)}</>}
+          </>
+        ),
+      }),
+    );
+    model.actions.forEach((a, n) => {
+      const mine = selected !== null && a.s === selected;
+      const onMe =
+        selected !== null &&
+        a.g.some(([gi, , kind]) => gi === selected && kind);
+      const lb = lbIds.has(a.id);
+      if (!mine && !onMe && !lb) return;
+      if (!lb && !a.g.some(([, , kind]) => kind)) return;
+      const hits = a.g.filter(
+        ([gi, , kind]) => kind && (mine || lb || gi === selected),
+      );
+      rows.push({
+        t: a.t,
+        key: `a${n}`,
+        node: (
+          <>
+            {actorTag(a.s, 'Something')}{' '}
+            <span style={{ color: lb ? CC.header : CC.white }}>{a.n}</span>
+            {hits.slice(0, 4).map(([gi, amount, kind]) => (
+              <span key={gi}>
+                {' '}
+                → {actorTag(gi)}{' '}
+                <span style={{ color: kind === 1 ? DAMAGE : HEAL }}>
+                  {kind === 2 ? '+' : ''}
+                  {shortNumber(amount)}
+                </span>
+              </span>
+            ))}
+            {hits.length > 4 && ` +${hits.length - 4} more`}
+          </>
+        ),
+      });
+    });
+    return rows.sort((a, b) => a.t - b.t);
+    // actorTag only depends on the model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, selected, lbIds]);
+  const feedEnd = firstEventAt(feed, uiTime + 1);
+  const visibleFeed = feed.slice(Math.max(0, feedEnd - 40), feedEnd).reverse();
+
+  const selectedInfo = selected !== null ? model.actors[selected] : undefined;
+  const selectedStatuses =
+    selected !== null
+      ? spansAt(model.statuses[selected], uiTime).filter((s) => s.name)
+      : [];
+
+  /* ---------- scrubber ---------- */
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
+  const scrubTo = (clientX: number) => {
+    const r = trackRef.current!.getBoundingClientRect();
+    seek(minT + ((clientX - r.left) / r.width) * (maxT - minT));
+  };
+  useEffect(() => {
+    const move = (e: MouseEvent) => scrubbing.current && scrubTo(e.clientX);
+    const up = () => {
+      scrubbing.current = false;
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    return () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seek, minT, maxT]);
+  const at = (t: number) => `${((t - minT) / Math.max(1, maxT - minT)) * 100}%`;
+
+  const setOption = (k: keyof ViewOptions) => (v: boolean) =>
+    setOptions((o) => ({ ...o, [k]: v }));
+
+  const View = mode === '2D' ? Replay2D : Replay3D;
+
+  return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div
+      tabIndex={-1}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+        flex: 1,
+        minHeight: 0,
+        outline: 'none',
+      }}
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).tagName === 'SELECT') return;
+        if (e.key === ' ') {
+          e.preventDefault();
+          togglePlay();
+        } else if (e.key === 'ArrowLeft') seek(timeRef.current - 5000);
+        else if (e.key === 'ArrowRight') seek(timeRef.current + 5000);
+      }}
+    >
+      {/* ---------- controls ---------- */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span style={{ display: 'inline-flex' }}>
+          {(['2D', '3D'] as Mode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`im-tab${m === mode ? ' active' : ''}`}
+              onClick={() => setMode(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </span>
+        <ImButton icon tip="Back to the start" onClick={() => seek(minT)}>
+          <SkipBack size={12} />
+        </ImButton>
+        <ImButton icon tip="Play / pause (Space)" onClick={togglePlay}>
+          {playing ? <Pause size={12} /> : <Play size={12} />}
+        </ImButton>
+        <ImCombo
+          value={speed}
+          options={SPEEDS}
+          onChange={setSpeed}
+          width={68}
+        />
+        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 86 }}>
+          {matchClock(model, uiTime)} / {matchClock(model, model.end)}
+        </span>
+        <ImCheckbox
+          checked={options.names}
+          onChange={setOption('names')}
+          label="Names"
+        />
+        <ImCheckbox
+          checked={options.trails}
+          onChange={setOption('trails')}
+          label="Trails"
+        />
+        <ImCheckbox
+          checked={options.effects}
+          onChange={setOption('effects')}
+          label="Actions"
+        />
+        <ImCheckbox
+          checked={options.targets}
+          onChange={setOption('targets')}
+          label="Targets"
+        />
+        <ImCheckbox
+          checked={options.follow}
+          onChange={setOption('follow')}
+          label="Follow"
+        />
+        {onSeekToEpoch && (
+          <ImButton
+            tip="Jump the recording to this moment"
+            onClick={() =>
+              onSeekToEpoch(replay.t0 + timeRef.current - model.clockOffset)
+            }
+          >
+            Sync video
+          </ImButton>
+        )}
+      </div>
+
+      {/* ---------- view + side panel ---------- */}
+      <div style={{ display: 'flex', gap: 6, flex: 1, minHeight: 0 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            border: '1px solid var(--im-border)',
+            position: 'relative',
+            overflow: 'hidden',
+          }}
+        >
+          <View
+            model={model}
+            arena={arena}
+            terrain={terrain}
+            timeRef={timeRef}
+            selected={selected}
+            onSelect={setSelected}
+            options={options}
+          />
+        </div>
+
+        <div
+          style={{
+            width: 236,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            minHeight: 0,
+          }}
+        >
+          <div>
+            {model.players.map((i) => {
+              const a = model.actors[i];
+              const s = states.get(i)!;
+              const hp = s.maxHp ? s.hp / s.maxHp : 0;
+              return (
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+                <div
+                  key={i}
+                  className="im-row-hover"
+                  onClick={() => setSelected(selected === i ? null : i)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '2px 4px',
+                    marginBottom: 1,
+                    cursor: 'pointer',
+                    background: withAlpha(
+                      a.color.startsWith('#') ? a.color : '#808080',
+                      CC.playerRowAlpha,
+                    ),
+                    outline: selected === i ? `1px solid ${SELECT}` : undefined,
+                    opacity: s.dead ? 0.55 : 1,
+                  }}
+                >
+                  <JobIcon job={a.job} size={20} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                        lineHeight: '15px',
+                      }}
+                    >
+                      <span
+                        style={{
+                          color: a.isLocal ? CC.localPlayer : CC.white,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {a.name}
+                      </span>
+                      <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {s.dead ? (
+                          <span style={{ color: DAMAGE }}>KO</span>
+                        ) : (
+                          shortNumber(s.hp)
+                        )}
+                      </span>
+                    </div>
+                    <Bar value={hp} color={a.barColor} height={5} />
+                    <Bar value={s.mp / 10000} color={MP} height={2} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {selectedInfo && (
+            <div style={{ lineHeight: '16px' }}>
+              <span style={{ color: CC.header }}>{selectedInfo.name}</span>
+              {' · MP '}
+              {states.get(selectedInfo.index)?.mp ?? 0}
+              <div style={{ color: CC.grey }}>
+                {selectedStatuses.length
+                  ? selectedStatuses
+                      .map((s) =>
+                        Number.isFinite(s.to)
+                          ? `${s.name} ${((s.to - uiTime) / 1000).toFixed(0)}s`
+                          : s.name,
+                      )
+                      .join(', ')
+                  : 'No statuses'}
+              </div>
+            </div>
+          )}
+
+          <div
+            className="im-child"
+            style={{ flex: 1, padding: 4, minHeight: 60 }}
+          >
+            {visibleFeed.length === 0 && (
+              <span style={{ color: CC.grey }}>
+                {selectedInfo
+                  ? 'Nothing yet.'
+                  : 'Knockouts and limit breaks show here. Select a player to see their actions.'}
+              </span>
+            )}
+            {visibleFeed.map((row) => (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+              <div
+                key={row.key}
+                className="im-row-hover"
+                style={{
+                  cursor: 'pointer',
+                  lineHeight: '16px',
+                  padding: '1px 2px',
+                }}
+                onClick={() => seek(row.t - 1500)}
+              >
+                <span
+                  style={{ color: CC.grey, fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {matchClock(model, row.t)}
+                </span>{' '}
+                {row.node}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- scrubber ---------- */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <div
+        ref={trackRef}
+        onMouseDown={(e) => {
+          scrubbing.current = true;
+          scrubTo(e.clientX);
+        }}
+        style={{
+          position: 'relative',
+          height: 22,
+          background: 'var(--im-frame-bg)',
+          cursor: 'pointer',
+          flexShrink: 0,
+          userSelect: 'none',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: at(model.start),
+            background: 'rgba(0, 0, 0, 0.45)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: at(model.end),
+            right: 0,
+            top: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.45)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: at(uiTime),
+            background: 'rgba(255, 255, 255, 0.14)',
+          }}
+        />
+        {model.deaths.map((d, n) => (
+          <div
+            // eslint-disable-next-line react/no-array-index-key
+            key={n}
+            title={`${matchClock(model, d.t)} ${model.actors[d.s]?.name} knocked out`}
+            style={{
+              position: 'absolute',
+              left: at(d.t),
+              top: d.s === selected ? 0 : 5,
+              bottom: d.s === selected ? 0 : 5,
+              width: 2,
+              marginLeft: -1,
+              background: d.s === selected ? SELECT : model.actors[d.s]?.color,
+            }}
+          />
+        ))}
+        <div
+          style={{
+            position: 'absolute',
+            left: at(uiTime),
+            top: -2,
+            bottom: -2,
+            width: 2,
+            marginLeft: -1,
+            background: '#ffffff',
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+const CCReplayTab = (props: Props) => {
+  const replay = useReplay(props.match);
+  if (replay === undefined) return <div>Reading the IINACT log…</div>;
+  if (replay === null) {
+    return (
+      <div style={{ color: CC.grey }}>
+        No replay for this match. Replays are built from the IINACT network log,
+        and no log in the configured IINACT folder covers this match.
+      </div>
+    );
+  }
+  return <ReplayPlayer {...props} replay={replay} />;
+};
+
+export default CCReplayTab;

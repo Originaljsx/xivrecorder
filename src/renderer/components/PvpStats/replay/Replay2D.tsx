@@ -1,0 +1,446 @@
+/**
+ * Top-down replay of a CC match on the arena map. Drag to pan, wheel to
+ * zoom, click a player to select them.
+ */
+import React, { useEffect, useRef } from 'react';
+import { ImButton } from '../imgui';
+import {
+  ActorState,
+  firstEventAt,
+  newActorState,
+  sampleActor,
+  samplePosition,
+  spansAt,
+} from './replayModel';
+import {
+  CRYSTAL,
+  DAMAGE,
+  EFFECT_MS,
+  HEAL,
+  MP,
+  SELECT,
+  TRAIL_MS,
+  ViewProps,
+  isGuard,
+  jobIconImage,
+  shortName,
+  shortNumber,
+} from './replayDraw';
+
+const BG = '#101114';
+const FONT = '11px "Segoe UI", Tahoma, sans-serif';
+
+const Replay2D = (props: ViewProps) => {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  /** World position at the centre of the view, and pixels per yalm. */
+  const view = useRef({ cx: 0, cy: 0, zoom: 4, fitted: false });
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  /** Screen position of each player in the last frame, for picking. */
+  const hits = useRef<{ index: number; x: number; y: number; r: number }[]>([]);
+
+  const fit = () => {
+    const wrap = wrapRef.current;
+    const { terrain: t, arena } = propsRef.current;
+    if (!wrap || wrap.clientWidth === 0) return;
+    const [x0, y0, x1, y1] = arena?.bounds ?? [
+      t.minX,
+      t.minY,
+      t.minX + t.w * t.cell,
+      t.minY + t.h * t.cell,
+    ];
+    const margin = 1.06;
+    view.current = {
+      cx: (x0 + x1) / 2,
+      cy: (y0 + y1) / 2,
+      zoom: Math.min(
+        wrap.clientWidth / ((x1 - x0) * margin),
+        wrap.clientHeight / ((y1 - y0) * margin),
+      ),
+      fitted: true,
+    };
+  };
+
+  useEffect(() => {
+    view.current.fitted = false;
+  }, [props.terrain, props.arena?.fromGame]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const wrap = wrapRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    const states: ActorState[] = [];
+    const tmp = { x: 0, y: 0, z: 0, h: 0 };
+    let raf = 0;
+    const noop = () => {};
+
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const { model, arena, timeRef, selected, options } = propsRef.current;
+      const W = wrap.clientWidth;
+      const H = wrap.clientHeight;
+      if (W === 0 || H === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(W * dpr))
+        canvas.width = Math.round(W * dpr);
+      if (canvas.height !== Math.round(H * dpr)) {
+        canvas.height = Math.round(H * dpr);
+      }
+      if (!view.current.fitted) fit();
+      const v = view.current;
+      const t = timeRef.current;
+
+      while (states.length < model.actors.length) states.push(newActorState());
+      model.actors.forEach((a) => sampleActor(a.actor, t, states[a.index]));
+
+      if (options.follow && selected !== null && states[selected]?.seen) {
+        v.cx += (states[selected].x - v.cx) * 0.15;
+        v.cy += (states[selected].y - v.cy) * 0.15;
+      }
+      const sx = (x: number) => W / 2 + (x - v.cx) * v.zoom;
+      const sy = (y: number) => H / 2 + (y - v.cy) * v.zoom;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = BG;
+      ctx.fillRect(0, 0, W, H);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (arena) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(
+          arena.canvas,
+          sx(arena.originX),
+          sy(arena.originY),
+          (arena.canvas.width / arena.scale) * v.zoom,
+          (arena.canvas.height / arena.scale) * v.zoom,
+        );
+      }
+
+      /* ---------- crystal ---------- */
+      const crystal = model.crystal >= 0 ? states[model.crystal] : undefined;
+      if (crystal?.seen) {
+        const x = sx(crystal.x);
+        const y = sy(crystal.y);
+        const r = Math.max(7, v.zoom * 1.6);
+        ctx.beginPath();
+        ctx.arc(x, y, v.zoom * 5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(127, 233, 255, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r * 0.7, y);
+        ctx.lineTo(x, y + r);
+        ctx.lineTo(x - r * 0.7, y);
+        ctx.closePath();
+        ctx.fillStyle = CRYSTAL;
+        ctx.shadowColor = CRYSTAL;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+
+      /* ---------- trails ---------- */
+      if (options.trails) {
+        model.players.forEach((i) => {
+          const a = model.actors[i];
+          if (states[i].dead || !states[i].seen) return;
+          ctx.beginPath();
+          let px = NaN;
+          let py = NaN;
+          for (let back = TRAIL_MS; back >= 0; back -= 200) {
+            if (!samplePosition(a.actor, t - back, tmp)) continue;
+            const jump = Math.hypot(tmp.x - px, tmp.y - py) > 12;
+            if (Number.isNaN(px) || jump) ctx.moveTo(sx(tmp.x), sy(tmp.y));
+            else ctx.lineTo(sx(tmp.x), sy(tmp.y));
+            px = tmp.x;
+            py = tmp.y;
+          }
+          ctx.strokeStyle = a.color;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+      }
+
+      /* ---------- target lines ---------- */
+      model.players.forEach((i) => {
+        const s = states[i];
+        const mine = i === selected;
+        if ((!options.targets && !mine) || s.dead || !s.seen) return;
+        const g = s.target >= 0 ? states[s.target] : undefined;
+        if (!g?.seen || s.target === i) return;
+        ctx.beginPath();
+        ctx.moveTo(sx(s.x), sy(s.y));
+        ctx.lineTo(sx(g.x), sy(g.y));
+        ctx.setLineDash(mine ? [6, 4] : [2, 5]);
+        ctx.strokeStyle = mine ? SELECT : model.actors[i].color;
+        ctx.globalAlpha = mine ? 0.9 : 0.5;
+        ctx.lineWidth = mine ? 1.5 : 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      });
+
+      /* ---------- action lines ---------- */
+      const numbers: [number, number, string, string, number][] = [];
+      if (options.effects) {
+        const acts = model.actions;
+        for (let i = firstEventAt(acts, t - EFFECT_MS); i < acts.length; i++) {
+          const a = acts[i];
+          if (a.t > t) break;
+          const age = (t - a.t) / EFFECT_MS;
+          const src = a.s >= 0 ? states[a.s] : undefined;
+          a.g.forEach(([gi, amount, kind]) => {
+            const g = states[gi];
+            if (!kind || !g?.seen) return;
+            const color = kind === 1 ? DAMAGE : HEAL;
+            if (src?.seen && gi !== a.s) {
+              ctx.beginPath();
+              ctx.moveTo(sx(src.x), sy(src.y));
+              ctx.lineTo(sx(g.x), sy(g.y));
+              ctx.strokeStyle = color;
+              ctx.globalAlpha = (1 - age) * 0.85;
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.globalAlpha = 1;
+            }
+            if (amount > 0) {
+              numbers.push([
+                sx(g.x) + ((a.t % 7) - 3) * 3,
+                sy(g.y) - 22 - age * 20,
+                `${kind === 2 ? '+' : ''}${shortNumber(amount)}`,
+                color,
+                1 - age * age,
+              ]);
+            }
+          });
+        }
+      }
+
+      /* ---------- players ---------- */
+      const R = Math.max(9, Math.min(15, v.zoom * 1.1));
+      const order = [...model.players].sort(
+        (a, b) =>
+          Number(a === selected) - Number(b === selected) ||
+          Number(states[b].dead) - Number(states[a].dead),
+      );
+      hits.current = [];
+      ctx.font = FONT;
+      ctx.textAlign = 'center';
+      order.forEach((i) => {
+        const a = model.actors[i];
+        const s = states[i];
+        if (!s.seen) return;
+        const x = sx(s.x);
+        const y = sy(s.y);
+        hits.current.push({ index: i, x, y, r: R + 4 });
+        ctx.globalAlpha = s.dead ? 0.45 : 1;
+
+        if (!s.dead) {
+          // Facing.
+          const hx = Math.sin(s.h);
+          const hy = Math.cos(s.h);
+          ctx.beginPath();
+          ctx.moveTo(x + hx * (R + 7), y + hy * (R + 7));
+          ctx.lineTo(
+            x + hy * R * 0.55 + hx * R * 0.7,
+            y - hx * R * 0.55 + hy * R * 0.7,
+          );
+          ctx.lineTo(
+            x - hy * R * 0.55 + hx * R * 0.7,
+            y + hx * R * 0.55 + hy * R * 0.7,
+          );
+          ctx.closePath();
+          ctx.fillStyle = a.color;
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(x, y, R, 0, Math.PI * 2);
+        ctx.fillStyle = s.dead ? '#3a3a3a' : a.color;
+        ctx.fill();
+        const icon = jobIconImage(a.job, noop);
+        if (icon) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, R - 2, 0, Math.PI * 2);
+          ctx.clip();
+          const d = (R - 2) * 2 * 1.18;
+          ctx.drawImage(icon, x - d / 2, y - d / 2, d, d);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'bold 9px "Segoe UI", sans-serif';
+          ctx.fillText(a.job ?? '?', x, y + 0.5);
+          ctx.font = FONT;
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, R, 0, Math.PI * 2);
+        ctx.lineWidth = i === selected ? 2.5 : 1.5;
+        ctx.strokeStyle = i === selected || a.isLocal ? SELECT : '#0b0b0b';
+        ctx.stroke();
+
+        if (s.dead) {
+          ctx.beginPath();
+          ctx.moveTo(x - R * 0.6, y - R * 0.6);
+          ctx.lineTo(x + R * 0.6, y + R * 0.6);
+          ctx.moveTo(x + R * 0.6, y - R * 0.6);
+          ctx.lineTo(x - R * 0.6, y + R * 0.6);
+          ctx.strokeStyle = '#ff5a4d';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          if (spansAt(model.statuses[i], t).some((st) => isGuard(st.name))) {
+            ctx.beginPath();
+            ctx.arc(x, y, R + 4, 0, Math.PI * 2);
+            ctx.strokeStyle = '#bfe6ff';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+          // HP and MP.
+          const bw = R * 2.6;
+          const by = y - R - 11;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+          ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8);
+          const k = s.maxHp ? Math.min(1, s.hp / s.maxHp) : 0;
+          ctx.fillStyle = a.barColor;
+          ctx.fillRect(x - bw / 2, by, bw * k, 4);
+          ctx.fillStyle = MP;
+          ctx.fillRect(
+            x - bw / 2,
+            by + 4.5,
+            bw * Math.min(1, s.mp / 10000),
+            1.5,
+          );
+        }
+
+        let ty = y + R + 3;
+        ctx.textBaseline = 'top';
+        if (options.names || i === selected) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+          const label = shortName(a.name);
+          ctx.strokeText(label, x, ty);
+          ctx.fillStyle = a.isLocal || i === selected ? SELECT : '#ffffff';
+          ctx.fillText(label, x, ty);
+          ty += 13;
+        }
+        const cast = s.dead ? undefined : spansAt(model.casts[i], t)[0];
+        if (cast) {
+          const bw = 54;
+          const k = (t - cast.from) / Math.max(1, cast.to - cast.from);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+          ctx.fillRect(x - bw / 2 - 1, ty, bw + 2, 5);
+          ctx.fillStyle = '#ffb347';
+          ctx.fillRect(x - bw / 2, ty + 1, bw * Math.min(1, k), 3);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+          ctx.strokeText(cast.name, x, ty + 6);
+          ctx.fillStyle = '#ffd9a0';
+          ctx.fillText(cast.name, x, ty + 6);
+        }
+        ctx.globalAlpha = 1;
+      });
+
+      /* ---------- damage / heal numbers ---------- */
+      ctx.font = 'bold 12px "Segoe UI", Tahoma, sans-serif';
+      ctx.textBaseline = 'middle';
+      numbers.forEach(([x, y, text, color, alpha]) => {
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.strokeText(text, x, y);
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+      });
+      ctx.globalAlpha = 1;
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const local = (e: React.MouseEvent | WheelEvent) => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  // React's wheel listener is passive, so attach our own to stop the window
+  // scrolling while zooming.
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = view.current;
+      const p = local(e);
+      const W = canvas.clientWidth;
+      const H = canvas.clientHeight;
+      const wx = v.cx + (p.x - W / 2) / v.zoom;
+      const wy = v.cy + (p.y - H / 2) / v.zoom;
+      v.zoom = Math.max(1, Math.min(40, v.zoom * Math.exp(-e.deltaY * 0.0015)));
+      v.cx = wx - (p.x - W / 2) / v.zoom;
+      v.cy = wy - (p.y - H / 2) / v.zoom;
+    };
+    canvas.addEventListener('wheel', wheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', wheel);
+  }, []);
+
+  return (
+    <div
+      ref={wrapRef}
+      style={{ position: 'relative', width: '100%', height: '100%' }}
+    >
+      <canvas
+        ref={canvasRef}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          cursor: 'grab',
+        }}
+        onMouseDown={(e) => {
+          drag.current = { ...local(e), moved: false };
+        }}
+        onMouseMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const p = local(e);
+          if (Math.hypot(p.x - d.x, p.y - d.y) > 3) d.moved = true;
+          if (!d.moved) return;
+          view.current.cx -= (p.x - d.x) / view.current.zoom;
+          view.current.cy -= (p.y - d.y) / view.current.zoom;
+          d.x = p.x;
+          d.y = p.y;
+        }}
+        onMouseLeave={() => {
+          drag.current = null;
+        }}
+        onMouseUp={(e) => {
+          const d = drag.current;
+          drag.current = null;
+          if (!d || d.moved) return;
+          const p = local(e);
+          const hit = [...hits.current]
+            .reverse()
+            .find((h) => Math.hypot(h.x - p.x, h.y - p.y) <= h.r);
+          props.onSelect(hit ? hit.index : null);
+        }}
+      />
+      <div style={{ position: 'absolute', right: 6, top: 6 }}>
+        <ImButton tip="Fit the arena in view" onClick={fit}>
+          Reset view
+        </ImButton>
+      </div>
+    </div>
+  );
+};
+
+export default Replay2D;

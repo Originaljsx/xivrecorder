@@ -1,0 +1,702 @@
+/**
+ * 3D replay of a CC match. The floor is the arena's floor plan draped over
+ * ground heights learned from the players' own movement, so ramps and
+ * platforms show up without any game models. Drag to orbit, right-drag to
+ * pan, wheel to zoom, click a player to select them.
+ */
+import React, { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { ImButton } from '../imgui';
+import {
+  ActorState,
+  firstEventAt,
+  heightAt,
+  newActorState,
+  sampleActor,
+  samplePosition,
+  spansAt,
+} from './replayModel';
+import {
+  CRYSTAL,
+  DAMAGE,
+  EFFECT_MS,
+  HEAL,
+  MP,
+  SELECT,
+  TRAIL_MS,
+  ViewProps,
+  isGuard,
+  jobIconImage,
+  shortName,
+} from './replayDraw';
+
+const BG = 0x0d0e12;
+const MAX_SEGMENTS = 160;
+const TRAIL_POINTS = 21;
+/** Pawns are drawn larger than life so they read from across the arena. */
+const PAWN_SCALE = 2.2;
+const LABEL_W = 256;
+const LABEL_H = 104;
+/** Label width as a fraction of the view height. */
+const LABEL_SIZE = 0.12;
+
+type Pawn = {
+  index: number;
+  group: THREE.Group;
+  body: THREE.Mesh;
+  bodyMat: THREE.MeshStandardMaterial;
+  nose: THREE.Mesh;
+  ring: THREE.Mesh;
+  guard: THREE.Mesh;
+  label: THREE.Sprite;
+  labelCanvas: HTMLCanvasElement;
+  labelTex: THREE.CanvasTexture;
+  labelKey: string;
+  trail: THREE.Line;
+  color: THREE.Color;
+};
+
+const Replay3D = (props: ViewProps) => {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const resetRef = useRef<(top: boolean) => void>(() => {});
+  const { model, arena, terrain } = props;
+
+  useEffect(() => {
+    const wrap = wrapRef.current!;
+    const canvas = canvasRef.current!;
+    const disposables: { dispose: () => void }[] = [];
+    const own = <T extends { dispose: () => void }>(o: T) => {
+      disposables.push(o);
+      return o;
+    };
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    } catch (e) {
+      console.warn('[CCReplay] WebGL unavailable:', e);
+      return undefined;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(BG);
+    scene.fog = new THREE.Fog(BG, 220, 600);
+    scene.add(new THREE.HemisphereLight(0xcfdcff, 0x2a2c36, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+    sun.position.set(70, 130, 50);
+    scene.add(sun);
+
+    const [bx0, by0, bx1, by1] = arena?.bounds ?? [
+      terrain.minX,
+      terrain.minY,
+      terrain.minX + terrain.w * terrain.cell,
+      terrain.minY + terrain.h * terrain.cell,
+    ];
+    const centerX = (bx0 + bx1) / 2;
+    const centerY = (by0 + by1) / 2;
+    const span = Math.max(bx1 - bx0, by1 - by0);
+    const groundZ = terrain.minZ;
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 1500);
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.12;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 6;
+    controls.maxDistance = span * 2;
+    const reset = (top: boolean) => {
+      // Far enough back that the whole arena fits the view's width.
+      const aspect = Math.max(
+        0.5,
+        wrap.clientWidth / Math.max(1, wrap.clientHeight),
+      );
+      const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+      const dist = Math.max(
+        (bx1 - bx0) / 2 / (Math.tan(halfFov) * aspect),
+        (by1 - by0) / 2 / Math.tan(halfFov),
+      );
+      controls.target.set(centerX, groundZ, centerY);
+      if (top) {
+        camera.position.set(centerX, groundZ + dist * 1.08, centerY + 0.01);
+      } else {
+        camera.position.set(
+          centerX,
+          groundZ + dist * 0.72,
+          centerY + dist * 0.8,
+        );
+      }
+      controls.update();
+    };
+    reset(false);
+    resetRef.current = reset;
+
+    /* ---------- floor ---------- */
+    const size = terrain.cell * terrain.w;
+    const sizeY = terrain.cell * terrain.h;
+    const nx = Math.round(size);
+    const ny = Math.round(sizeY);
+    const x0 = terrain.minX - terrain.cell / 2;
+    const y0 = terrain.minY - terrain.cell / 2;
+    const positions = new Float32Array((nx + 1) * (ny + 1) * 3);
+    const uvs = new Float32Array((nx + 1) * (ny + 1) * 2);
+    const colors = new Float32Array((nx + 1) * (ny + 1) * 3);
+    const zRange = Math.max(1, terrain.maxZ - terrain.minZ);
+    for (let j = 0; j <= ny; j++) {
+      for (let i = 0; i <= nx; i++) {
+        const k = j * (nx + 1) + i;
+        const wx = x0 + i;
+        const wy = y0 + j;
+        const z = heightAt(terrain, wx, wy);
+        positions[k * 3] = wx;
+        positions[k * 3 + 1] = z;
+        positions[k * 3 + 2] = wy;
+        if (arena) {
+          uvs[k * 2] =
+            ((wx - arena.originX) * arena.scale) / arena.canvas.width;
+          uvs[k * 2 + 1] =
+            1 - ((wy - arena.originY) * arena.scale) / arena.canvas.height;
+        }
+        // Higher ground is lighter, so relief reads even from straight above.
+        const shade = 0.85 + 0.9 * ((z - terrain.minZ) / zRange);
+        colors[k * 3] = shade;
+        colors[k * 3 + 1] = shade;
+        colors[k * 3 + 2] = shade;
+      }
+    }
+    const index: number[] = [];
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = j * (nx + 1) + i;
+        const b = a + 1;
+        const c = a + nx + 1;
+        const d = c + 1;
+        index.push(a, c, b, b, c, d);
+      }
+    }
+    const floorGeo = own(new THREE.BufferGeometry());
+    floorGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    floorGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    floorGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    floorGeo.setIndex(index);
+    floorGeo.computeVertexNormals();
+    const floorMat = own(
+      new THREE.MeshStandardMaterial({
+        color: arena ? 0xffffff : 0x3a404e,
+        vertexColors: true,
+        roughness: 0.92,
+        metalness: 0,
+        side: THREE.DoubleSide,
+      }),
+    );
+    if (arena) {
+      const tex = own(new THREE.CanvasTexture(arena.canvas));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      floorMat.map = tex;
+      floorMat.alphaTest = 0.5;
+      // The plan is dark by design; lift it so lighting has something to shade.
+      floorMat.color.setScalar(2.2);
+    }
+    scene.add(new THREE.Mesh(floorGeo, floorMat));
+
+    const baseGeo = own(new THREE.PlaneGeometry(span * 6, span * 6));
+    const baseMat = own(new THREE.MeshBasicMaterial({ color: 0x07080a }));
+    const base = new THREE.Mesh(baseGeo, baseMat);
+    base.rotation.x = -Math.PI / 2;
+    base.position.set(centerX, groundZ - 6, centerY);
+    scene.add(base);
+    const grid = new THREE.GridHelper(span * 3, 60, 0x1c2030, 0x151823);
+    grid.position.set(centerX, groundZ - 5.9, centerY);
+    scene.add(grid);
+    disposables.push(grid.geometry, grid.material as THREE.Material);
+
+    /* ---------- crystal ---------- */
+    const crystalGeo = own(new THREE.OctahedronGeometry(1.7));
+    const crystalMat = own(
+      new THREE.MeshStandardMaterial({
+        color: CRYSTAL,
+        emissive: CRYSTAL,
+        emissiveIntensity: 0.9,
+        roughness: 0.25,
+      }),
+    );
+    const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+    crystal.scale.set(1, 1.5, 1);
+    const crystalRingGeo = own(new THREE.RingGeometry(4.8, 5.1, 48));
+    const crystalRingMat = own(
+      new THREE.MeshBasicMaterial({
+        color: CRYSTAL,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const crystalRing = new THREE.Mesh(crystalRingGeo, crystalRingMat);
+    crystalRing.rotation.x = -Math.PI / 2;
+    const crystalLight = new THREE.PointLight(CRYSTAL, 60, 40);
+    const crystalGroup = new THREE.Group();
+    crystalGroup.add(crystal, crystalRing, crystalLight);
+    crystalGroup.visible = false;
+    scene.add(crystalGroup);
+
+    /* ---------- players ---------- */
+    const bodyGeo = own(new THREE.CapsuleGeometry(0.5, 0.9, 4, 12));
+    const noseGeo = own(new THREE.ConeGeometry(0.3, 0.8, 10));
+    const ringGeo = own(new THREE.RingGeometry(1.0, 1.25, 32));
+    const guardGeo = own(new THREE.SphereGeometry(1.45, 20, 14));
+    const ringMat = own(
+      new THREE.MeshBasicMaterial({ color: SELECT, side: THREE.DoubleSide }),
+    );
+    const guardMat = own(
+      new THREE.MeshBasicMaterial({
+        color: 0xbfe6ff,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      }),
+    );
+
+    const pawns: Pawn[] = model.players.map((index) => {
+      const info = model.actors[index];
+      const color = new THREE.Color(info.color);
+      const bodyMat = own(
+        new THREE.MeshStandardMaterial({ color, roughness: 0.55 }),
+      );
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.95;
+      body.userData.actor = index;
+      const nose = new THREE.Mesh(noseGeo, bodyMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 1.15, 0.75);
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.12;
+      const guard = new THREE.Mesh(guardGeo, guardMat);
+      guard.position.y = 0.95;
+
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = LABEL_W;
+      labelCanvas.height = LABEL_H;
+      const labelTex = own(new THREE.CanvasTexture(labelCanvas));
+      labelTex.colorSpace = THREE.SRGBColorSpace;
+      const labelMat = own(
+        new THREE.SpriteMaterial({
+          map: labelTex,
+          depthTest: false,
+          sizeAttenuation: false,
+          transparent: true,
+        }),
+      );
+      const label = new THREE.Sprite(labelMat);
+      label.center.set(0.5, 0);
+      label.scale.set(LABEL_SIZE, (LABEL_SIZE * LABEL_H) / LABEL_W, 1);
+      label.position.y = 2.5;
+      label.renderOrder = 10;
+
+      const group = new THREE.Group();
+      group.scale.setScalar(PAWN_SCALE);
+      group.add(body, nose, ring, guard, label);
+      group.visible = false;
+      scene.add(group);
+
+      const trailGeo = own(new THREE.BufferGeometry());
+      trailGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 3), 3),
+      );
+      const trailMat = own(
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.6 }),
+      );
+      const trail = new THREE.Line(trailGeo, trailMat);
+      trail.frustumCulled = false;
+      trail.visible = false;
+      scene.add(trail);
+
+      return {
+        index,
+        group,
+        body,
+        bodyMat,
+        nose,
+        ring,
+        guard,
+        label,
+        labelCanvas,
+        labelTex,
+        labelKey: '',
+        trail,
+        color,
+      };
+    });
+
+    /* ---------- action / target lines ---------- */
+    const segGeo = own(new THREE.BufferGeometry());
+    const segPos = new Float32Array(MAX_SEGMENTS * 6);
+    const segCol = new Float32Array(MAX_SEGMENTS * 6);
+    segGeo.setAttribute('position', new THREE.BufferAttribute(segPos, 3));
+    segGeo.setAttribute('color', new THREE.BufferAttribute(segCol, 3));
+    const segMat = own(
+      new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false }),
+    );
+    const segments = new THREE.LineSegments(segGeo, segMat);
+    segments.frustumCulled = false;
+    segments.renderOrder = 5;
+    scene.add(segments);
+
+    const drawLabel = (
+      p: Pawn,
+      s: ActorState,
+      cast: { name: string; k: number } | undefined,
+      highlight: boolean,
+      showName: boolean,
+    ) => {
+      const info = model.actors[p.index];
+      const hp = s.maxHp ? Math.min(1, s.hp / s.maxHp) : 0;
+      const icon = jobIconImage(info.job, () => {
+        // eslint-disable-next-line no-param-reassign
+        p.labelKey = '';
+      });
+      const key = [
+        Math.round(hp * 50),
+        Math.round(s.mp / 500),
+        s.dead,
+        cast?.name ?? '',
+        cast ? Math.round(cast.k * 20) : 0,
+        highlight,
+        showName,
+        Boolean(icon),
+      ].join('|');
+      if (key === p.labelKey) return;
+      // eslint-disable-next-line no-param-reassign
+      p.labelKey = key;
+      const ctx = p.labelCanvas.getContext('2d')!;
+      ctx.clearRect(0, 0, LABEL_W, LABEL_H);
+      ctx.globalAlpha = s.dead ? 0.55 : 1;
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+
+      if (cast) {
+        ctx.font = '17px "Segoe UI", Tahoma, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.strokeText(cast.name, LABEL_W / 2, 12);
+        ctx.fillStyle = '#ffd9a0';
+        ctx.fillText(cast.name, LABEL_W / 2, 12);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        ctx.fillRect(48, 24, 160, 7);
+        ctx.fillStyle = '#ffb347';
+        ctx.fillRect(49, 25, 158 * Math.min(1, cast.k), 5);
+      }
+
+      const text = showName ? shortName(info.name) : '';
+      ctx.font = 'bold 22px "Segoe UI", Tahoma, sans-serif';
+      const tw = ctx.measureText(text).width;
+      const iw = 30;
+      const total = iw + (text ? 6 + tw : 0);
+      let x = (LABEL_W - total) / 2;
+      const cy = 52;
+      ctx.beginPath();
+      ctx.arc(x + iw / 2, cy, iw / 2, 0, Math.PI * 2);
+      ctx.fillStyle = s.dead ? '#3a3a3a' : info.color;
+      ctx.fill();
+      if (icon) {
+        ctx.drawImage(icon, x - 2, cy - iw / 2 - 2, iw + 4, iw + 4);
+      } else {
+        ctx.font = 'bold 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(info.job ?? '?', x + iw / 2, cy + 1);
+        ctx.font = 'bold 22px "Segoe UI", Tahoma, sans-serif';
+      }
+      x += iw + 6;
+      if (text) {
+        ctx.textAlign = 'left';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.strokeText(text, x, cy + 1);
+        ctx.fillStyle = highlight ? SELECT : '#ffffff';
+        ctx.fillText(text, x, cy + 1);
+      }
+
+      if (s.dead) {
+        ctx.font = 'bold 18px "Segoe UI", Tahoma, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeText('KO', LABEL_W / 2, 86);
+        ctx.fillStyle = '#ff5a4d';
+        ctx.fillText('KO', LABEL_W / 2, 86);
+      } else {
+        const bw = 170;
+        const bx = (LABEL_W - bw) / 2;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.fillRect(bx - 2, 74, bw + 4, 22);
+        ctx.fillStyle = info.barColor;
+        ctx.fillRect(bx, 76, bw * hp, 12);
+        ctx.fillStyle = MP;
+        ctx.fillRect(bx, 90, bw * Math.min(1, s.mp / 10000), 4);
+      }
+      ctx.globalAlpha = 1;
+      // eslint-disable-next-line no-param-reassign
+      p.labelTex.needsUpdate = true;
+    };
+
+    /* ---------- frame loop ---------- */
+    const states: ActorState[] = [];
+    const tmp = { x: 0, y: 0, z: 0, h: 0 };
+    const followAt = new THREE.Vector3();
+    const followDelta = new THREE.Vector3();
+    const damage = new THREE.Color(DAMAGE);
+    const heal = new THREE.Color(HEAL);
+    const select = new THREE.Color(SELECT);
+    const grey = new THREE.Color(0x4a4a4a);
+    let raf = 0;
+
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const { timeRef, selected, options } = propsRef.current;
+      const W = wrap.clientWidth;
+      const H = wrap.clientHeight;
+      if (W === 0 || H === 0) return;
+      const pr = renderer.getPixelRatio();
+      if (
+        canvas.width !== Math.round(W * pr) ||
+        canvas.height !== Math.round(H * pr)
+      ) {
+        renderer.setSize(W, H, false);
+        camera.aspect = W / H;
+        camera.updateProjectionMatrix();
+      }
+      const t = timeRef.current;
+      while (states.length < model.actors.length) states.push(newActorState());
+      model.actors.forEach((a) => sampleActor(a.actor, t, states[a.index]));
+
+      const cs = model.crystal >= 0 ? states[model.crystal] : undefined;
+      crystalGroup.visible = Boolean(cs?.seen);
+      if (cs?.seen) {
+        crystalGroup.position.set(cs.x, cs.z, cs.y);
+        crystal.position.y = 3.2 + Math.sin(t / 600) * 0.35;
+        crystal.rotation.y = t / 900;
+        crystalRing.position.y = 0.15;
+        crystalLight.position.y = 3.2;
+      }
+
+      let seg = 0;
+      const addSegment = (
+        a: ActorState,
+        b: ActorState,
+        color: THREE.Color,
+        strength: number,
+      ) => {
+        if (seg >= MAX_SEGMENTS) return;
+        const o = seg * 6;
+        segPos[o] = a.x;
+        segPos[o + 1] = a.z + 1.6;
+        segPos[o + 2] = a.y;
+        segPos[o + 3] = b.x;
+        segPos[o + 4] = b.z + 1.6;
+        segPos[o + 5] = b.y;
+        for (let i = 0; i < 2; i++) {
+          segCol[o + i * 3] = color.r * strength;
+          segCol[o + i * 3 + 1] = color.g * strength;
+          segCol[o + i * 3 + 2] = color.b * strength;
+        }
+        seg++;
+      };
+
+      pawns.forEach((p) => {
+        const s = states[p.index];
+        const mine = p.index === selected;
+        const info = model.actors[p.index];
+        p.group.visible = s.seen;
+        if (!s.seen) {
+          p.trail.visible = false;
+          return;
+        }
+        p.group.position.set(s.x, s.z, s.y);
+        p.body.rotation.set(0, 0, 0);
+        p.group.rotation.y = s.h;
+        if (s.dead) {
+          p.body.rotation.x = Math.PI / 2;
+          p.body.position.y = 0.5;
+          p.bodyMat.color.copy(grey);
+        } else {
+          p.body.position.y = 0.95;
+          p.bodyMat.color.copy(p.color);
+        }
+        p.nose.visible = !s.dead;
+        p.ring.visible = mine || info.isLocal;
+        p.ring.scale.setScalar(mine ? 1.25 : 1);
+        p.guard.visible =
+          !s.dead &&
+          spansAt(model.statuses[p.index], t).some((st) => isGuard(st.name));
+        const cast = s.dead ? undefined : spansAt(model.casts[p.index], t)[0];
+        drawLabel(
+          p,
+          s,
+          cast && {
+            name: cast.name,
+            k: (t - cast.from) / Math.max(1, cast.to - cast.from),
+          },
+          mine || info.isLocal,
+          options.names || mine,
+        );
+
+        p.trail.visible = options.trails && !s.dead;
+        if (p.trail.visible) {
+          const attr = p.trail.geometry.getAttribute(
+            'position',
+          ) as THREE.BufferAttribute;
+          let lastX = s.x;
+          let lastY = s.y;
+          let lastZ = s.z;
+          // Newest first, so a respawn jump just collapses the older points.
+          for (let i = 0; i < TRAIL_POINTS; i++) {
+            const back = (i * TRAIL_MS) / (TRAIL_POINTS - 1);
+            if (
+              samplePosition(info.actor, t - back, tmp) &&
+              Math.hypot(tmp.x - lastX, tmp.y - lastY) < 12
+            ) {
+              lastX = tmp.x;
+              lastY = tmp.y;
+              lastZ = tmp.z;
+            }
+            attr.setXYZ(i, lastX, lastZ + 0.25, lastY);
+          }
+          attr.needsUpdate = true;
+        }
+
+        const g = s.target >= 0 ? states[s.target] : undefined;
+        if (!s.dead && g?.seen && s.target !== p.index) {
+          if (mine) addSegment(s, g, select, 1);
+          else if (options.targets) addSegment(s, g, p.color, 0.55);
+        }
+      });
+
+      if (options.effects) {
+        const acts = model.actions;
+        for (let i = firstEventAt(acts, t - EFFECT_MS); i < acts.length; i++) {
+          const a = acts[i];
+          if (a.t > t) break;
+          const src = a.s >= 0 ? states[a.s] : undefined;
+          if (!src?.seen) continue;
+          const fade = 1 - (t - a.t) / EFFECT_MS;
+          a.g.forEach(([gi, , kind]) => {
+            const g = states[gi];
+            if (kind && g?.seen && gi !== a.s) {
+              addSegment(src, g, kind === 1 ? damage : heal, fade);
+            }
+          });
+        }
+      }
+      segGeo.setDrawRange(0, seg * 2);
+      segGeo.getAttribute('position').needsUpdate = true;
+      segGeo.getAttribute('color').needsUpdate = true;
+
+      if (options.follow && selected !== null && states[selected]?.seen) {
+        const s = states[selected];
+        followAt.set(s.x, s.z + 1, s.y);
+        followDelta.copy(followAt).sub(controls.target).multiplyScalar(0.15);
+        controls.target.add(followDelta);
+        camera.position.add(followDelta);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    raf = requestAnimationFrame(frame);
+
+    /* ---------- picking ---------- */
+    const raycaster = new THREE.Raycaster();
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!down || e.button !== 0) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4;
+      down = null;
+      if (moved) return;
+      const r = canvas.getBoundingClientRect();
+      raycaster.setFromCamera(
+        new THREE.Vector2(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        ),
+        camera,
+      );
+      // Pawns are small on screen, so pick with a generous radius.
+      let best: number | null = null;
+      let bestDist = 2.2 * PAWN_SCALE;
+      pawns.forEach((p) => {
+        if (!p.group.visible) return;
+        const d = raycaster.ray.distanceToPoint(
+          p.group.position.clone().setY(p.group.position.y + 1.4),
+        );
+        if (d < bestDist) {
+          best = p.index;
+          bestDist = d;
+        }
+      });
+      propsRef.current.onSelect(best);
+    };
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointerup', onUp);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointerup', onUp);
+      controls.dispose();
+      disposables.forEach((d) => d.dispose());
+      renderer.dispose();
+      resetRef.current = () => {};
+    };
+  }, [model, arena, terrain]);
+
+  return (
+    <div
+      ref={wrapRef}
+      style={{ position: 'relative', width: '100%', height: '100%' }}
+    >
+      <canvas
+        ref={canvasRef}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          display: 'block',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          right: 6,
+          top: 6,
+          display: 'flex',
+          gap: 4,
+        }}
+      >
+        <ImButton
+          tip="Look straight down"
+          onClick={() => resetRef.current(true)}
+        >
+          Top
+        </ImButton>
+        <ImButton
+          tip="Back to the default angle"
+          onClick={() => resetRef.current(false)}
+        >
+          Reset view
+        </ImButton>
+      </div>
+    </div>
+  );
+};
+
+export default Replay3D;

@@ -258,6 +258,93 @@ type PvpStatsActionSummary = {
 };
 
 /**
+ * A knockout as seen in the IINACT network log, used for what PvpStats does
+ * not record: the victim's MP while still alive and their Guard cooldown.
+ */
+type CCLogDeath = {
+  /** Character name (the log has no home world). */
+  name: string;
+  /** Epoch ms of the killing blow (or of the death line if none was seen). */
+  t: number;
+  /** Last MP seen while the victim still had HP, if any. */
+  mp?: number;
+  /** Seconds between the victim's last Guard cast and the death, if < 30. */
+  guardAgo?: number;
+};
+
+/**
+ * One combatant in a Crystalline Conflict replay. Tracks are flat number
+ * arrays to keep the payload small; times are ms since the replay's `t0`.
+ */
+type CCReplayActor = {
+  /** Log entity id, e.g. "1006007A". */
+  id: string;
+  name: string;
+  kind: 'player' | 'crystal';
+  /** Game ClassJob id, when the log showed it. */
+  job?: number;
+  /** [t, x, y, z, heading] per sample. x east, y south, z up. */
+  pos: number[];
+  /** [t, hp, maxHp, mp] per sample. */
+  vit: number[];
+  /** [t, actorIndex] per target change; -1 for no / unknown target. */
+  tgt: number[];
+};
+
+/**
+ * Something that happened in a replay. `k` is the kind:
+ *  a = action landed (g: [actorIndex, amount, 0 none | 1 damage | 2 heal][])
+ *  c = cast started (g: target index, d: cast seconds)
+ *  x = cast cancelled or interrupted
+ *  d = knockout (s: victim, g: killer)
+ *  s / r = status gained / removed (s: who has it, g: who applied it)
+ * Actor indexes are -1 for anything that is not a tracked actor.
+ */
+type CCReplayEvent =
+  | { t: number; k: 'a'; s: number; id: number; n: string; g: number[][] }
+  | {
+      t: number;
+      k: 'c';
+      s: number;
+      id: number;
+      n: string;
+      g: number;
+      d: number;
+    }
+  | { t: number; k: 'x'; s: number }
+  | { t: number; k: 'd'; s: number; g: number }
+  | {
+      t: number;
+      k: 's';
+      s: number;
+      id: number;
+      n: string;
+      g: number;
+      d: number;
+    }
+  | { t: number; k: 'r'; s: number; id: number };
+
+/**
+ * Everything needed to play a Crystalline Conflict match back, read from the
+ * IINACT network log. Clock times are the log's (game server) clock.
+ */
+type CCReplay = {
+  v: number;
+  /** TerritoryType row id. */
+  zone: number;
+  zoneName: string;
+  /** Epoch ms that track / event times are relative to. */
+  t0: number;
+  /** ms since t0 of the last sample. */
+  length: number;
+  /** ms since t0 when the gates opened / the match ended, if seen. */
+  start?: number;
+  end?: number;
+  actors: CCReplayActor[];
+  events: CCReplayEvent[];
+};
+
+/**
  * Full timeline and action analytics exported from PvpStats' `cctimeline`
  * collection for a single Crystalline Conflict match.
  */
@@ -681,6 +768,10 @@ export {
   PvpStatsTimeline,
   PvpStatsLimitBreak,
   PvpStatsKill,
+  CCLogDeath,
+  CCReplay,
+  CCReplayActor,
+  CCReplayEvent,
   PvpStatsMapEvent,
   PvpStatsProgressPoint,
   PvpStatsKeyCasts,

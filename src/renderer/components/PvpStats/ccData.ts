@@ -300,6 +300,10 @@ export const STAT_RANGES = {
   damagePerLife: [190000, 400000],
   damageTakenPerLife: [150000, 320000],
   hpRestoredPerLife: [120000, 600000],
+  // From the IINACT log (lower is better for all three).
+  mpOnDeath: [2500, 5000],
+  recuperateOnDeath: [0.35, 0.7],
+  guardOnDeath: [0.15, 0.45],
 } as const;
 
 export const perMinRange = (r: readonly [number, number] | readonly number[]) =>

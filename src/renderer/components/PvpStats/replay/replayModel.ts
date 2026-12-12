@@ -1,0 +1,507 @@
+/**
+ * Turns a raw CC replay (see src/main/CCReplay.ts) into something that can be
+ * asked "what did the match look like at time t": interpolated positions,
+ * HP/MP, casts, statuses, and who is on which team.
+ */
+import {
+  CCReplay,
+  CCReplayActor,
+  CCReplayEvent,
+  PvpStatsMatch,
+} from 'main/types';
+import { CC, TeamName, getJob, matchPlayers, teamColor } from '../ccData';
+
+/** Game ClassJob row id -> job abbreviation, for players PvpStats missed. */
+const CLASS_JOBS: Record<number, string> = {
+  19: 'PLD',
+  20: 'MNK',
+  21: 'WAR',
+  22: 'DRG',
+  23: 'BRD',
+  24: 'WHM',
+  25: 'BLM',
+  27: 'SMN',
+  28: 'SCH',
+  30: 'NIN',
+  31: 'MCH',
+  32: 'DRK',
+  33: 'AST',
+  34: 'SAM',
+  35: 'RDM',
+  37: 'GNB',
+  38: 'DNC',
+  39: 'RPR',
+  40: 'SGE',
+  41: 'VPR',
+  42: 'PCT',
+};
+
+/** Team colour -> HP bar colour (the enemy red is too dark for a thin bar). */
+const BAR_COLORS: Record<string, string> = {
+  [CC.playerTeam]: '#1e9bff',
+  [CC.enemyTeam]: '#ee3030',
+};
+
+/** Samples further apart than this are a respawn or teleport, not a walk. */
+const TELEPORT_YALMS = 40;
+/**
+ * A gap longer than this means they stood still (unchanged positions are not
+ * logged) and then moved, with only the last MOVE_MS of it being travel.
+ */
+const STILL_MS = 1500;
+const MOVE_MS = 700;
+
+export type ActorInfo = {
+  index: number;
+  actor: CCReplayActor;
+  name: string;
+  job?: string;
+  team?: TeamName;
+  color: string;
+  /** `color`, lightened where needed to stay readable as text. */
+  textColor: string;
+  /** HP bar colour: always the team's, so sides read at a glance. */
+  barColor: string;
+  isLocal: boolean;
+};
+
+export type Span = {
+  from: number;
+  to: number;
+  id: number;
+  name: string;
+  /** Actor index of whoever applied / is targeted, or -1. */
+  other: number;
+};
+
+export type ActionEvent = Extract<CCReplayEvent, { k: 'a' }>;
+export type DeathEvent = Extract<CCReplayEvent, { k: 'd' }>;
+
+export type ReplayModel = {
+  replay: CCReplay;
+  actors: ActorInfo[];
+  /** Indexes into `actors` of the players, own team first. */
+  players: number[];
+  crystal: number;
+  actions: ActionEvent[];
+  deaths: DeathEvent[];
+  /** Per actor index. */
+  statuses: Span[][];
+  casts: Span[][];
+  /** ms since t0 of gates opening and match end (falls back to the data). */
+  start: number;
+  end: number;
+  /** Log clock minus PC clock in ms, when both starts are known. */
+  clockOffset: number;
+};
+
+export type ActorState = {
+  seen: boolean;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  dead: boolean;
+  target: number;
+};
+
+/** Index of the last sample at or before `t` in a flat track, or -1. */
+export const sampleIndex = (track: number[], stride: number, t: number) => {
+  let lo = 0;
+  let hi = track.length / stride - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (track[mid * stride] <= t) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found;
+};
+
+const lerpAngle = (a: number, b: number, k: number) => {
+  let d = b - a;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return a + d * k;
+};
+
+export const newActorState = (): ActorState => ({
+  seen: false,
+  x: 0,
+  y: 0,
+  z: 0,
+  h: 0,
+  hp: 0,
+  maxHp: 0,
+  mp: 0,
+  dead: false,
+  target: -1,
+});
+
+/** Where an actor was at `t`. Writes x/y/z/h into `out`; false if unseen. */
+export const samplePosition = (
+  actor: CCReplayActor,
+  t: number,
+  out: { x: number; y: number; z: number; h: number },
+) => {
+  const p = actor.pos;
+  if (p.length < 5) return false;
+  let i = sampleIndex(p, 5, t);
+  if (i < 0) i = 0;
+  const a = i * 5;
+  const b = a + 5;
+  let k = 0;
+  if (b < p.length && t > p[a]) {
+    const dist = Math.hypot(p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
+    if (dist <= TELEPORT_YALMS) {
+      const from = p[b] - p[a] > STILL_MS ? p[b] - MOVE_MS : p[a];
+      k = t <= from ? 0 : (t - from) / (p[b] - from);
+    }
+  }
+  /* eslint-disable no-param-reassign */
+  if (k <= 0) {
+    out.x = p[a + 1];
+    out.y = p[a + 2];
+    out.z = p[a + 3];
+    out.h = p[a + 4];
+  } else {
+    out.x = p[a + 1] + (p[b + 1] - p[a + 1]) * k;
+    out.y = p[a + 2] + (p[b + 2] - p[a + 2]) * k;
+    out.z = p[a + 3] + (p[b + 3] - p[a + 3]) * k;
+    out.h = lerpAngle(p[a + 4], p[b + 4], k);
+  }
+  /* eslint-enable no-param-reassign */
+  return true;
+};
+
+/** Full state of an actor at `t`, written into `out`. */
+export const sampleActor = (
+  actor: CCReplayActor,
+  t: number,
+  out: ActorState,
+): ActorState => {
+  /* eslint-disable no-param-reassign */
+  out.seen = samplePosition(actor, t, out);
+  const v = actor.vit;
+  const vi = sampleIndex(v, 4, t);
+  if (vi >= 0) {
+    out.hp = v[vi * 4 + 1];
+    out.maxHp = v[vi * 4 + 2];
+    out.mp = v[vi * 4 + 3];
+    out.dead = out.hp <= 0;
+  } else {
+    out.hp = v.length ? v[1] : 0;
+    out.maxHp = v.length ? v[2] : 0;
+    out.mp = v.length ? v[3] : 0;
+    out.dead = false;
+  }
+  const ti = sampleIndex(actor.tgt, 2, t);
+  out.target = ti >= 0 ? actor.tgt[ti * 2 + 1] : -1;
+  /* eslint-enable no-param-reassign */
+  return out;
+};
+
+/** Index of the first event at or after `t` (events are time ordered). */
+export const firstEventAt = (events: { t: number }[], t: number) => {
+  let lo = 0;
+  let hi = events.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (events[mid].t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+};
+
+/** Spans active at `t` (spans are ordered by start). */
+export const spansAt = (spans: Span[], t: number) =>
+  spans.filter((s) => s.from <= t && t < s.to);
+
+export const buildModel = (
+  replay: CCReplay,
+  match?: PvpStatsMatch,
+): ReplayModel => {
+  const roster = match ? matchPlayers(match) : [];
+  const local = match?.localTeam;
+  const localName = match
+    ? roster.find((p) => `${p.name} ${p.world}`.trim() === match.localPlayer)
+        ?.name
+    : undefined;
+
+  const actors: ActorInfo[] = replay.actors.map((actor, index) => {
+    const p = roster.find((r) => r.name === actor.name);
+    const job =
+      (p && getJob(p.job)?.abbr) ??
+      (actor.job !== undefined ? CLASS_JOBS[actor.job] : undefined);
+    let color: string = CC.grey;
+    if (actor.kind === 'crystal') color = '#7fe9ff';
+    else if (p) color = teamColor(local, p.team);
+    return {
+      index,
+      actor,
+      name: actor.name,
+      job,
+      team: p?.team,
+      color,
+      textColor: color === CC.enemyTeam ? '#ff6b5e' : color,
+      barColor: BAR_COLORS[color] ?? '#b3b3b3',
+      isLocal: Boolean(localName && actor.name === localName),
+    };
+  });
+
+  const teamRank = (a: ActorInfo) => {
+    if (!a.team) return 2;
+    if (local) return a.team === local ? 0 : 1;
+    return a.team === 'Astra' ? 0 : 1;
+  };
+  const players = actors
+    .filter((a) => a.actor.kind === 'player')
+    .sort(
+      (a, b) =>
+        teamRank(a) - teamRank(b) ||
+        (getJob(a.job)?.order ?? 99) - (getJob(b.job)?.order ?? 99) ||
+        a.name.localeCompare(b.name),
+    )
+    .map((a) => a.index);
+
+  const statuses: Span[][] = actors.map(() => []);
+  const casts: Span[][] = actors.map(() => []);
+  const openStatus = new Map<string, Span>();
+  const openCast = new Map<number, Span>();
+  const actions: ActionEvent[] = [];
+  const deaths: DeathEvent[] = [];
+
+  replay.events.forEach((e) => {
+    switch (e.k) {
+      case 's': {
+        const key = `${e.s}:${e.id}`;
+        const prev = openStatus.get(key);
+        if (prev && prev.to > e.t) prev.to = e.t;
+        const span: Span = {
+          from: e.t,
+          // Permanent statuses are logged as 9999s; let "removed" end them.
+          to: e.d > 0 && e.d < 9000 ? e.t + e.d * 1000 : Infinity,
+          id: e.id,
+          name: e.n,
+          other: e.g,
+        };
+        statuses[e.s].push(span);
+        openStatus.set(key, span);
+        break;
+      }
+      case 'r': {
+        const span = openStatus.get(`${e.s}:${e.id}`);
+        if (span && span.to > e.t) span.to = e.t;
+        break;
+      }
+      case 'c': {
+        const span: Span = {
+          from: e.t,
+          to: e.t + e.d * 1000,
+          id: e.id,
+          name: e.n,
+          other: e.g,
+        };
+        casts[e.s].push(span);
+        openCast.set(e.s, span);
+        break;
+      }
+      case 'x': {
+        const span = openCast.get(e.s);
+        if (span && span.to > e.t) span.to = e.t;
+        break;
+      }
+      case 'a': {
+        actions.push(e);
+        const span = e.s >= 0 ? openCast.get(e.s) : undefined;
+        if (span && span.id === e.id && span.to > e.t) span.to = e.t;
+        break;
+      }
+      case 'd': {
+        deaths.push(e);
+        // Death drops every status.
+        statuses[e.s].forEach((s) => {
+          // eslint-disable-next-line no-param-reassign
+          if (s.from <= e.t && s.to > e.t) s.to = e.t;
+        });
+        break;
+      }
+      default:
+    }
+  });
+
+  const start = replay.start ?? 0;
+  const end = replay.end ?? replay.length;
+  const clockOffset =
+    replay.start !== undefined && match?.matchStart
+      ? replay.t0 + replay.start - match.matchStart
+      : 0;
+
+  return {
+    replay,
+    actors,
+    players,
+    crystal: actors.findIndex((a) => a.actor.kind === 'crystal'),
+    actions,
+    deaths,
+    statuses,
+    casts,
+    start,
+    end,
+    clockOffset,
+  };
+};
+
+/** Match clock ("1:23", or "-0:05" before the gates open). */
+export const matchClock = (model: ReplayModel, t: number) => {
+  const s = Math.floor(Math.abs(t - model.start) / 1000);
+  const sign = t < model.start && s > 0 ? '-' : '';
+  return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/* ------------------------------------------------------------------ */
+/* Terrain                                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ground height learned from where players stood. The log has no arena
+ * geometry, but ten players running around for five minutes cover the map
+ * well enough to recover its ramps and platforms.
+ */
+export type Terrain = {
+  minX: number;
+  minY: number;
+  cell: number;
+  w: number;
+  h: number;
+  heights: Float32Array;
+  /** 1 where a player actually stood. */
+  visited: Uint8Array;
+  minZ: number;
+  maxZ: number;
+};
+
+export const buildTerrain = (replay: CCReplay, cell = 2): Terrain => {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const players = replay.actors.filter((a) => a.kind === 'player');
+  players.forEach((a) => {
+    for (let i = 0; i < a.pos.length; i += 5) {
+      minX = Math.min(minX, a.pos[i + 1]);
+      maxX = Math.max(maxX, a.pos[i + 1]);
+      minY = Math.min(minY, a.pos[i + 2]);
+      maxY = Math.max(maxY, a.pos[i + 2]);
+    }
+  });
+  if (!Number.isFinite(minX)) {
+    minX = -50;
+    maxX = 50;
+    minY = -50;
+    maxY = 50;
+  }
+  // Room for the parts of the arena nobody walked to (spawn rooms, corners).
+  const pad = 64;
+  minX = Math.floor((minX - pad) / cell) * cell;
+  minY = Math.floor((minY - pad) / cell) * cell;
+  const w = Math.ceil((maxX + pad - minX) / cell) + 1;
+  const h = Math.ceil((maxY + pad - minY) / cell) + 1;
+  const sum = new Float32Array(w * h);
+  const count = new Uint16Array(w * h);
+
+  players.forEach((a) => {
+    for (let i = 0; i < a.pos.length; i += 5) {
+      const cx = Math.round((a.pos[i + 1] - minX) / cell);
+      const cy = Math.round((a.pos[i + 2] - minY) / cell);
+      const c = cy * w + cx;
+      if (count[c] < 65535) {
+        sum[c] += a.pos[i + 3];
+        count[c] += 1;
+      }
+    }
+  });
+
+  const heights = new Float32Array(w * h);
+  const visited = new Uint8Array(w * h);
+  const known = new Uint8Array(w * h);
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let c = 0; c < w * h; c++) {
+    if (count[c] > 0) {
+      heights[c] = sum[c] / count[c];
+      visited[c] = 1;
+      known[c] = 1;
+      minZ = Math.min(minZ, heights[c]);
+      maxZ = Math.max(maxZ, heights[c]);
+    }
+  }
+  if (!Number.isFinite(minZ)) {
+    minZ = 0;
+    maxZ = 0;
+  }
+
+  // Grow heights outward into cells nobody visited.
+  let frontier = true;
+  for (let pass = 0; pass < w + h && frontier; pass++) {
+    frontier = false;
+    const add: [number, number][] = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const c = y * w + x;
+        if (known[c]) continue;
+        let s = 0;
+        let n = 0;
+        if (x > 0 && known[c - 1]) (s += heights[c - 1]), n++;
+        if (x < w - 1 && known[c + 1]) (s += heights[c + 1]), n++;
+        if (y > 0 && known[c - w]) (s += heights[c - w]), n++;
+        if (y < h - 1 && known[c + w]) (s += heights[c + w]), n++;
+        if (n) add.push([c, s / n]);
+      }
+    }
+    add.forEach(([c, z]) => {
+      heights[c] = z;
+      known[c] = 1;
+    });
+    frontier = add.length > 0;
+  }
+
+  // Soften the steps between cells; visited cells stay close to the data.
+  for (let pass = 0; pass < 2; pass++) {
+    const next = new Float32Array(heights);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const c = y * w + x;
+        const avg =
+          (heights[c - 1] + heights[c + 1] + heights[c - w] + heights[c + w]) /
+          4;
+        const keep = visited[c] ? 0.6 : 0.2;
+        next[c] = heights[c] * keep + avg * (1 - keep);
+      }
+    }
+    heights.set(next);
+  }
+
+  return { minX, minY, cell, w, h, heights, visited, minZ, maxZ };
+};
+
+/** Ground height at a world position (bilinear). */
+export const heightAt = (t: Terrain, x: number, y: number) => {
+  const fx = Math.min(t.w - 1.001, Math.max(0, (x - t.minX) / t.cell));
+  const fy = Math.min(t.h - 1.001, Math.max(0, (y - t.minY) / t.cell));
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const kx = fx - x0;
+  const ky = fy - y0;
+  const c = y0 * t.w + x0;
+  const top = t.heights[c] * (1 - kx) + t.heights[c + 1] * kx;
+  const bottom = t.heights[c + t.w] * (1 - kx) + t.heights[c + t.w + 1] * kx;
+  return top * (1 - ky) + bottom * ky;
+};

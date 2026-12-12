@@ -35,6 +35,8 @@ import Poller from 'utils/Poller';
 import Recorder from './Recorder';
 import AsyncQueue from 'utils/AsyncQueue';
 import PvpStatsLink from './PvpStatsLink';
+import CCLogDeaths, { CCLogRequest } from './CCLogDeaths';
+import CCReplays, { CCReplayRequest } from './CCReplay';
 
 const logDir = setupApplicationLogging();
 const appVersion = app.getVersion();
@@ -428,6 +430,18 @@ ipcMain.handle('pvpstats:getMatches', async (_event, forceRefresh = false) => {
 
 ipcMain.handle('pvpstats:getTimeline', async (_event, timelineId: string) => {
   return PvpStatsLink.getInstance().fetchTimeline(timelineId);
+});
+
+ipcMain.handle(
+  'pvpstats:getLogDeaths',
+  async (_event, reqs: CCLogRequest[]) => {
+    return CCLogDeaths.getInstance().get(Array.isArray(reqs) ? reqs : []);
+  },
+);
+
+ipcMain.handle('pvpstats:getReplay', async (_event, req: CCReplayRequest) => {
+  if (!req || typeof req.id !== 'string') return null;
+  return CCReplays.getInstance().get(req);
 });
 
 ipcMain.handle('pvpstats:backfill', async () => {

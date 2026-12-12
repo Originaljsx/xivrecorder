@@ -14,6 +14,7 @@ import {
   timeSpan,
   totalCredit,
 } from './ccData';
+import { DeathAgg, LogDeathMap, addDeath, newDeathAgg } from './ccLogDeaths';
 
 /* ------------------------------------------------------------------ */
 /* Filters                                                             */
@@ -301,6 +302,8 @@ export type StatBlock = {
   statMatches: number;
   minutes: number;
   jobCounts: Record<string, number>;
+  /** MP / Guard at knockout, over matches covered by an IINACT log. */
+  deathLog: DeathAgg;
   favoredJob?: string;
   world?: string;
   name?: string;
@@ -321,6 +324,7 @@ const newBuilder = (): Builder => ({
   statMatches: 0,
   minutes: 0,
   jobCounts: {},
+  deathLog: newDeathAgg(),
   contribs: [],
 });
 
@@ -329,7 +333,9 @@ const addPlayer = (
   m: PvpStatsMatch,
   team: TeamName,
   p: PvpStatsPlayer,
+  logs?: LogDeathMap,
 ) => {
+  logs?.[m.id]?.forEach((d) => d.name === p.name && addDeath(s.deathLog, d));
   const isLocal = playerAlias(p) === m.localPlayer;
   const isTeammate = !isLocal && Boolean(m.localTeam) && team === m.localTeam;
   const isOpponent = !isLocal && Boolean(m.localTeam) && team !== m.localTeam;
@@ -392,14 +398,18 @@ const sourceOk = (
 };
 
 /** CC Jobs tab. */
-export const computeJobStats = (matches: PvpStatsMatch[], src: StatSources) => {
+export const computeJobStats = (
+  matches: PvpStatsMatch[],
+  src: StatSources,
+  logs?: LogDeathMap,
+) => {
   const map = new Map<string, Builder>(JOBS.map((j) => [j.abbr, newBuilder()]));
   for (const m of matches) {
     (['Astra', 'Umbra'] as TeamName[]).forEach((tn) => {
       for (const p of m.teams[tn]?.players ?? []) {
         if (!sourceOk(m, tn, p, src)) continue;
         const b = map.get(p.job);
-        if (b) addPlayer(b, m, tn, p);
+        if (b) addPlayer(b, m, tn, p, logs);
       }
     });
   }
@@ -410,6 +420,7 @@ export const computeJobStats = (matches: PvpStatsMatch[], src: StatSources) => {
 export const computePlayerStats = (
   matches: PvpStatsMatch[],
   src: StatSources,
+  logs?: LogDeathMap,
 ) => {
   const map = new Map<string, Builder>();
   for (const m of matches) {
@@ -424,7 +435,7 @@ export const computePlayerStats = (
           b.world = p.world;
           map.set(key, b);
         }
-        addPlayer(b, m, tn, p);
+        addPlayer(b, m, tn, p, logs);
       }
     });
   }

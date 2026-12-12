@@ -1,0 +1,63 @@
+/** Bits shared by the 2D and 3D replay views. */
+import { MutableRefObject } from 'react';
+import { iconUrl } from '../xivGameData';
+import { getJob } from '../ccData';
+import { ArenaMap } from './arenaMap';
+import { ReplayModel, Terrain } from './replayModel';
+
+export type ViewOptions = {
+  names: boolean;
+  trails: boolean;
+  targets: boolean;
+  effects: boolean;
+  follow: boolean;
+};
+
+export type ViewProps = {
+  model: ReplayModel;
+  arena: ArenaMap | null;
+  terrain: Terrain;
+  /** Current replay time in ms since t0; the views read it every frame. */
+  timeRef: MutableRefObject<number>;
+  selected: number | null;
+  onSelect: (actor: number | null) => void;
+  options: ViewOptions;
+};
+
+/** How long an action's line and number stay on screen (replay ms). */
+export const EFFECT_MS = 900;
+export const TRAIL_MS = 4000;
+export const DAMAGE = '#ff5a4d';
+export const HEAL = '#5dff7a';
+export const SELECT = '#ffff66';
+export const CRYSTAL = '#7fe9ff';
+/** MP bars are pink, as in the game's party list, to stay apart from blue HP. */
+export const MP = '#e58ad0';
+
+const icons = new Map<string, HTMLImageElement | null>();
+
+/** Job icon as a drawable image, or undefined until (unless) it loads. */
+export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
+  const info = getJob(job);
+  if (!info) return undefined;
+  const known = icons.get(info.abbr);
+  if (known !== undefined) return known?.complete ? known : undefined;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = onLoad;
+  img.onerror = () => icons.set(info.abbr, null);
+  img.src = iconUrl(info.icon);
+  icons.set(info.abbr, img);
+  return undefined;
+};
+
+export const shortNumber = (n: number) =>
+  n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+
+/** "Firstname L." keeps labels readable when ten of them are on screen. */
+export const shortName = (name: string) => {
+  const [first, last] = name.split(' ');
+  return last ? `${first} ${last[0]}.` : first;
+};
+
+export const isGuard = (statusName: string) => statusName === 'Guard';

@@ -2,6 +2,8 @@ import ElectronStore from 'electron-store';
 import { Channels } from 'main/preload';
 import {
   AudioSourceType,
+  CCLogDeath,
+  CCReplay,
   PvpStatsMatch,
   PvpStatsStatus,
   PvpStatsTimeline,
@@ -86,6 +88,14 @@ declare global {
         getPvpStatsTimeline(
           timelineId: string,
         ): Promise<PvpStatsTimeline | null>;
+        getPvpStatsLogDeaths(
+          reqs: { id: string; start: number; end: number }[],
+        ): Promise<Record<string, CCLogDeath[] | null>>;
+        getPvpStatsReplay(req: {
+          id: string;
+          start: number;
+          end: number;
+        }): Promise<CCReplay | null>;
         backfillPvpStats(): Promise<number>;
       };
     };

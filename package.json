@@ -1,6 +1,6 @@
 {
   "name": "XIVRecorder",
-  "version": "0.2.3",
+  "version": "0.2.5",
   "description": "Automatic FFXIV PvP gameplay recorder using IINACT logs",
   "keywords": [
     "ffxiv",
@@ -129,6 +129,7 @@
     "@radix-ui/react-tooltip": "^1.1.2",
     "@tanstack/react-query": "^5.90.7",
     "@tanstack/react-table": "^8.20.5",
+    "@types/three": "^0.187.0",
     "atomic-queue": "^5.0.4",
     "check-disk-space": "^3.4.0",
     "class-variance-authority": "^0.7.0",
@@ -157,6 +158,7 @@
     "screenfull": "^6.0.2",
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
+    "three": "^0.187.0",
     "tsc": "^2.0.4",
     "tss-react": "^4.1.1",
     "uuid": "^11.0.3",
