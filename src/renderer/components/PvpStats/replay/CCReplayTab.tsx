@@ -14,6 +14,7 @@ import { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
 import { CC, withAlpha } from '../ccData';
 import { ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
 import { useArenaMap } from './arenaMap';
+import { useArenaScenery } from './arenaScenery';
 import {
   ActorState,
   ReplayModel,
@@ -112,6 +113,9 @@ const ReplayPlayer = ({
   );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
   const arena = useArenaMap(replay.zone, terrain);
+  const scenery = useArenaScenery(replay.zone);
+  /** Off shows the plain floor plan in 3D instead of the game's arena. */
+  const [gameArena, setGameArena] = useState(true);
 
   const minT = Math.max(0, model.start - LEAD_IN_MS);
   const maxT = Math.min(replay.length, model.end + LEAD_OUT_MS);
@@ -369,6 +373,13 @@ const ReplayPlayer = ({
           onChange={setOption('follow')}
           label="Follow"
         />
+        {mode === '3D' && (
+          <ImCheckbox
+            checked={gameArena}
+            onChange={setGameArena}
+            label="Game arena"
+          />
+        )}
         {onSeekToEpoch && (
           <ImButton
             tip="Jump the recording to this moment"
@@ -400,7 +411,21 @@ const ReplayPlayer = ({
             selected={selected}
             onSelect={setSelected}
             options={options}
+            scenery={gameArena ? scenery : null}
           />
+          {mode === '3D' && gameArena && scenery === undefined && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 8,
+                bottom: 6,
+                color: CC.grey,
+                pointerEvents: 'none',
+              }}
+            >
+              Building the arena from your game files… (first time only)
+            </div>
+          )}
         </div>
 
         <div

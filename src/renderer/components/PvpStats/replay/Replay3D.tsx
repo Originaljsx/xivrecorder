@@ -39,7 +39,7 @@ const PAWN_SCALE = 2.2;
 const LABEL_W = 256;
 const LABEL_H = 104;
 /** Label width as a fraction of the view height. */
-const LABEL_SIZE = 0.12;
+const LABEL_SIZE = 0.1;
 
 type Pawn = {
   index: number;
@@ -63,7 +63,7 @@ const Replay3D = (props: ViewProps) => {
   const propsRef = useRef(props);
   propsRef.current = props;
   const resetRef = useRef<(top: boolean) => void>(() => {});
-  const { model, arena, terrain } = props;
+  const { model, arena, terrain, scenery } = props;
 
   useEffect(() => {
     const wrap = wrapRef.current!;
@@ -85,7 +85,9 @@ const Replay3D = (props: ViewProps) => {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(BG);
-    scene.fog = new THREE.Fog(BG, 220, 600);
+    scene.fog = scenery
+      ? new THREE.Fog(BG, 300, 900)
+      : new THREE.Fog(BG, 220, 600);
     scene.add(new THREE.HemisphereLight(0xcfdcff, 0x2a2c36, 1.5));
     const sun = new THREE.DirectionalLight(0xffffff, 1.8);
     sun.position.set(70, 130, 50);
@@ -136,84 +138,93 @@ const Replay3D = (props: ViewProps) => {
     resetRef.current = reset;
 
     /* ---------- floor ---------- */
-    const size = terrain.cell * terrain.w;
-    const sizeY = terrain.cell * terrain.h;
-    const nx = Math.round(size);
-    const ny = Math.round(sizeY);
-    const x0 = terrain.minX - terrain.cell / 2;
-    const y0 = terrain.minY - terrain.cell / 2;
-    const positions = new Float32Array((nx + 1) * (ny + 1) * 3);
-    const uvs = new Float32Array((nx + 1) * (ny + 1) * 2);
-    const colors = new Float32Array((nx + 1) * (ny + 1) * 3);
-    const zRange = Math.max(1, terrain.maxZ - terrain.minZ);
-    for (let j = 0; j <= ny; j++) {
-      for (let i = 0; i <= nx; i++) {
-        const k = j * (nx + 1) + i;
-        const wx = x0 + i;
-        const wy = y0 + j;
-        const z = heightAt(terrain, wx, wy);
-        positions[k * 3] = wx;
-        positions[k * 3 + 1] = z;
-        positions[k * 3 + 2] = wy;
-        if (arena) {
-          uvs[k * 2] =
-            ((wx - arena.originX) * arena.scale) / arena.canvas.width;
-          uvs[k * 2 + 1] =
-            1 - ((wy - arena.originY) * arena.scale) / arena.canvas.height;
+    if (scenery) {
+      // The real arena, read from the game files. It is shared between
+      // views, so it is only detached on cleanup, never disposed.
+      scene.add(scenery);
+    } else {
+      const size = terrain.cell * terrain.w;
+      const sizeY = terrain.cell * terrain.h;
+      const nx = Math.round(size);
+      const ny = Math.round(sizeY);
+      const x0 = terrain.minX - terrain.cell / 2;
+      const y0 = terrain.minY - terrain.cell / 2;
+      const positions = new Float32Array((nx + 1) * (ny + 1) * 3);
+      const uvs = new Float32Array((nx + 1) * (ny + 1) * 2);
+      const colors = new Float32Array((nx + 1) * (ny + 1) * 3);
+      const zRange = Math.max(1, terrain.maxZ - terrain.minZ);
+      for (let j = 0; j <= ny; j++) {
+        for (let i = 0; i <= nx; i++) {
+          const k = j * (nx + 1) + i;
+          const wx = x0 + i;
+          const wy = y0 + j;
+          const z = heightAt(terrain, wx, wy);
+          positions[k * 3] = wx;
+          positions[k * 3 + 1] = z;
+          positions[k * 3 + 2] = wy;
+          if (arena) {
+            uvs[k * 2] =
+              ((wx - arena.originX) * arena.scale) / arena.canvas.width;
+            uvs[k * 2 + 1] =
+              1 - ((wy - arena.originY) * arena.scale) / arena.canvas.height;
+          }
+          // Higher ground is lighter, so relief reads even from straight above.
+          const shade = 0.85 + 0.9 * ((z - terrain.minZ) / zRange);
+          colors[k * 3] = shade;
+          colors[k * 3 + 1] = shade;
+          colors[k * 3 + 2] = shade;
         }
-        // Higher ground is lighter, so relief reads even from straight above.
-        const shade = 0.85 + 0.9 * ((z - terrain.minZ) / zRange);
-        colors[k * 3] = shade;
-        colors[k * 3 + 1] = shade;
-        colors[k * 3 + 2] = shade;
       }
-    }
-    const index: number[] = [];
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) {
-        const a = j * (nx + 1) + i;
-        const b = a + 1;
-        const c = a + nx + 1;
-        const d = c + 1;
-        index.push(a, c, b, b, c, d);
+      const index: number[] = [];
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const a = j * (nx + 1) + i;
+          const b = a + 1;
+          const c = a + nx + 1;
+          const d = c + 1;
+          index.push(a, c, b, b, c, d);
+        }
       }
-    }
-    const floorGeo = own(new THREE.BufferGeometry());
-    floorGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    floorGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    floorGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    floorGeo.setIndex(index);
-    floorGeo.computeVertexNormals();
-    const floorMat = own(
-      new THREE.MeshStandardMaterial({
-        color: arena ? 0xffffff : 0x3a404e,
-        vertexColors: true,
-        roughness: 0.92,
-        metalness: 0,
-        side: THREE.DoubleSide,
-      }),
-    );
-    if (arena) {
-      const tex = own(new THREE.CanvasTexture(arena.canvas));
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      floorMat.map = tex;
-      floorMat.alphaTest = 0.5;
-      // The plan is dark by design; lift it so lighting has something to shade.
-      floorMat.color.setScalar(2.2);
-    }
-    scene.add(new THREE.Mesh(floorGeo, floorMat));
+      const floorGeo = own(new THREE.BufferGeometry());
+      floorGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(positions, 3),
+      );
+      floorGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      floorGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      floorGeo.setIndex(index);
+      floorGeo.computeVertexNormals();
+      const floorMat = own(
+        new THREE.MeshStandardMaterial({
+          color: arena ? 0xffffff : 0x3a404e,
+          vertexColors: true,
+          roughness: 0.92,
+          metalness: 0,
+          side: THREE.DoubleSide,
+        }),
+      );
+      if (arena) {
+        const tex = own(new THREE.CanvasTexture(arena.canvas));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        floorMat.map = tex;
+        floorMat.alphaTest = 0.5;
+        // The plan is dark by design; lift it so lighting has something to shade.
+        floorMat.color.setScalar(2.2);
+      }
+      scene.add(new THREE.Mesh(floorGeo, floorMat));
 
-    const baseGeo = own(new THREE.PlaneGeometry(span * 6, span * 6));
-    const baseMat = own(new THREE.MeshBasicMaterial({ color: 0x07080a }));
-    const base = new THREE.Mesh(baseGeo, baseMat);
-    base.rotation.x = -Math.PI / 2;
-    base.position.set(centerX, groundZ - 6, centerY);
-    scene.add(base);
-    const grid = new THREE.GridHelper(span * 3, 60, 0x1c2030, 0x151823);
-    grid.position.set(centerX, groundZ - 5.9, centerY);
-    scene.add(grid);
-    disposables.push(grid.geometry, grid.material as THREE.Material);
+      const baseGeo = own(new THREE.PlaneGeometry(span * 6, span * 6));
+      const baseMat = own(new THREE.MeshBasicMaterial({ color: 0x07080a }));
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.rotation.x = -Math.PI / 2;
+      base.position.set(centerX, groundZ - 6, centerY);
+      scene.add(base);
+      const grid = new THREE.GridHelper(span * 3, 60, 0x1c2030, 0x151823);
+      grid.position.set(centerX, groundZ - 5.9, centerY);
+      scene.add(grid);
+      disposables.push(grid.geometry, grid.material as THREE.Material);
+    }
 
     /* ---------- crystal ---------- */
     const crystalGeo = own(new THREE.OctahedronGeometry(1.7));
@@ -652,11 +663,12 @@ const Replay3D = (props: ViewProps) => {
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointerup', onUp);
       controls.dispose();
+      if (scenery) scene.remove(scenery);
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
       resetRef.current = () => {};
     };
-  }, [model, arena, terrain]);
+  }, [model, arena, terrain, scenery]);
 
   return (
     <div

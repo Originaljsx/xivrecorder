@@ -53,6 +53,7 @@ export type Channels =
   | 'pvpstats:getTimeline'
   | 'pvpstats:getLogDeaths'
   | 'pvpstats:getReplay'
+  | 'pvpstats:getArenaModel'
   | 'pvpstats:backfill';
 
 contextBridge.exposeInMainWorld('electron', {
@@ -233,6 +234,10 @@ contextBridge.exposeInMainWorld('electron', {
 
     getPvpStatsReplay(req: { id: string; start: number; end: number }) {
       return ipcRenderer.invoke('pvpstats:getReplay', req);
+    },
+
+    getPvpStatsArenaModel(zone: number) {
+      return ipcRenderer.invoke('pvpstats:getArenaModel', zone);
     },
 
     backfillPvpStats() {

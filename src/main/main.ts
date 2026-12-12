@@ -37,6 +37,7 @@ import AsyncQueue from 'utils/AsyncQueue';
 import PvpStatsLink from './PvpStatsLink';
 import CCLogDeaths, { CCLogRequest } from './CCLogDeaths';
 import CCReplays, { CCReplayRequest } from './CCReplay';
+import ArenaModels from './ArenaModels';
 
 const logDir = setupApplicationLogging();
 const appVersion = app.getVersion();
@@ -442,6 +443,10 @@ ipcMain.handle(
 ipcMain.handle('pvpstats:getReplay', async (_event, req: CCReplayRequest) => {
   if (!req || typeof req.id !== 'string') return null;
   return CCReplays.getInstance().get(req);
+});
+
+ipcMain.handle('pvpstats:getArenaModel', async (_event, zone: number) => {
+  return ArenaModels.getInstance().get(Number(zone));
 });
 
 ipcMain.handle('pvpstats:backfill', async () => {

@@ -96,6 +96,7 @@ declare global {
           start: number;
           end: number;
         }): Promise<CCReplay | null>;
+        getPvpStatsArenaModel(zone: number): Promise<Uint8Array | null>;
         backfillPvpStats(): Promise<number>;
       };
     };

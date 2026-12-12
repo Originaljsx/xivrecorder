@@ -1,5 +1,6 @@
 /** Bits shared by the 2D and 3D replay views. */
 import { MutableRefObject } from 'react';
+import type { Object3D } from 'three';
 import { iconUrl } from '../xivGameData';
 import { getJob } from '../ccData';
 import { ArenaMap } from './arenaMap';
@@ -16,6 +17,8 @@ export type ViewOptions = {
 export type ViewProps = {
   model: ReplayModel;
   arena: ArenaMap | null;
+  /** The real arena scenery (3D view only), once it has loaded. */
+  scenery?: Object3D | null;
   terrain: Terrain;
   /** Current replay time in ms since t0; the views read it every frame. */
   timeRef: MutableRefObject<number>;
@@ -31,8 +34,8 @@ export const DAMAGE = '#ff5a4d';
 export const HEAL = '#5dff7a';
 export const SELECT = '#ffff66';
 export const CRYSTAL = '#7fe9ff';
-/** MP bars are pink, as in the game's party list, to stay apart from blue HP. */
-export const MP = '#e58ad0';
+/** MP bars are teal for both teams, apart from the blue and red HP bars. */
+export const MP = '#22d3c5';
 
 const icons = new Map<string, HTMLImageElement | null>();
 
