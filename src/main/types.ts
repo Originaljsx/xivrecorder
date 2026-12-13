@@ -273,6 +273,23 @@ type CCLogDeath = {
 };
 
 /**
+ * One player's shields (barriers) in a match, from the IINACT log. All
+ * amounts are HP, accurate to about 1% of the shielded player's max HP.
+ */
+type CCLogShieldStat = {
+  /** Shield this player put on anyone, themselves included. */
+  given: number;
+  /** Of `given`, what went on to absorb damage. */
+  effective: number;
+  /** Damage shields absorbed for this player, whoever cast them. */
+  absorbed: number;
+  /** Damage this player dealt that enemy shields absorbed. */
+  blocked: number;
+  /** Action name -> [given, effective, times cast]. */
+  by: Record<string, [number, number, number]>;
+};
+
+/**
  * One combatant in a Crystalline Conflict replay. Tracks are flat number
  * arrays to keep the payload small; times are ms since the replay's `t0`.
  */
@@ -769,6 +786,7 @@ export {
   PvpStatsLimitBreak,
   PvpStatsKill,
   CCLogDeath,
+  CCLogShieldStat,
   CCReplay,
   CCReplayActor,
   CCReplayEvent,

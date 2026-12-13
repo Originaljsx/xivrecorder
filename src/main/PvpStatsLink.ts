@@ -253,7 +253,11 @@ export default class PvpStatsLink {
       const mStart = m.matchStart ?? m.dutyStart;
       if (!mStart) continue;
 
-      if (metadata.zoneID && m.territoryId && m.territoryId !== metadata.zoneID) {
+      if (
+        metadata.zoneID &&
+        m.territoryId &&
+        m.territoryId !== metadata.zoneID
+      ) {
         continue;
       }
 
@@ -307,7 +311,10 @@ export default class PvpStatsLink {
       localTeam: match.localTeam,
     };
 
-    if (match.localTeam && (match.winner === 'Astra' || match.winner === 'Umbra')) {
+    if (
+      match.localTeam &&
+      (match.winner === 'Astra' || match.winner === 'Umbra')
+    ) {
       updated.result = match.winner === match.localTeam;
       updated.resultSource = 'pvpstats';
     }
@@ -381,7 +388,9 @@ export default class PvpStatsLink {
    * PvpStats timeline data yet. One helper run covers all of them.
    */
   public async linkAllUnlinked(): Promise<number> {
-    console.info('[PvpStatsLink] Checking for CC recordings to backfill/upgrade');
+    console.info(
+      '[PvpStatsLink] Checking for CC recordings to backfill/upgrade',
+    );
     if (!this.enabled()) return 0;
 
     const storageDir = ConfigService.getInstance().get<string>('storagePath');

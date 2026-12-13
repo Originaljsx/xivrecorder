@@ -6,6 +6,7 @@ import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Film } from 'lucide-react';
 import {
   CCLogDeath,
+  CCLogShieldStat,
   PvpStatsActionSummary,
   PvpStatsKill,
   PvpStatsLimitBreak,
@@ -57,6 +58,7 @@ import {
 } from '../../pvpStatsConstants';
 import CCProgressGraph from './CCProgressGraph';
 import CCReplayTab from './replay/CCReplayTab';
+import { SHIELD_NOTE, useLogShields } from './ccLogShields';
 import {
   DeathAgg,
   GUARD_ACTION_ID,
@@ -89,6 +91,13 @@ const LOG_NOTE =
   'still on its 30s cooldown.';
 /** Secondary LB hits that PvpStats folds into their parent cast. */
 const SKIPPED_LBS = new Set([29499, 29469, 29267]);
+const NO_SHIELDS: CCLogShieldStat = {
+  given: 0,
+  effective: 0,
+  absorbed: 0,
+  blocked: 0,
+  by: {},
+};
 
 type Props = {
   match: PvpStatsMatch;
@@ -272,6 +281,9 @@ const CCMatchDetail = ({
   const timeline = useTimeline(match);
   const [tab, setTab] = useState<Tab>('Scoreboard');
   const logDeaths = useLogDeaths(useMemo(() => [match], [match]));
+  const logShields = useLogShields(useMemo(() => [match], [match]));
+  /** Per character name; undefined when no IINACT log covers the match. */
+  const shields = logShields?.[match.id] ?? undefined;
   const logList = logDeaths?.[match.id];
   /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
   const koLog = useMemo(
@@ -380,6 +392,22 @@ const CCMatchDetail = ({
     teamB: ReturnType<typeof teamBoard>;
     /** Knockouts found in the IINACT log (MP / Guard at death). */
     da?: DeathAgg;
+    /** Shields from the IINACT log; absent when no log covers the match. */
+    sh?: CCLogShieldStat;
+    teamSh?: CCLogShieldStat;
+  };
+
+  const teamShields = (t: TeamName): CCLogShieldStat => {
+    const sum: CCLogShieldStat = { ...NO_SHIELDS, by: {} };
+    (match.teams[t]?.players ?? []).forEach((p) => {
+      const s = shields?.[p.name];
+      if (!s) return;
+      sum.given += s.given;
+      sum.effective += s.effective;
+      sum.absorbed += s.absorbed;
+      sum.blocked += s.blocked;
+    });
+    return sum;
   };
 
   const sbRows = useMemo<SbRow[]>(() => {
@@ -387,6 +415,7 @@ const CCMatchDetail = ({
     TEAMS.forEach((t) => {
       if (!teamFilter[t]) return;
       const tb = teamBoard(match.teams[t]);
+      const teamSh = shields ? teamShields(t) : undefined;
       let teamDa: DeathAgg | undefined;
       (match.teams[t]?.players ?? []).forEach((p) => {
         const a = deathAggs.get(p.name);
@@ -404,11 +433,14 @@ const CCMatchDetail = ({
           b: tb,
           teamB: tb,
           da: teamDa,
+          sh: teamSh,
+          teamSh,
         });
     });
     TEAMS.forEach((t) => {
       if (!teamFilter[t]) return;
       const tb = teamBoard(match.teams[t]);
+      const teamSh = shields ? teamShields(t) : undefined;
       (match.teams[t]?.players ?? []).forEach((p) => {
         rows.push({
           key: playerAlias(p),
@@ -417,6 +449,8 @@ const CCMatchDetail = ({
           player: p,
           teamB: tb,
           da: deathAggs.get(p.name),
+          sh: shields ? (shields[p.name] ?? NO_SHIELDS) : undefined,
+          teamSh,
           b: {
             kills: p.kills ?? 0,
             deaths: p.deaths ?? 0,
@@ -431,7 +465,7 @@ const CCMatchDetail = ({
       });
     });
     return rows;
-  }, [match, showTeams, teamFilter, deathAggs]);
+  }, [match, showTeams, teamFilter, deathAggs, shields]);
 
   const sbText = (r: SbRow) =>
     !r.isTeam && isLocal(r.player) ? CC.localPlayer : CC.white;
@@ -453,6 +487,54 @@ const CCMatchDetail = ({
         text = pct(r.teamB[id] ? r.b[id] / r.teamB[id] : 0);
       else text = isTime ? timeSpan(r.b[id]) : String(r.b[id]);
       return <span style={{ color: sbText(r) }}>{text}</span>;
+    },
+  });
+
+  const shieldCol = (
+    id: 'given' | 'effective' | 'absorbed' | 'blocked',
+    header: string,
+    width: number,
+    what: string,
+    defaultHide = false,
+  ): ImColumn<SbRow> => ({
+    id: `shield.${id}`,
+    header,
+    width,
+    defaultHide,
+    sort: (r) => {
+      if (!r.sh) return -1;
+      return showPct && !r.isTeam ? r.sh[id] / (r.teamSh?.[id] || 1) : r.sh[id];
+    },
+    render: (r) => {
+      if (!r.sh) return '';
+      const text =
+        showPct && !r.isTeam
+          ? pct(r.teamSh?.[id] ? r.sh[id] / r.teamSh[id] : 0)
+          : String(r.sh[id]);
+      const actions = Object.entries(r.sh.by)
+        .filter(([, v]) => v[0] > 0)
+        .sort((a, b) => b[1][1] - a[1][1]);
+      return (
+        <Hover
+          tip={
+            <div>
+              <div>{what}</div>
+              {(id === 'effective' || id === 'given') &&
+                actions.map(([name, [given, effective, casts]]) => (
+                  <div key={name}>
+                    {name}: {num(effective)} absorbed of {num(given)} given
+                    {casts > 0 &&
+                      ` (${casts} cast${casts === 1 ? '' : 's'}, ${num(
+                        effective / casts,
+                      )} of ${num(given / casts)} each)`}
+                  </div>
+                ))}
+            </div>
+          }
+        >
+          <span style={{ color: sbText(r) }}>{text}</span>
+        </Hover>
+      );
     },
   });
 
@@ -514,6 +596,32 @@ const CCMatchDetail = ({
     statCol('damageDealt', 'Damage\nDealt', 65),
     statCol('damageTaken', 'Damage\nTaken', 65),
     statCol('hpRestored', 'HP\nRestored', 65),
+    shieldCol(
+      'given',
+      'Total\nShielding',
+      70,
+      'All shield this player cast, on anyone, whether or not it absorbed anything.',
+    ),
+    shieldCol(
+      'effective',
+      'Effective\nShielding',
+      75,
+      'Damage absorbed by shields this player cast, on anyone.',
+    ),
+    shieldCol(
+      'absorbed',
+      'Absorbed\nby Shields',
+      70,
+      'Damage that shields (from anyone) absorbed for this player.',
+      true,
+    ),
+    shieldCol(
+      'blocked',
+      'Damage into\nShields',
+      75,
+      'Damage this player dealt that enemy shields absorbed.',
+      true,
+    ),
     statCol('timeOnCrystal', 'Time on\nCrystal', 60, true),
     derivedCol('damagePerKA', 'Damage Dealt\nper Kill/Assist', 100),
     derivedCol('damagePerLife', 'Damage Dealt\nper Life', 100),
@@ -565,7 +673,7 @@ const CCMatchDetail = ({
         }}
       >
         <HelpMarker
-          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}`}
+          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${SHIELD_NOTE}`}
         />
         <ImToggle
           checked={showPct}

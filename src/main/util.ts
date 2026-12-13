@@ -332,7 +332,6 @@ const getAssetPath = (...paths: string[]): string => {
   return path.join(RESOURCES_PATH, ...paths);
 };
 
-
 /**
  * Adds an error to the error report component.
  */

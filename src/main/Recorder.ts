@@ -118,9 +118,7 @@ export default class Recorder extends EventEmitter {
   /**
    * Resolution selected by the user in settings.
    */
-  private resolution: string = this.cfg.get<string>(
-    'obsOutputResolution',
-  );
+  private resolution: string = this.cfg.get<string>('obsOutputResolution');
 
   /**
    * Active audio sources.
@@ -806,7 +804,9 @@ export default class Recorder extends EventEmitter {
         noobs.SetSourceSettings(name, settings);
       } else if (src.type !== AudioSourceType.PROCESS) {
         const properties = noobs.GetSourceProperties(name);
-        const available = properties.find((prop: any) => prop.name === 'device_id');
+        const available = properties.find(
+          (prop: any) => prop.name === 'device_id',
+        );
         assert(available && available.type === 'list'); // To help the compiler out.
 
         // Try to match by device ID.

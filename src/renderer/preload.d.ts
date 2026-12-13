@@ -3,6 +3,7 @@ import { Channels } from 'main/preload';
 import {
   AudioSourceType,
   CCLogDeath,
+  CCLogShieldStat,
   CCReplay,
   PvpStatsMatch,
   PvpStatsStatus,
@@ -91,6 +92,9 @@ declare global {
         getPvpStatsLogDeaths(
           reqs: { id: string; start: number; end: number }[],
         ): Promise<Record<string, CCLogDeath[] | null>>;
+        getPvpStatsLogShields(
+          reqs: { id: string; start: number; end: number }[],
+        ): Promise<Record<string, Record<string, CCLogShieldStat> | null>>;
         getPvpStatsReplay(req: {
           id: string;
           start: number;

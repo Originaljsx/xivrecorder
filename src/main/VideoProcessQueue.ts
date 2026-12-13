@@ -71,13 +71,17 @@ export default class VideoProcessQueue {
     const queue = atomicQueue(worker, settings);
 
     /* eslint-disable prettier/prettier */
-    queue
-      .on('error', VideoProcessQueue.errorProcessingVideo)
-      .on('idle', () => {this.videoQueueEmpty()});
-         
+    queue.on('error', VideoProcessQueue.errorProcessingVideo).on('idle', () => {
+      this.videoQueueEmpty();
+    });
+
     queue.pool
-      .on('start', (data: VideoQueueItem) => { this.startedProcessingVideo(data) })
-      .on('finish', (_: unknown, data: VideoQueueItem) => { this.finishProcessingVideo(data) });
+      .on('start', (data: VideoQueueItem) => {
+        this.startedProcessingVideo(data);
+      })
+      .on('finish', (_: unknown, data: VideoQueueItem) => {
+        this.finishProcessingVideo(data);
+      });
     /* eslint-enable prettier/prettier */
 
     return queue;

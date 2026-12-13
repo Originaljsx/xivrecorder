@@ -129,7 +129,9 @@ export default class Manager {
     // one yet (e.g. recorded before the plugin was installed).
     PvpStatsLink.getInstance()
       .linkAllUnlinked()
-      .catch((e) => console.error('[Manager] PvpStats backfill error', String(e)));
+      .catch((e) =>
+        console.error('[Manager] PvpStats backfill error', String(e)),
+      );
   }
 
   /**
@@ -168,7 +170,9 @@ export default class Manager {
     // one yet (e.g. recorded before the plugin was installed).
     PvpStatsLink.getInstance()
       .linkAllUnlinked()
-      .catch((e) => console.error('[Manager] PvpStats backfill error', String(e)));
+      .catch((e) =>
+        console.error('[Manager] PvpStats backfill error', String(e)),
+      );
   }
 
   /**
@@ -309,7 +313,8 @@ export default class Manager {
     LogHandler.overrunning = false;
     LogHandler.setStateChangeCallback(() => this.refreshStatus());
 
-    const wantLogHandler = config.recordCrystallineConflict || config.recordRaids;
+    const wantLogHandler =
+      config.recordCrystallineConflict || config.recordRaids;
     const logPathChanged = this.logHandlerPath !== config.iinactLogPath;
 
     // Only recreate the log handler if the log path changed, recording
@@ -350,7 +355,9 @@ export default class Manager {
 
       await this.logHandler.start();
     } else if (wantLogHandler && this.logHandler) {
-      console.info('[Manager] Keeping existing log handler (no log config change)');
+      console.info(
+        '[Manager] Keeping existing log handler (no log config change)',
+      );
     }
   }
 
@@ -364,7 +371,9 @@ export default class Manager {
     const shouldConfigure = isFFXIVRunning || this.audioSettingsOpen;
 
     if (!shouldConfigure) {
-      console.info("[Manager] Won't configure audio sources, FFXIV not running");
+      console.info(
+        "[Manager] Won't configure audio sources, FFXIV not running",
+      );
       return;
     }
 
@@ -439,7 +448,9 @@ export default class Manager {
       } else {
         // No tracked activity but recording may still be running (orphaned).
         // Force stop the recorder directly.
-        console.warn('[Manager] Force stop: no activity, stopping recorder directly');
+        console.warn(
+          '[Manager] Force stop: no activity, stopping recorder directly',
+        );
         try {
           const recorder = Recorder.getInstance();
           await recorder.stop();

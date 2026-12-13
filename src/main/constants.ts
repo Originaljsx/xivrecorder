@@ -27,12 +27,12 @@ export const ccTerritories: Record<number, string> = {
 };
 
 /** Set of all CC territory IDs for fast lookup. */
-export const ccTerritoryIds = new Set(
-  Object.keys(ccTerritories).map(Number),
-);
+export const ccTerritoryIds = new Set(Object.keys(ccTerritories).map(Number));
 
 /** Set of ranked/casual CC territory IDs (not custom). */
-export const ccRankedCasualIds = new Set([1032, 1033, 1034, 1116, 1138, 1293, 1357]);
+export const ccRankedCasualIds = new Set([
+  1032, 1033, 1034, 1116, 1138, 1293, 1357,
+]);
 
 /** Set of custom CC territory IDs. */
 export const ccCustomIds = new Set([1058, 1059, 1060, 1117, 1139, 1294, 1358]);

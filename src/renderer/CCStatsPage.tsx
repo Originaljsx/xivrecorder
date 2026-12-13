@@ -90,6 +90,15 @@ import {
   recuperateRate,
   useLogDeaths,
 } from './components/PvpStats/ccLogDeaths';
+import {
+  SHIELD_NOTE,
+  absorbedPerMatch,
+  blockedPerMatch,
+  shieldEfficiency,
+  shieldingPerMatch,
+  shieldsGivenPerMatch,
+  useLogShields,
+} from './components/PvpStats/ccLogShields';
 
 interface IProps {
   videoState: RendererVideo[];
@@ -1060,6 +1069,10 @@ const CCStatsPage = ({
   // MP / Guard at knockout from the IINACT log. The first load reads the
   // logs for every match (cached by the main process afterwards).
   const logDeaths = useLogDeaths(matches, tab === 'Jobs' || tab === 'Players');
+  const logShields = useLogShields(
+    matches,
+    tab === 'Jobs' || tab === 'Players',
+  );
   const logNote =
     'MP / Guard on Death come from your IINACT log (PvpStats only snapshots ' +
     'a player after death, when MP is already 0), so only matches with a log ' +
@@ -1068,9 +1081,9 @@ const CCStatsPage = ({
   const logStatus = (
     <>
       <HelpMarker
-        text={`Right-click table header to show and hide columns.\n\n${logNote}`}
+        text={`Right-click table header to show and hide columns.\n\n${logNote}\n\n${SHIELD_NOTE}`}
       />
-      {logDeaths === undefined && (
+      {(logDeaths === undefined || logShields === undefined) && (
         <span className="im-disabled">Reading IINACT logs...</span>
       )}
     </>
@@ -1079,22 +1092,35 @@ const CCStatsPage = ({
   const jobStats = useMemo(
     () =>
       tab === 'Jobs'
-        ? computeJobStats(filtered, jobSrc, logDeaths).filter(
+        ? computeJobStats(filtered, jobSrc, logDeaths, logShields).filter(
             (j) => j.all.matches > 0,
           )
         : [],
-    [tab, filtered, jobSrc, logDeaths],
+    [tab, filtered, jobSrc, logDeaths, logShields],
   );
   const playerStats = useMemo(() => {
     if (tab !== 'Players') return [];
     const min = Math.max(0, parseInt(minMatches, 10) || 0);
     const needle = playerSearch.trim().toLowerCase();
-    return computePlayerStats(filtered, playerSrc, logDeaths).filter(
+    return computePlayerStats(
+      filtered,
+      playerSrc,
+      logDeaths,
+      logShields,
+    ).filter(
       (p) =>
         p.all.matches >= min &&
         (!needle || p.alias.toLowerCase().includes(needle)),
     );
-  }, [tab, filtered, playerSrc, minMatches, playerSearch, logDeaths]);
+  }, [
+    tab,
+    filtered,
+    playerSrc,
+    minMatches,
+    playerSearch,
+    logDeaths,
+    logShields,
+  ]);
 
   type SRow = StatBlock;
 
@@ -1301,6 +1327,73 @@ const CCStatsPage = ({
         'Kill\nParticipation',
         STAT_RANGES.killParticipation,
         (v) => pct(v),
+      ),
+    );
+    const shieldCol = (
+      id: string,
+      header: string,
+      value: (r: SRow) => number,
+      rg: readonly number[],
+      f: (v: number) => string,
+      defaultHide = false,
+    ): ImColumn<SRow> => ({
+      id: `shieldLog.${id}`,
+      header,
+      width: 95,
+      defaultHide,
+      sort: (r) => (Number.isFinite(value(r)) ? value(r) : -1),
+      render: (r) => {
+        const v = value(r);
+        if (!Number.isFinite(v)) return '';
+        return (
+          <Hover
+            tip={`Over ${r.shieldLog.matches} matches found in the IINACT log.`}
+          >
+            <span style={{ color: colorScale(v, rg[0], rg[1], false) }}>
+              {f(v)}
+            </span>
+          </Hover>
+        );
+      },
+    });
+    cols.push(
+      shieldCol(
+        'given',
+        'Total Shielding\nPer Match',
+        (r) => shieldsGivenPerMatch(r.shieldLog),
+        [0, 250000],
+        (v) => num(v),
+      ),
+      shieldCol(
+        'effective',
+        'Eff. Shielding\nPer Match',
+        (r) => shieldingPerMatch(r.shieldLog),
+        [0, 200000],
+        (v) => num(v),
+      ),
+      shieldCol(
+        'efficiency',
+        'Shield\nEfficiency',
+        (r) => shieldEfficiency(r.shieldLog),
+        [0.5, 1],
+        (v) => pct(v),
+        true,
+      ),
+      shieldCol(
+        'absorbed',
+        'Absorbed by\nShields Per Match',
+        (r) => absorbedPerMatch(r.shieldLog),
+        [0, 200000],
+        (v) => num(v),
+        true,
+      ),
+      shieldCol(
+        'blocked',
+        'Damage into\nShields Per Match',
+        (r) => blockedPerMatch(r.shieldLog),
+        [0, 200000],
+        (v) => num(v),
+        true,
       ),
     );
     const logCol = (

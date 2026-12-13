@@ -13,7 +13,8 @@ import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import ConfigService from '../config/ConfigService';
-import { CCLogDeath } from './types';
+import { CCLogDeath, CCLogShieldStat } from './types';
+import ShieldTracker from './CCLogShields';
 import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCLogRequest = { id: string; start: number; end: number };
@@ -29,13 +30,27 @@ const GUARD_RECAST_S = 30;
 const PAD_MS = 60_000;
 /** Matches this fresh may still be getting flushed to the log. */
 const SETTLE_MS = 2 * 60_000;
-const CACHE_VERSION = 1;
-const LINE_TYPES = new Set(['21', '22', '25', '39']);
+const CACHE_VERSION = 5;
+const DEATH_TYPES = new Set(['21', '22', '25', '39']);
+const LINE_TYPES = new Set([
+  ...DEATH_TYPES,
+  '01',
+  '03',
+  '24',
+  '26',
+  '30',
+  '33',
+  '37',
+  '38',
+]);
+
+/** What one match's log pass yields. */
+type Entry = { deaths: CCLogDeath[]; shields: Record<string, CCLogShieldStat> };
 
 type CacheShape = {
   v: number;
   dir: string;
-  matches: Record<string, CCLogDeath[] | null>;
+  matches: Record<string, Entry | null>;
 };
 
 const isPlayerId = (id: string) => id.startsWith('10');
@@ -90,7 +105,7 @@ export default class CCLogDeaths {
   private async readMatch(
     files: LogFile[],
     req: CCLogRequest,
-  ): Promise<CCLogDeath[] | null> {
+  ): Promise<Entry | null> {
     // Extra lead so a Guard used just before the first death still counts.
     const from = req.start - PAD_MS - GUARD_RECAST_S * 1000;
     const to = req.end + PAD_MS;
@@ -101,6 +116,7 @@ export default class CCLogDeaths {
     const zeroAt = new Map<string, number>();
     const guardAt = new Map<string, number>();
     const deaths: CCLogDeath[] = [];
+    const shields = new ShieldTracker(req.start);
 
     const sample = (
       id: string,
@@ -125,6 +141,8 @@ export default class CCLogDeaths {
     for (const lf of covering) {
       // eslint-disable-next-line no-await-in-loop
       await scanLog(lf.file, from, to, LINE_TYPES, (f, t) => {
+        shields.add(f, t);
+        if (!DEATH_TYPES.has(f[0])) return;
         switch (f[0]) {
           case '39':
             sample(f[2], f[3], f[4], f[5], f[6], t);
@@ -165,18 +183,16 @@ export default class CCLogDeaths {
         }
       });
     }
-    return deaths;
+    return { deaths, shields: shields.result() };
   }
 
   /**
-   * Knockouts from the IINACT log for each requested match, or null where no
-   * log covers the match. Calls are serialised so the cache stays coherent.
+   * The log pass for each requested match, or null where no log covers the
+   * match. Calls are serialised so the cache stays coherent.
    */
-  public get(
-    reqs: CCLogRequest[],
-  ): Promise<Record<string, CCLogDeath[] | null>> {
+  private load(reqs: CCLogRequest[]): Promise<Record<string, Entry | null>> {
     const run = async () => {
-      const result: Record<string, CCLogDeath[] | null> = {};
+      const result: Record<string, Entry | null> = {};
       const dir = this.logDir();
       if (!dir) return result;
       const cache = await this.loadCache(dir);
@@ -190,17 +206,17 @@ export default class CCLogDeaths {
       const started = Date.now();
       let dirty = false;
       for (const r of todo) {
-        let deaths: CCLogDeath[] | null = null;
+        let entry: Entry | null = null;
         try {
           // eslint-disable-next-line no-await-in-loop
-          deaths = await this.readMatch(files, r);
+          entry = await this.readMatch(files, r);
         } catch (e) {
           console.warn('[CCLogDeaths] Failed to read log for', r.id, String(e));
           continue;
         }
-        result[r.id] = deaths;
+        result[r.id] = entry;
         if (Date.now() - r.end > SETTLE_MS) {
-          cache.matches[r.id] = deaths;
+          cache.matches[r.id] = entry;
           dirty = true;
         }
       }
@@ -213,5 +229,30 @@ export default class CCLogDeaths {
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
     return p;
+  }
+
+  private static pick<T>(
+    all: Record<string, Entry | null>,
+    of: (e: Entry) => T,
+  ): Record<string, T | null> {
+    const out: Record<string, T | null> = {};
+    Object.entries(all).forEach(([id, e]) => {
+      out[id] = e ? of(e) : null;
+    });
+    return out;
+  }
+
+  /** Knockouts per match id (null = no IINACT log covers the match). */
+  public async get(
+    reqs: CCLogRequest[],
+  ): Promise<Record<string, CCLogDeath[] | null>> {
+    return CCLogDeaths.pick(await this.load(reqs), (e) => e.deaths);
+  }
+
+  /** Shield totals per match id, by character name. */
+  public async getShields(
+    reqs: CCLogRequest[],
+  ): Promise<Record<string, Record<string, CCLogShieldStat> | null>> {
+    return CCLogDeaths.pick(await this.load(reqs), (e) => e.shields);
   }
 }
