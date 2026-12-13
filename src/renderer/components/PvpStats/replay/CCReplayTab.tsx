@@ -36,6 +36,7 @@ import {
 } from './replayDraw';
 import Replay2D from './Replay2D';
 import Replay3D from './Replay3D';
+import CrystalGauge from './CrystalGauge';
 
 type Props = {
   match: PvpStatsMatch;
@@ -412,6 +413,12 @@ const ReplayPlayer = ({
             onSelect={setSelected}
             options={options}
             scenery={gameArena ? scenery : null}
+          />
+          <CrystalGauge
+            model={model}
+            match={match}
+            timeline={timeline}
+            time={uiTime}
           />
           {mode === '3D' && gameArena && scenery === undefined && (
             <div
