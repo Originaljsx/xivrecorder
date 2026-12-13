@@ -287,6 +287,25 @@ type CCLogShieldStat = {
   blocked: number;
   /** Action name -> [given, effective, times cast]. */
   by: Record<string, [number, number, number]>;
+  /**
+   * Damage this player's mitigation prevented, on anyone: their own Guard,
+   * a Phalanx on the party, a Horrid Roar on an enemy. Direct hits only.
+   */
+  mitigated?: number;
+  /** Status name -> damage it prevented. */
+  mitigatedBy?: Record<string, number>;
+};
+
+/**
+ * Defensive cooldowns and crowd control in a match, from the IINACT log,
+ * for the timeline. Each event is
+ * [epoch ms, action id, kind, actor, control status id, ...targets] where
+ * actor and targets index `names` (character names, no home world) and
+ * kind is 0 defensive, 1 crowd control, 2 bind or heavy, 3 Guard or Purify.
+ */
+type CCLogActions = {
+  names: string[];
+  ev: number[][];
 };
 
 /**
@@ -787,6 +806,7 @@ export {
   PvpStatsKill,
   CCLogDeath,
   CCLogShieldStat,
+  CCLogActions,
   CCReplay,
   CCReplayActor,
   CCReplayEvent,

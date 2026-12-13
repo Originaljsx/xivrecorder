@@ -58,7 +58,16 @@ import {
 } from '../../pvpStatsConstants';
 import CCProgressGraph from './CCProgressGraph';
 import CCReplayTab from './replay/CCReplayTab';
-import { SHIELD_NOTE, useLogShields } from './ccLogShields';
+import { MITIGATION_NOTE, SHIELD_NOTE, useLogShields } from './ccLogShields';
+import {
+  KA_CONTROL,
+  KA_DEFENSIVE,
+  KA_GUARD,
+  KA_HINDER,
+  KeyAction,
+  unpackActions,
+  useLogActions,
+} from './ccLogActions';
 import {
   DeathAgg,
   GUARD_ACTION_ID,
@@ -70,6 +79,7 @@ import {
   guardReady,
   newDeathAgg,
   useLogDeaths,
+  logClockOffset,
 } from './ccLogDeaths';
 
 const TEAMS: TeamName[] = ['Astra', 'Umbra'];
@@ -290,6 +300,16 @@ const CCMatchDetail = ({
     () => alignLogDeaths(timeline?.kills ?? [], logList ?? []),
     [timeline, logList],
   );
+  const logActions = useLogActions(match);
+  /** Defensive cooldowns and crowd control from the log, on PvpStats' clock. */
+  const keyActions = useMemo(
+    () =>
+      unpackActions(
+        logActions,
+        logClockOffset(timeline?.kills ?? [], logList ?? []) ?? 0,
+      ),
+    [logActions, timeline, logList],
+  );
   /** Per character name, over the knockouts found in the log. */
   const deathAggs = useMemo(() => {
     const m = new Map<string, DeathAgg>();
@@ -317,15 +337,17 @@ const CCMatchDetail = ({
     Object.values(timeline?.actions ?? {}).forEach((list) =>
       list.forEach((a) => !a.isStatus && !a.isMedkit && ids.add(a.id)),
     );
+    keyActions.forEach((a) => ids.add(a.actionId));
     return [...ids].sort((a, b) => a - b);
-  }, [timeline]);
+  }, [timeline, keyActions]);
   const statusIds = useMemo(() => {
     const ids = new Set<number>();
     Object.values(timeline?.actions ?? {}).forEach((list) =>
       list.forEach((a) => a.isStatus && ids.add(a.id)),
     );
+    keyActions.forEach((a) => a.status && ids.add(a.status));
     return [...ids].sort((a, b) => a - b);
-  }, [timeline]);
+  }, [timeline, keyActions]);
   useGameData(actionIds, statusIds);
 
   const actionName = (id: number) =>
@@ -406,6 +428,7 @@ const CCMatchDetail = ({
       sum.effective += s.effective;
       sum.absorbed += s.absorbed;
       sum.blocked += s.blocked;
+      sum.mitigated = (sum.mitigated ?? 0) + (s.mitigated ?? 0);
     });
     return sum;
   };
@@ -538,6 +561,47 @@ const CCMatchDetail = ({
     },
   });
 
+  const mitigatedCol: ImColumn<SbRow> = {
+    id: 'shield.mitigated',
+    header: 'Damage\nMitigated',
+    width: 75,
+    sort: (r) => {
+      if (!r.sh) return -1;
+      const v = r.sh.mitigated ?? 0;
+      return showPct && !r.isTeam ? v / (r.teamSh?.mitigated || 1) : v;
+    },
+    render: (r) => {
+      if (!r.sh) return '';
+      const v = r.sh.mitigated ?? 0;
+      const text =
+        showPct && !r.isTeam
+          ? pct(r.teamSh?.mitigated ? v / r.teamSh.mitigated : 0)
+          : String(v);
+      const by = Object.entries(r.sh.mitigatedBy ?? {}).sort(
+        (a, b) => b[1] - a[1],
+      );
+      return (
+        <Hover
+          tip={
+            <div>
+              <div>
+                Damage prevented by this player&apos;s damage reductions, on
+                anyone.
+              </div>
+              {by.map(([name, amount]) => (
+                <div key={name}>
+                  {name}: {num(amount)}
+                </div>
+              ))}
+            </div>
+          }
+        >
+          <span style={{ color: sbText(r) }}>{text}</span>
+        </Hover>
+      );
+    },
+  };
+
   const derivedCol = (
     id: keyof ReturnType<typeof derived>,
     header: string,
@@ -622,6 +686,7 @@ const CCMatchDetail = ({
       'Damage this player dealt that enemy shields absorbed.',
       true,
     ),
+    mitigatedCol,
     statCol('timeOnCrystal', 'Time on\nCrystal', 60, true),
     derivedCol('damagePerKA', 'Damage Dealt\nper Kill/Assist', 100),
     derivedCol('damagePerLife', 'Damage Dealt\nper Life', 100),
@@ -673,7 +738,7 @@ const CCMatchDetail = ({
         }}
       >
         <HelpMarker
-          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${SHIELD_NOTE}`}
+          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
         />
         <ImToggle
           checked={showPct}
@@ -729,6 +794,10 @@ const CCMatchDetail = ({
     deaths: true,
     lbUses: true,
     lbAffected: true,
+    defensive: true,
+    control: false,
+    hinder: false,
+    guard: false,
   });
   const [search, setSearch] = useState('');
   const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
@@ -844,6 +913,46 @@ const CCMatchDetail = ({
     );
   };
 
+  /** A defensive cooldown or crowd control, from the IINACT log. */
+  const describeKa = (a: KeyAction): ReactNode => {
+    const [first, ...rest] = a.targets;
+    const statusName = a.status ? getStatus(a.status)?.name : undefined;
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 4,
+        }}
+      >
+        {playerTag(a.actor)}
+        <span>used</span>
+        <ActionIcon id={a.actionId} size={20} />
+        <span>{actionName(a.actionId)}</span>
+        {first && (
+          <>
+            <span>on</span>
+            {playerTag(first)}
+          </>
+        )}
+        {rest.length > 0 && (
+          <Hover
+            className="im-disabled"
+            tip={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {rest.map((n) => playerTag(n))}
+              </div>
+            }
+          >
+            +{rest.length}
+          </Hover>
+        )}
+        {statusName && <span className="im-disabled">({statusName})</span>}
+      </span>
+    );
+  };
+
   type Ev =
     | {
         kind: 'map';
@@ -852,7 +961,8 @@ const CCMatchDetail = ({
       }
     | { kind: 'progress'; t: number; team: TeamName }
     | { kind: 'ko'; t: number; k: PvpStatsKill }
-    | { kind: 'lb'; t: number; lb: PvpStatsLimitBreak };
+    | { kind: 'lb'; t: number; lb: PvpStatsLimitBreak }
+    | { kind: 'ka'; t: number; a: KeyAction };
 
   const events = useMemo<Ev[]>(() => {
     if (!timeline) return [];
@@ -883,9 +993,10 @@ const CCMatchDetail = ({
     timeline.limitBreaks
       .filter((lb) => !SKIPPED_LBS.has(lb.actionId))
       .forEach((lb) => evs.push({ kind: 'lb', t: lbTime(lb), lb }));
+    keyActions.forEach((a) => evs.push({ kind: 'ka', t: a.t, a }));
     return evs.sort((a, b) => a.t - b.t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeline, match, timing]);
+  }, [timeline, match, timing, keyActions]);
 
   const pointsAt = (e: Ev) => {
     const last = (arr: { t: number; p: number }[] | undefined) => {
@@ -931,6 +1042,20 @@ const CCMatchDetail = ({
             (Boolean(e.k.killer) && has(killer, f) && evFilter.kills),
         );
       }
+      if (e.kind === 'ka') {
+        const on =
+          (e.a.kind === KA_DEFENSIVE && evFilter.defensive) ||
+          (e.a.kind === KA_CONTROL && evFilter.control) ||
+          (e.a.kind === KA_HINDER && evFilter.hinder) ||
+          (e.a.kind === KA_GUARD && evFilter.guard);
+        if (!on) return false;
+        return frags.some(
+          (f) =>
+            has(e.a.actor, f) ||
+            e.a.targets.some((t) => has(t, f)) ||
+            has(actionName(e.a.actionId), f),
+        );
+      }
       if (!evFilter.lb) return false;
       const actor = `${e.lb.actor} ${e.lb.actorWorld}`;
       return frags.some(
@@ -946,6 +1071,7 @@ const CCMatchDetail = ({
   const renderEventText = (e: Ev): ReactNode => {
     if (e.kind === 'ko') return describeKill(e.k);
     if (e.kind === 'lb') return describeLb(e.lb);
+    if (e.kind === 'ka') return describeKa(e.a);
     if (e.kind === 'progress') {
       return (
         <span>
@@ -1087,6 +1213,36 @@ const CCMatchDetail = ({
                 checked={evFilter.lbAffected}
                 onChange={(v) => setEvFilter((f) => ({ ...f, lbAffected: v }))}
                 label="Limit Break Affected"
+              />
+              <span />
+              <span />
+              <span />
+              <span />
+              <Hover tip="Defensive cooldowns: Guardian, the Warden's Paean, Heart of Corundum, Chiten and so on. From the IINACT log.">
+                <ImCheckbox
+                  checked={evFilter.defensive}
+                  onChange={(v) => setEvFilter((f) => ({ ...f, defensive: v }))}
+                  label="Defensives"
+                />
+              </Hover>
+              <Hover tip="Any action that landed a stun, silence, deep freeze, transformation, knockback or draw-in on an enemy. From the IINACT log.">
+                <ImCheckbox
+                  checked={evFilter.control}
+                  onChange={(v) => setEvFilter((f) => ({ ...f, control: v }))}
+                  label="Crowd Control"
+                />
+              </Hover>
+              <Hover tip="Any action that landed a bind or heavy on an enemy.">
+                <ImCheckbox
+                  checked={evFilter.hinder}
+                  onChange={(v) => setEvFilter((f) => ({ ...f, hinder: v }))}
+                  label="Bind and Heavy"
+                />
+              </Hover>
+              <ImCheckbox
+                checked={evFilter.guard}
+                onChange={(v) => setEvFilter((f) => ({ ...f, guard: v }))}
+                label="Guard and Purify"
               />
             </div>
           </ImPopup>

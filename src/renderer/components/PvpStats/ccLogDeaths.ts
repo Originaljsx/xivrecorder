@@ -50,17 +50,14 @@ export const useLogDeaths = (
 };
 
 /**
- * Pair PvpStats knockouts with log knockouts. The log uses the game server's
- * clock and PvpStats the PC's, so first find the offset most same-name pairs
- * agree on, then match each knockout to the nearest log entry.
+ * How far the log's clock (the game server's) runs ahead of PvpStats' (the
+ * PC's), in ms: the offset most same-name knockout pairs agree on. Undefined
+ * when the match has no knockout to line the two up by.
  */
-export const alignLogDeaths = (
+export const logClockOffset = (
   kills: PvpStatsKill[],
   log: CCLogDeath[],
-): Map<PvpStatsKill, CCLogDeath> => {
-  const out = new Map<PvpStatsKill, CCLogDeath>();
-  if (kills.length === 0 || log.length === 0) return out;
-
+): number | undefined => {
   const votes = new Map<number, number>();
   kills.forEach((k) =>
     log.forEach((d) => {
@@ -71,11 +68,27 @@ export const alignLogDeaths = (
       }
     }),
   );
-  if (votes.size === 0) return out;
+  if (votes.size === 0) return undefined;
   const score = (s: number) =>
     (votes.get(s - 1) ?? 0) + (votes.get(s) ?? 0) + (votes.get(s + 1) ?? 0);
-  const offset =
-    [...votes.keys()].reduce((a, b) => (score(b) > score(a) ? b : a)) * 1000;
+  return (
+    [...votes.keys()].reduce((a, b) => (score(b) > score(a) ? b : a)) * 1000
+  );
+};
+
+/**
+ * Pair PvpStats knockouts with log knockouts. The log uses the game server's
+ * clock and PvpStats the PC's, so first find the offset between them, then
+ * match each knockout to the nearest log entry.
+ */
+export const alignLogDeaths = (
+  kills: PvpStatsKill[],
+  log: CCLogDeath[],
+): Map<PvpStatsKill, CCLogDeath> => {
+  const out = new Map<PvpStatsKill, CCLogDeath>();
+  if (kills.length === 0 || log.length === 0) return out;
+  const offset = logClockOffset(kills, log);
+  if (offset === undefined) return out;
 
   const used = new Set<CCLogDeath>();
   kills.forEach((k) => {

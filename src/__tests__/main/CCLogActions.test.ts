@@ -1,0 +1,239 @@
+import ActionTracker, {
+  KeyActionKind,
+  splitMitigation,
+} from '../../main/CCLogActions';
+import ShieldTracker from '../../main/CCLogShields';
+
+const S = Date.parse('2026-12-12T06:00:00.000Z');
+const A = ['10000001', 'Alice Aa'];
+const B = ['10000002', 'Bob Bb'];
+const C = ['10000003', 'Cara Cc'];
+const PET = ['40000020', 'Seraph'];
+
+const hex = (n: number) => n.toString(16).toUpperCase();
+/** Damage effect pair for an amount under 65536. */
+const dmg = (n: number) => ['750003', `${hex(n).padStart(4, '0')}0000`];
+const applies = (status: number) => [
+  '100E',
+  `${hex(status).padStart(4, '0')}0000`,
+];
+const DRAW = ['20', '0'];
+
+const action = (
+  src: string[],
+  tgt: string[],
+  id: number,
+  effects: string[],
+  seq = '1',
+) => {
+  const f = Array(48).fill('0');
+  f[0] = '21';
+  [f[2], f[3]] = src;
+  f[4] = hex(id);
+  f[5] = `Action ${id}`;
+  [f[6], f[7]] = tgt;
+  effects.forEach((e, i) => {
+    f[8 + i] = e;
+  });
+  f[25] = '60000';
+  f[44] = seq;
+  return f;
+};
+const gain = (
+  status: number,
+  name: string,
+  src: string[],
+  tgt: string[],
+  stacks = 0,
+  dur = '10.00',
+) => [
+  '26',
+  'ts',
+  hex(status),
+  name,
+  dur,
+  src[0],
+  src[1],
+  tgt[0],
+  tgt[1],
+  hex(stacks).padStart(2, '0'),
+];
+const lose = (status: number, name: string, src: string[], tgt: string[]) => [
+  '30',
+  'ts',
+  hex(status),
+  name,
+  '0.00',
+  src[0],
+  src[1],
+  tgt[0],
+  tgt[1],
+  '00',
+];
+const START = ['33', 'ts', '8003', '40000001'];
+const END = ['33', 'ts', '8003', '40000002'];
+
+const tracker = () => {
+  const t = new ActionTracker(S);
+  t.add(START, S);
+  return t;
+};
+
+describe('splitMitigation', () => {
+  const sum = (l: { amount: number }[]) => l.reduce((s, x) => s + x.amount, 0);
+  const on = (src: string, stacks = 0) => ({ src, stacks });
+
+  it('scales a guarded hit back up', () => {
+    const r = splitMitigation(80, 'a', 'b', [[3054, on('b')]]);
+    expect(sum(r)).toBeCloseTo(7920);
+    expect(r[0].src).toBe('b');
+  });
+
+  it('leaves Guard out when the hit ignored it', () => {
+    expect(splitMitigation(5000, 'a', 'b', [[3054, on('b')]])).toEqual([]);
+  });
+
+  it('multiplies reductions and shares by weight', () => {
+    // Phalanx 33% and Protect 10%: 10000 -> 6030.
+    const r = splitMitigation(6030, 'a', 'b', [
+      [3210, on('p')],
+      [1415, on('w')],
+    ]);
+    expect(sum(r)).toBeCloseTo(3970);
+    expect(r[0].amount).toBeGreaterThan(r[1].amount);
+  });
+
+  it('applies Horrid Roar only against the dragoon', () => {
+    expect(
+      sum(splitMitigation(4000, 'a', 'drg', [], [[3179, on('drg')]])),
+    ).toBeCloseTo(4000);
+    expect(splitMitigation(4000, 'a', 'b', [], [[3179, on('drg')]])).toEqual(
+      [],
+    );
+  });
+
+  it('reads Celestial Tide by stacks', () => {
+    expect(
+      sum(splitMitigation(7000, 'a', 'b', [], [[3106, on('ast', 3)]])),
+    ).toBeCloseTo(3000);
+  });
+});
+
+describe('ActionTracker mitigation', () => {
+  it('credits a status to whoever applied it', () => {
+    const t = tracker();
+    t.add(gain(3210, 'Phalanx', A, B), S + 1000);
+    t.add(action(C, B, 29100, dmg(6700)), S + 2000);
+    expect(t.mitigated()).toEqual({
+      'Alice Aa': { total: 3300, by: { Phalanx: 3300 } },
+    });
+  });
+
+  it('stops once the status is gone', () => {
+    const t = tracker();
+    t.add(gain(1240, 'Chiten', B, B), S + 1000);
+    t.add(lose(1240, 'Chiten', B, B), S + 2000);
+    t.add(action(C, B, 29100, dmg(6700)), S + 3000);
+    expect(t.mitigated()).toEqual({});
+  });
+
+  it('does not count before the gates open or after the match', () => {
+    const t = new ActionTracker(S);
+    t.add(gain(1240, 'Chiten', B, B), S - 5000);
+    t.add(action(C, B, 29100, dmg(6700)), S - 4000);
+    t.add(START, S);
+    t.add(action(C, B, 29100, dmg(6700)), S + 1000);
+    t.add(END, S + 2000);
+    t.add(action(C, B, 29100, dmg(6700)), S + 3000);
+    expect(t.mitigated()['Bob Bb'].total).toBe(3300);
+  });
+
+  it('counts damage a barrier soaked', () => {
+    const t = tracker();
+    const shields = new ShieldTracker(S);
+    shields.onAbsorbed = (o, hp, at) => t.absorbed(o, hp, at);
+    t.add(gain(4320, 'Forte', B, B), S + 1000);
+    // Called directly: 4000 soaked while Forte halves damage.
+    shields.onAbsorbed(B[0], 4000, S + 1500);
+    expect(t.mitigated()['Bob Bb']).toEqual({
+      total: 4000,
+      by: { Forte: 4000 },
+    });
+  });
+
+  it("ignores the owner's debuffs for a pet's hit", () => {
+    const t = tracker();
+    t.add(['03', 'ts', PET[0], PET[1], '0', '0', A[0].slice(2)], S + 100);
+    t.add(gain(4333, 'Lethargy', B, A), S + 1000);
+    t.add(action(PET, B, 29100, dmg(6700)), S + 2000);
+    expect(t.mitigated()).toEqual({});
+  });
+});
+
+describe('ActionTracker timeline', () => {
+  const events = (t: ActionTracker) => {
+    const { names, ev } = t.actions();
+    return ev.map((e) => ({
+      action: e[1],
+      kind: e[2],
+      actor: names[e[3]],
+      status: e[4],
+      targets: e.slice(5).map((i) => names[i]),
+    }));
+  };
+
+  it('lists a defensive with the ally it went on', () => {
+    const t = tracker();
+    t.add(action(A, B, 41443, applies(4295)), S + 1000);
+    expect(events(t)).toEqual([
+      {
+        action: 41443,
+        kind: KeyActionKind.Defensive,
+        actor: 'Alice Aa',
+        status: 0,
+        targets: ['Bob Bb'],
+      },
+    ]);
+  });
+
+  it('finds crowd control by the status it lands', () => {
+    const t = tracker();
+    // Some action nobody listed, stunning two players.
+    t.add(action(A, B, 29999, [...dmg(8000), ...applies(1343)]), S + 1000);
+    t.add(action(A, C, 29999, [...dmg(8000), ...applies(1343)]), S + 1010);
+    const [e, ...rest] = events(t);
+    expect(rest).toEqual([]);
+    expect(e.kind).toBe(KeyActionKind.CrowdControl);
+    expect(e.status).toBe(1343);
+    expect(e.targets).toEqual(['Bob Bb', 'Cara Cc']);
+  });
+
+  it('treats a draw-in as crowd control even with only Heavy', () => {
+    const t = tracker();
+    t.add(action(A, B, 29081, [...DRAW, ...applies(1344)]), S + 1000);
+    expect(events(t)[0].kind).toBe(KeyActionKind.CrowdControl);
+  });
+
+  it('files bind and heavy separately', () => {
+    const t = tracker();
+    t.add(action(A, B, 29998, applies(1345)), S + 1000);
+    expect(events(t)[0].kind).toBe(KeyActionKind.Hinder);
+  });
+
+  it('skips actions that landed nothing, and limit breaks', () => {
+    const t = tracker();
+    t.add(action(A, B, 29997, dmg(8000)), S + 1000);
+    t.add(action(A, B, 29083, applies(3021)), S + 2000);
+    expect(events(t)).toEqual([]);
+  });
+
+  it('keeps separate uses apart', () => {
+    const t = tracker();
+    t.add(action(A, A, 29054, []), S + 1000);
+    t.add(action(A, A, 29054, []), S + 31_000);
+    expect(events(t).map((e) => e.kind)).toEqual([
+      KeyActionKind.Guard,
+      KeyActionKind.Guard,
+    ]);
+  });
+});

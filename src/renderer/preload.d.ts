@@ -4,6 +4,7 @@ import {
   AudioSourceType,
   CCLogDeath,
   CCLogShieldStat,
+  CCLogActions,
   CCReplay,
   PvpStatsMatch,
   PvpStatsStatus,
@@ -95,6 +96,9 @@ declare global {
         getPvpStatsLogShields(
           reqs: { id: string; start: number; end: number }[],
         ): Promise<Record<string, Record<string, CCLogShieldStat> | null>>;
+        getPvpStatsLogActions(
+          reqs: { id: string; start: number; end: number }[],
+        ): Promise<Record<string, CCLogActions | null>>;
         getPvpStatsReplay(req: {
           id: string;
           start: number;

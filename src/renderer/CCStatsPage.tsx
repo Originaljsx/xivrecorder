@@ -92,11 +92,13 @@ import {
 } from './components/PvpStats/ccLogDeaths';
 import {
   SHIELD_NOTE,
+  MITIGATION_NOTE,
   absorbedPerMatch,
   blockedPerMatch,
   shieldEfficiency,
   shieldingPerMatch,
   shieldsGivenPerMatch,
+  mitigatedPerMatch,
   useLogShields,
 } from './components/PvpStats/ccLogShields';
 
@@ -1081,7 +1083,7 @@ const CCStatsPage = ({
   const logStatus = (
     <>
       <HelpMarker
-        text={`Right-click table header to show and hide columns.\n\n${logNote}\n\n${SHIELD_NOTE}`}
+        text={`Right-click table header to show and hide columns.\n\n${logNote}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
       />
       {(logDeaths === undefined || logShields === undefined) && (
         <span className="im-disabled">Reading IINACT logs...</span>
@@ -1394,6 +1396,13 @@ const CCStatsPage = ({
         [0, 200000],
         (v) => num(v),
         true,
+      ),
+      shieldCol(
+        'mitigated',
+        'Dmg. Mitigated\nPer Match',
+        (r) => mitigatedPerMatch(r.shieldLog),
+        [0, 250000],
+        (v) => num(v),
       ),
     );
     const logCol = (

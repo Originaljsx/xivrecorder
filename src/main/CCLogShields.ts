@@ -131,6 +131,9 @@ export default class ShieldTracker {
 
   private now = 0;
 
+  /** Told of every bit of damage a shield soaked: owner id, HP, time. */
+  public onAbsorbed?: (owner: string, hp: number, t: number) => void;
+
   /** HP of shield seen going up / absorbed in total, for checking coverage. */
   public totals = { up: 0, upCredited: 0, absorbed: 0, absorbedCredited: 0 };
 
@@ -252,6 +255,7 @@ export default class ShieldTracker {
   /** `pct` of the owner's shield absorbed damage, from `attacker` if known. */
   private absorbed(owner: Actor, pct: number, t: number, attacker?: string) {
     const total = ShieldTracker.hp(owner, pct);
+    this.onAbsorbed?.(owner.id, total, t);
     const mine = this.stat(owner.id);
     if (mine) {
       mine.absorbed += total;
@@ -407,6 +411,7 @@ export default class ShieldTracker {
       const hit = [...a.hits.keys()].pop();
       const attacker = hit ? this.actions.get(hit)?.src : undefined;
       const total = ShieldTracker.hp(a, old);
+      this.onAbsorbed?.(a.id, total, t);
       const mine = this.stat(a.id);
       if (mine) {
         mine.absorbed += total;

@@ -13,8 +13,9 @@ import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import ConfigService from '../config/ConfigService';
-import { CCLogDeath, CCLogShieldStat } from './types';
+import { CCLogActions, CCLogDeath, CCLogShieldStat } from './types';
 import ShieldTracker from './CCLogShields';
+import ActionTracker from './CCLogActions';
 import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCLogRequest = { id: string; start: number; end: number };
@@ -30,7 +31,7 @@ const GUARD_RECAST_S = 30;
 const PAD_MS = 60_000;
 /** Matches this fresh may still be getting flushed to the log. */
 const SETTLE_MS = 2 * 60_000;
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 const DEATH_TYPES = new Set(['21', '22', '25', '39']);
 const LINE_TYPES = new Set([
   ...DEATH_TYPES,
@@ -45,7 +46,11 @@ const LINE_TYPES = new Set([
 ]);
 
 /** What one match's log pass yields. */
-type Entry = { deaths: CCLogDeath[]; shields: Record<string, CCLogShieldStat> };
+type Entry = {
+  deaths: CCLogDeath[];
+  shields: Record<string, CCLogShieldStat>;
+  actions: CCLogActions;
+};
 
 type CacheShape = {
   v: number;
@@ -117,6 +122,8 @@ export default class CCLogDeaths {
     const guardAt = new Map<string, number>();
     const deaths: CCLogDeath[] = [];
     const shields = new ShieldTracker(req.start);
+    const actions = new ActionTracker(req.start);
+    shields.onAbsorbed = (owner, hp, t) => actions.absorbed(owner, hp, t);
 
     const sample = (
       id: string,
@@ -141,6 +148,9 @@ export default class CCLogDeaths {
     for (const lf of covering) {
       // eslint-disable-next-line no-await-in-loop
       await scanLog(lf.file, from, to, LINE_TYPES, (f, t) => {
+        // Before the shields, so a hit's statuses are read as they were when
+        // it landed rather than after its results came in.
+        actions.add(f, t);
         shields.add(f, t);
         if (!DEATH_TYPES.has(f[0])) return;
         switch (f[0]) {
@@ -183,7 +193,20 @@ export default class CCLogDeaths {
         }
       });
     }
-    return { deaths, shields: shields.result() };
+    const shieldStats = shields.result();
+    Object.entries(actions.mitigated()).forEach(([name, m]) => {
+      const stat = shieldStats[name] ?? {
+        given: 0,
+        effective: 0,
+        absorbed: 0,
+        blocked: 0,
+        by: {},
+      };
+      stat.mitigated = m.total;
+      stat.mitigatedBy = m.by;
+      shieldStats[name] = stat;
+    });
+    return { deaths, shields: shieldStats, actions: actions.actions() };
   }
 
   /**
@@ -247,6 +270,13 @@ export default class CCLogDeaths {
     reqs: CCLogRequest[],
   ): Promise<Record<string, CCLogDeath[] | null>> {
     return CCLogDeaths.pick(await this.load(reqs), (e) => e.deaths);
+  }
+
+  /** Defensive cooldowns and crowd control per match id, for the timeline. */
+  public async getActions(
+    reqs: CCLogRequest[],
+  ): Promise<Record<string, CCLogActions | null>> {
+    return CCLogDeaths.pick(await this.load(reqs), (e) => e.actions);
   }
 
   /** Shield totals per match id, by character name. */

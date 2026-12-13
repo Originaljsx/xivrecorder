@@ -449,6 +449,15 @@ ipcMain.handle(
   },
 );
 
+ipcMain.handle(
+  'pvpstats:getLogActions',
+  async (_event, reqs: CCLogRequest[]) => {
+    return CCLogDeaths.getInstance().getActions(
+      Array.isArray(reqs) ? reqs : [],
+    );
+  },
+);
+
 ipcMain.handle('pvpstats:getReplay', async (_event, req: CCReplayRequest) => {
   if (!req || typeof req.id !== 'string') return null;
   return CCReplays.getInstance().get(req);

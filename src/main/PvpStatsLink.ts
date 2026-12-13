@@ -61,17 +61,38 @@ export default class PvpStatsLink {
   }
 
   /**
-   * Where PvpStats keeps its database, if the plugin is installed.
+   * Where PvpStats keeps its database, if the plugin is installed. The fork
+   * PvP Tracker Plus keeps its own copy next to the official plugin's; when
+   * both exist, use whichever was written to most recently, since that is
+   * the one recording matches.
    */
   public databaseDir(): string | undefined {
-    const dir = path.join(
+    const root = path.join(
       app.getPath('appData'),
       'XIVLauncher',
       'pluginConfigs',
-      'PvpStats',
     );
+    let best: { dir: string; mtime: number } | undefined;
 
-    return fs.existsSync(path.join(dir, 'data.db')) ? dir : undefined;
+    for (const name of ['PvpStats', 'PvpStatsPlus']) {
+      const dir = path.join(root, name);
+      let mtime = -1;
+
+      // The database is written through a log file first, so either file
+      // changing means the plugin is active.
+      for (const file of ['data.db', 'data-log.db']) {
+        try {
+          mtime = Math.max(mtime, fs.statSync(path.join(dir, file)).mtimeMs);
+        } catch {
+          // Not there.
+        }
+      }
+
+      if (!fs.existsSync(path.join(dir, 'data.db'))) continue;
+      if (!best || mtime > best.mtime) best = { dir, mtime };
+    }
+
+    return best?.dir;
   }
 
   public helperPath(): string {

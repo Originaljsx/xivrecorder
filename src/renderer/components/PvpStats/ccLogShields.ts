@@ -20,6 +20,13 @@ export const SHIELD_NOTE =
   'whole percents of max HP, so a single shield can be off by a few ' +
   'hundred HP; totals even out.';
 
+export const MITIGATION_NOTE =
+  "Damage Mitigated is the damage a player's reductions prevented, on " +
+  'anyone: their own Guard or Chiten, a Phalanx on the party, a Horrid ' +
+  'Roar on an enemy. It is worked out per hit from the damage that got ' +
+  'through and the reductions in play, from your IINACT log. Direct hits ' +
+  'only: damage over time and attacks nullified outright are not counted.';
+
 const request = (m: PvpStatsMatch) =>
   m.matchStart && m.matchEnd
     ? { id: m.id, start: m.matchStart, end: m.matchEnd }
@@ -62,6 +69,8 @@ export type ShieldAgg = {
   effective: number;
   absorbed: number;
   blocked: number;
+  /** Damage the player's mitigation prevented. */
+  mitigated: number;
 };
 
 export const newShieldAgg = (): ShieldAgg => ({
@@ -70,6 +79,7 @@ export const newShieldAgg = (): ShieldAgg => ({
   effective: 0,
   absorbed: 0,
   blocked: 0,
+  mitigated: 0,
 });
 
 /** Add one player's match; `stat` is undefined if they had no shields. */
@@ -80,6 +90,7 @@ export const addShields = (a: ShieldAgg, stat?: CCLogShieldStat) => {
   a.effective += stat.effective;
   a.absorbed += stat.absorbed;
   a.blocked += stat.blocked;
+  a.mitigated += stat.mitigated ?? 0;
 };
 
 const per = (v: number, a: ShieldAgg) => (a.matches ? v / a.matches : NaN);
@@ -88,6 +99,7 @@ export const shieldingPerMatch = (a: ShieldAgg) => per(a.effective, a);
 export const shieldsGivenPerMatch = (a: ShieldAgg) => per(a.given, a);
 export const absorbedPerMatch = (a: ShieldAgg) => per(a.absorbed, a);
 export const blockedPerMatch = (a: ShieldAgg) => per(a.blocked, a);
+export const mitigatedPerMatch = (a: ShieldAgg) => per(a.mitigated, a);
 /** Share of the shields a player cast that went on to absorb damage. */
 export const shieldEfficiency = (a: ShieldAgg) =>
   a.given ? a.effective / a.given : NaN;
