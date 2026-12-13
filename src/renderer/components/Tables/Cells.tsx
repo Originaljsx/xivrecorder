@@ -19,6 +19,7 @@ import { Button } from '../Button/Button';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { getLocalePhrase } from 'localisation/translations';
 import {
+  BarChart3,
   LockKeyhole,
   LockOpen,
   MessageSquare,
@@ -67,6 +68,29 @@ export const populateMapCell = (info: CellContext<RendererVideo, unknown>) => {
 export const populateDateCell = (info: CellContext<RendererVideo, unknown>) => {
   const date = info.getValue() as Date;
   return <div className="truncate">{dateToHumanReadable(date)}</div>;
+};
+
+/**
+ * A button that opens the match's CC Stats details over the page. The click
+ * is left to reach the row as well, so the row is selected and the details
+ * window (which follows the selected recording) shows this match.
+ */
+export const populateMatchStatsCell = (
+  info: CellContext<RendererVideo, unknown>,
+  onOpen?: () => void,
+) => {
+  const video = info.getValue() as RendererVideo;
+  if (!video.pvpStats || !onOpen) return null;
+  return (
+    <button
+      type="button"
+      title="Open CC Stats for this match"
+      className="inline-flex items-center justify-center rounded p-1 text-foreground-lighter hover:bg-secondary hover:text-foreground"
+      onClick={onOpen}
+    >
+      <BarChart3 size={18} />
+    </button>
+  );
 };
 
 export const populateActivityCell = (

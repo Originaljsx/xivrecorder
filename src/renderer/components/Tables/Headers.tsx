@@ -3,6 +3,7 @@ import { HeaderContext } from '@tanstack/react-table';
 import { getLocalePhrase } from 'localisation/translations';
 import { Language, Phrase } from 'localisation/phrases';
 import {
+  BarChart3,
   CalendarDays,
   Eye,
   Joystick,
@@ -15,6 +16,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { RendererVideo } from 'main/types';
+
+/** Icon-only header for the column that opens a match's CC Stats. */
+export const MatchStatsHeader = () => (
+  <span className="inline-flex" title="CC Stats">
+    <BarChart3 />
+  </span>
+);
 
 export const EncounterHeader = (language: Language) => (
   <span className="inline-flex gap-x-1">

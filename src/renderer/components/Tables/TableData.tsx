@@ -8,14 +8,13 @@ import {
 } from '@tanstack/react-table';
 import { RendererVideo, AppState } from 'main/types';
 import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
-import {
-  videoToDate,
-} from 'renderer/rendererutils';
+import { videoToDate } from 'renderer/rendererutils';
 import { VideoCategory } from 'types/VideoCategory';
 import {
   populateResultCell,
   populateDurationCell,
   populateDateCell,
+  populateMatchStatsCell,
   populateViewpointCell,
   populateDetailsCell,
   populateMapCell,
@@ -25,6 +24,7 @@ import {
   ResultHeader,
   DurationHeader,
   DateHeader,
+  MatchStatsHeader,
   ViewpointsHeader,
   MapHeader,
   TypeHeader,
@@ -44,13 +44,10 @@ const useTable = (
   videoState: RendererVideo[],
   appState: AppState,
   setVideoState: Dispatch<SetStateAction<RendererVideo[]>>,
+  /** Open the CC Stats match details for the row that was just clicked. */
+  onOpenMatchStats?: () => void,
 ) => {
-  const {
-    category,
-    language,
-    videoFilterTags,
-    dateRangeFilter,
-  } = appState;
+  const { category, language, videoFilterTags, dateRangeFilter } = appState;
 
   /**
    * Tracks if rows are selected or not.
@@ -84,8 +81,7 @@ const useTable = (
         accessorFn: (v) => v,
         sortingFn: (a, b) => detailSort(a, b),
         header: DetailsHeader,
-        cell: (ctx) =>
-          populateDetailsCell(ctx, language, setVideoState),
+        cell: (ctx) => populateDetailsCell(ctx, language, setVideoState),
       },
       {
         id: 'Map',
@@ -115,6 +111,14 @@ const useTable = (
         cell: populateDateCell,
       },
       {
+        id: 'Stats',
+        size: 50,
+        enableSorting: false,
+        accessorFn: (v) => v,
+        header: MatchStatsHeader,
+        cell: (ctx) => populateMatchStatsCell(ctx, onOpenMatchStats),
+      },
+      {
         id: 'Viewpoints',
         accessorFn: (v) => v,
         header: () => ViewpointsHeader(language),
@@ -122,7 +126,7 @@ const useTable = (
         sortingFn: viewPointCountSort,
       },
     ],
-    [language, setVideoState],
+    [language, setVideoState, onOpenMatchStats],
   );
 
   /**
@@ -137,8 +141,7 @@ const useTable = (
         accessorFn: (v) => v,
         sortingFn: (a, b) => detailSort(a, b),
         header: DetailsHeader,
-        cell: (ctx) =>
-          populateDetailsCell(ctx, language, setVideoState),
+        cell: (ctx) => populateDetailsCell(ctx, language, setVideoState),
       },
       {
         id: 'Type',
@@ -188,8 +191,7 @@ const useTable = (
         accessorFn: (v) => v,
         sortingFn: (a, b) => detailSort(a, b),
         header: DetailsHeader,
-        cell: (ctx) =>
-          populateDetailsCell(ctx, language, setVideoState),
+        cell: (ctx) => populateDetailsCell(ctx, language, setVideoState),
       },
       {
         id: 'Type',

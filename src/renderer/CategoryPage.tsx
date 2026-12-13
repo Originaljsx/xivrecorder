@@ -4,6 +4,7 @@ import {
   Dispatch,
   MutableRefObject,
   SetStateAction,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -95,7 +96,14 @@ const CategoryPage = (props: IProps) => {
   }, [correlatedState, dateRangeFilter, videoFilterTags, language]);
 
   // The data backing the video selection table.
-  const table = useTable(filteredState, appState, setVideoState);
+  const [matchDetailOpen, setMatchDetailOpen] = useState(false);
+  const openMatchStats = useCallback(() => setMatchDetailOpen(true), []);
+  const table = useTable(
+    filteredState,
+    appState,
+    setVideoState,
+    openMatchStats,
+  );
 
   const haveVideos = categoryState.length > 0;
   const isClips = category === VideoCategory.Clips;
@@ -103,7 +111,6 @@ const CategoryPage = (props: IProps) => {
   // Handle to reset the video player height.
   const resizableRef = useRef<Resizable>(null);
   const videoPlayerRef = useRef<VideoPlayerRef>(null);
-  const [matchDetailOpen, setMatchDetailOpen] = useState(false);
 
   useEffect(() => {
     const handleWindowResize = () => {
