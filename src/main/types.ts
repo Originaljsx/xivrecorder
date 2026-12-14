@@ -294,13 +294,10 @@ type CCLogShieldStat = {
   mitigated?: number;
   /** Status name -> damage it prevented. */
   mitigatedBy?: Record<string, number>;
-  /**
-   * Of `mitigated`, the part worked out from damage a barrier absorbed
-   * rather than damage that reached HP.
-   */
-  mitigatedShield?: number;
-  /** Of `mitigatedBy`, the same part per status. */
-  mitigatedShieldBy?: Record<string, number>;
+  /** Of `mitigated`, what Guard (whole or halved) prevented. */
+  mitigatedGuard?: number;
+  /** The names in `mitigatedBy` that are Guard. */
+  mitigatedGuardNames?: string[];
 };
 
 /**

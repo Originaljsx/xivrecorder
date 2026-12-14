@@ -128,8 +128,8 @@ describe('ActionTracker mitigation', () => {
       'Alice Aa': {
         total: 3300,
         by: { Phalanx: 3300 },
-        shield: 0,
-        shieldBy: {},
+        guard: 0,
+        guardNames: [],
       },
     });
   });
@@ -153,7 +153,7 @@ describe('ActionTracker mitigation', () => {
     expect(t.mitigated()['Bob Bb'].total).toBe(3300);
   });
 
-  it('counts damage a barrier soaked, and keeps it apart', () => {
+  it('counts damage a barrier soaked', () => {
     const t = tracker();
     const shields = new ShieldTracker(S);
     shields.onAbsorbed = (o, hp, at) => t.absorbed(o, hp, at);
@@ -165,9 +165,22 @@ describe('ActionTracker mitigation', () => {
     expect(t.mitigated()['Bob Bb']).toEqual({
       total: 5000,
       by: { Forte: 5000 },
-      shield: 4000,
-      shieldBy: { Forte: 4000 },
+      guard: 0,
+      guardNames: [],
     });
+  });
+
+  it('keeps what Guard prevented apart', () => {
+    const t = tracker();
+    t.add(gain(3054, 'Guard', B, B), S + 1000);
+    t.add(gain(4320, 'Forte', B, B), S + 1000);
+    // 100 got through 99% and 50%: 19,900 prevented, mostly by Guard.
+    t.add(action(C, B, 29100, dmg(100)), S + 2000);
+    const m = t.mitigated()['Bob Bb'];
+    expect(m.total).toBe(19900);
+    expect(m.guard).toBe(m.by.Guard);
+    expect(m.guard + m.by.Forte).toBe(19900);
+    expect(m.guardNames).toEqual(['Guard']);
   });
 
   it("ignores the owner's debuffs for a pet's hit", () => {

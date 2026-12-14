@@ -100,9 +100,9 @@ import {
   shieldsGivenPerMatch,
   mitigatedPerMatch,
   useLogShields,
-  MITIGATION_SHIELDS_NOTE,
-  setMitigationCountsShields,
-  useMitigationCountsShields,
+  MITIGATION_GUARD_NOTE,
+  setMitigationCountsGuard,
+  useMitigationCountsGuard,
 } from './components/PvpStats/ccLogShields';
 
 interface IProps {
@@ -1083,7 +1083,7 @@ const CCStatsPage = ({
     'a player after death, when MP is already 0), so only matches with a log ' +
     'count. MP is the last value seen while alive. "Recuperate Unused" is the ' +
     'share of knockouts with at least 2,500 MP left.';
-  const mitShields = useMitigationCountsShields();
+  const mitGuard = useMitigationCountsGuard();
   const logStatus = (
     <>
       <HelpMarker
@@ -1091,11 +1091,11 @@ const CCStatsPage = ({
       />
       <span style={{ display: 'inline-flex', alignItems: 'center' }}>
         <ImCheckbox
-          checked={mitShields}
-          onChange={setMitigationCountsShields}
-          label="Shields in mitigated"
+          checked={mitGuard}
+          onChange={setMitigationCountsGuard}
+          label="Guard in mitigated"
         />
-        <HelpMarker text={MITIGATION_SHIELDS_NOTE} />
+        <HelpMarker text={MITIGATION_GUARD_NOTE} />
       </span>
       {(logDeaths === undefined || logShields === undefined) && (
         <span className="im-disabled">Reading IINACT logs...</span>
@@ -1412,7 +1412,7 @@ const CCStatsPage = ({
       shieldCol(
         'mitigated',
         'Dmg. Mitigated\nPer Match',
-        (r) => mitigatedPerMatch(r.shieldLog, mitShields),
+        (r) => mitigatedPerMatch(r.shieldLog, mitGuard),
         [0, 250000],
         (v) => num(v),
       ),

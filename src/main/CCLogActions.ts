@@ -33,6 +33,8 @@ type Mitigation = {
 };
 
 export const GUARD_STATUS = 3054;
+/** Guard while Shield Smite or Chain Stratagem has halved it. */
+export const GUARD_HALVED = 3673;
 /**
  * A hit this large on a guarding player ignored Guard (Enchanted Riposte,
  * Seiton Tenchu and so on): at 99% off, nothing that respects Guard gets
@@ -43,7 +45,7 @@ const GUARD_IGNORED_ABOVE = 1200;
 export const MITIGATION: Readonly<Record<number, Mitigation>> = {
   // Damage taken down, on the player being hit.
   [GUARD_STATUS]: { r: 0.99 },
-  3673: { r: 0.5 }, // Guard halved by Shield Smite or Chain Stratagem
+  [GUARD_HALVED]: { r: 0.5 },
   2282: { r: 0.08 }, // Embolden
   1452: { r: 0.1 }, // Lady of Crowns
   4320: { r: 0.5 }, // Forte
@@ -230,10 +232,10 @@ type KeyEvent = {
 export type MitigationStat = {
   total: number;
   by: Record<string, number>;
-  /** Of `total`, the part worked out from damage a barrier absorbed. */
-  shield: number;
-  /** Of `by`, the same part per status. */
-  shieldBy: Record<string, number>;
+  /** Of `total`, what Guard (whole or halved) prevented. */
+  guard: number;
+  /** The names in `by` that are Guard. */
+  guardNames: string[];
 };
 
 export default class ActionTracker {
@@ -265,22 +267,21 @@ export default class ActionTracker {
     return m;
   }
 
-  private credit(shares: Share[], onShield = false) {
+  private credit(shares: Share[]) {
     if (!this.counting || this.ended) return;
     shares.forEach((s) => {
       const name = this.names.get(this.owners.get(s.src) ?? s.src);
       if (!name) return;
       let stat = this.mitigation.get(name);
       if (!stat) {
-        stat = { total: 0, by: {}, shield: 0, shieldBy: {} };
+        stat = { total: 0, by: {}, guard: 0, guardNames: [] };
         this.mitigation.set(name, stat);
       }
       stat.total += s.amount;
       const label = this.statusNames.get(s.status) ?? `Status ${s.status}`;
       stat.by[label] = (stat.by[label] ?? 0) + s.amount;
-      if (onShield) {
-        stat.shield += s.amount;
-        stat.shieldBy[label] = (stat.shieldBy[label] ?? 0) + s.amount;
+      if (s.status === GUARD_STATUS || s.status === GUARD_HALVED) {
+        stat.guard += s.amount;
       }
     });
   }
@@ -292,7 +293,7 @@ export default class ActionTracker {
   absorbed(owner: string, hp: number, t: number) {
     const on = this.live(owner, t);
     if (!on || on.size === 0) return;
-    this.credit(splitMitigation(hp, '', owner, on), true);
+    this.credit(splitMitigation(hp, '', owner, on));
   }
 
   private action(f: string[], t: number) {
@@ -458,21 +459,24 @@ export default class ActionTracker {
   /** Mitigation by character name. */
   mitigated(): Record<string, MitigationStat> {
     const out: Record<string, MitigationStat> = {};
+    const guardNames = [
+      ...new Set(
+        [GUARD_STATUS, GUARD_HALVED].map(
+          (id) => this.statusNames.get(id) ?? `Status ${id}`,
+        ),
+      ),
+    ];
     this.mitigation.forEach((s, name) => {
       if (s.total < 1) return;
       const by: Record<string, number> = {};
       Object.entries(s.by).forEach(([k, v]) => {
         if (v >= 1) by[k] = Math.round(v);
       });
-      const shieldBy: Record<string, number> = {};
-      Object.entries(s.shieldBy).forEach(([k, v]) => {
-        if (v >= 1) shieldBy[k] = Math.round(v);
-      });
       out[name] = {
         total: Math.round(s.total),
         by,
-        shield: Math.round(s.shield),
-        shieldBy,
+        guard: Math.round(s.guard),
+        guardNames: guardNames.filter((n) => n in by),
       };
     });
     return out;

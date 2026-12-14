@@ -27,67 +27,61 @@ export const MITIGATION_NOTE =
   'through and the reductions in play, from your IINACT log. Direct hits ' +
   'only: damage over time and attacks nullified outright are not counted.';
 
-export const MITIGATION_SHIELDS_NOTE =
-  'Damage Mitigated also counts hits a shield absorbed: with 50% ' +
-  'mitigation up, a shield that soaked 5,000 stopped a 10,000 hit, so ' +
-  '5,000 was mitigated. Untick to count only damage that reached HP.';
+export const MITIGATION_GUARD_NOTE =
+  'Every job has Guard. Untick to leave what Guard prevented out of ' +
+  'Damage Mitigated.';
 
 /**
- * Whether Damage Mitigated counts hits a shield absorbed. One setting for
+ * Whether Damage Mitigated counts what Guard prevented. One setting for
  * every CC Stats view, kept between sessions.
  */
-const SHIELDS_KEY = 'ccStats.mitigationCountsShields';
-const shieldListeners = new Set<() => void>();
-let countShields = true;
+const GUARD_KEY = 'ccStats.mitigationCountsGuard';
+const guardListeners = new Set<() => void>();
+let countGuard = true;
 try {
-  countShields = window.localStorage.getItem(SHIELDS_KEY) !== '0';
+  countGuard = window.localStorage.getItem(GUARD_KEY) !== '0';
 } catch {
   /* no storage */
 }
 
-export const setMitigationCountsShields = (v: boolean) => {
-  countShields = v;
+export const setMitigationCountsGuard = (v: boolean) => {
+  countGuard = v;
   try {
-    window.localStorage.setItem(SHIELDS_KEY, v ? '1' : '0');
+    window.localStorage.setItem(GUARD_KEY, v ? '1' : '0');
   } catch {
     /* no storage */
   }
-  shieldListeners.forEach((l) => l());
+  guardListeners.forEach((l) => l());
 };
 
-export const useMitigationCountsShields = () =>
+export const useMitigationCountsGuard = () =>
   useSyncExternalStore(
     (l) => {
-      shieldListeners.add(l);
-      return () => shieldListeners.delete(l);
+      guardListeners.add(l);
+      return () => guardListeners.delete(l);
     },
-    () => countShields,
+    () => countGuard,
   );
 
-/** A player's Damage Mitigated, with or without the part behind shields. */
+/** A player's Damage Mitigated, with or without Guard. */
 export const mitigatedOf = (
   stat: CCLogShieldStat | undefined,
-  withShields: boolean,
+  withGuard: boolean,
 ) => {
   const all = stat?.mitigated ?? 0;
-  return withShields ? all : Math.max(0, all - (stat?.mitigatedShield ?? 0));
+  return withGuard ? all : Math.max(0, all - (stat?.mitigatedGuard ?? 0));
 };
 
 /** The same per status, largest first. */
 export const mitigatedByOf = (
   stat: CCLogShieldStat | undefined,
-  withShields: boolean,
+  withGuard: boolean,
 ) =>
   Object.entries(stat?.mitigatedBy ?? {})
-    .map(
-      ([name, v]) =>
-        [
-          name,
-          withShields ? v : v - (stat?.mitigatedShieldBy?.[name] ?? 0),
-        ] as [string, number],
+    .filter(
+      ([name]) => withGuard || !stat?.mitigatedGuardNames?.includes(name),
     )
-    .filter(([, v]) => v >= 1)
-    .sort((a, b) => b[1] - a[1]);
+    .sort((x, y) => y[1] - x[1]);
 
 const request = (m: PvpStatsMatch) =>
   m.matchStart && m.matchEnd
@@ -133,8 +127,8 @@ export type ShieldAgg = {
   blocked: number;
   /** Damage the player's mitigation prevented. */
   mitigated: number;
-  /** Of that, the part worked out from damage a shield absorbed. */
-  mitigatedShield: number;
+  /** Of that, what Guard prevented. */
+  mitigatedGuard: number;
 };
 
 export const newShieldAgg = (): ShieldAgg => ({
@@ -144,7 +138,7 @@ export const newShieldAgg = (): ShieldAgg => ({
   absorbed: 0,
   blocked: 0,
   mitigated: 0,
-  mitigatedShield: 0,
+  mitigatedGuard: 0,
 });
 
 /** Add one player's match; `stat` is undefined if they had no shields. */
@@ -156,7 +150,7 @@ export const addShields = (a: ShieldAgg, stat?: CCLogShieldStat) => {
   a.absorbed += stat.absorbed;
   a.blocked += stat.blocked;
   a.mitigated += stat.mitigated ?? 0;
-  a.mitigatedShield += stat.mitigatedShield ?? 0;
+  a.mitigatedGuard += stat.mitigatedGuard ?? 0;
 };
 
 const per = (v: number, a: ShieldAgg) => (a.matches ? v / a.matches : NaN);
@@ -165,9 +159,9 @@ export const shieldingPerMatch = (a: ShieldAgg) => per(a.effective, a);
 export const shieldsGivenPerMatch = (a: ShieldAgg) => per(a.given, a);
 export const absorbedPerMatch = (a: ShieldAgg) => per(a.absorbed, a);
 export const blockedPerMatch = (a: ShieldAgg) => per(a.blocked, a);
-export const mitigatedPerMatch = (a: ShieldAgg, withShields = true) =>
+export const mitigatedPerMatch = (a: ShieldAgg, withGuard = true) =>
   per(
-    withShields ? a.mitigated : Math.max(0, a.mitigated - a.mitigatedShield),
+    withGuard ? a.mitigated : Math.max(0, a.mitigated - a.mitigatedGuard),
     a,
   );
 /** Share of the shields a player cast that went on to absorb damage. */

@@ -60,13 +60,13 @@ import CCProgressGraph from './CCProgressGraph';
 import CCReplayTab from './replay/CCReplayTab';
 import {
   MITIGATION_NOTE,
-  MITIGATION_SHIELDS_NOTE,
+  MITIGATION_GUARD_NOTE,
   SHIELD_NOTE,
   mitigatedByOf,
   mitigatedOf,
-  setMitigationCountsShields,
+  setMitigationCountsGuard,
   useLogShields,
-  useMitigationCountsShields,
+  useMitigationCountsGuard,
 } from './ccLogShields';
 import {
   KA_CONTROL,
@@ -326,7 +326,7 @@ const CCMatchDetail = ({
   const logShields = useLogShields(useMemo(() => [match], [match]));
   /** Per character name; undefined when no IINACT log covers the match. */
   const shields = logShields?.[match.id] ?? undefined;
-  const mitShields = useMitigationCountsShields();
+  const mitGuard = useMitigationCountsGuard();
   const logList = logDeaths?.[match.id];
   /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
   const koLog = useMemo(
@@ -462,8 +462,8 @@ const CCMatchDetail = ({
       sum.absorbed += s.absorbed;
       sum.blocked += s.blocked;
       sum.mitigated = (sum.mitigated ?? 0) + (s.mitigated ?? 0);
-      sum.mitigatedShield =
-        (sum.mitigatedShield ?? 0) + (s.mitigatedShield ?? 0);
+      sum.mitigatedGuard =
+        (sum.mitigatedGuard ?? 0) + (s.mitigatedGuard ?? 0);
     });
     return sum;
   };
@@ -602,18 +602,18 @@ const CCMatchDetail = ({
     width: 75,
     sort: (r) => {
       if (!r.sh) return -1;
-      const v = mitigatedOf(r.sh, mitShields);
+      const v = mitigatedOf(r.sh, mitGuard);
       return showPct && !r.isTeam
-        ? v / (mitigatedOf(r.teamSh, mitShields) || 1)
+        ? v / (mitigatedOf(r.teamSh, mitGuard) || 1)
         : v;
     },
     render: (r) => {
       if (!r.sh) return '';
-      const v = mitigatedOf(r.sh, mitShields);
-      const teamV = mitigatedOf(r.teamSh, mitShields);
+      const v = mitigatedOf(r.sh, mitGuard);
+      const teamV = mitigatedOf(r.teamSh, mitGuard);
       const text =
         showPct && !r.isTeam ? pct(teamV ? v / teamV : 0) : String(v);
-      const by = mitigatedByOf(r.sh, mitShields);
+      const by = mitigatedByOf(r.sh, mitGuard);
       return (
         <Hover
           tip={
@@ -787,11 +787,11 @@ const CCMatchDetail = ({
         {shields && (
           <span style={{ display: 'inline-flex', alignItems: 'center' }}>
             <ImCheckbox
-              checked={mitShields}
-              onChange={setMitigationCountsShields}
-              label="Shields in mitigated"
+              checked={mitGuard}
+              onChange={setMitigationCountsGuard}
+              label="Guard in mitigated"
             />
-            <HelpMarker text={MITIGATION_SHIELDS_NOTE} />
+            <HelpMarker text={MITIGATION_GUARD_NOTE} />
           </span>
         )}
         <span style={{ display: 'inline-flex', gap: 10 }}>
