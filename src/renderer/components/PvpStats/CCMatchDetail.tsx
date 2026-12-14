@@ -1681,6 +1681,9 @@ const CCMatchDetail = ({
 /* Floating window                                                     */
 /* ================================================================== */
 
+/** Height of the app's title bar, which nothing clickable may sit under. */
+const APP_TITLE_BAR = 34;
+
 /**
  * "Match Details: {id}" window, floating over the app like an ImGui window:
  * drag by the title bar, resize from the corner, Esc or ✕ to close.
@@ -1695,9 +1698,21 @@ export const CCMatchDetailWindow = ({
   const [collapsed, setCollapsed] = useState(false);
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
+  const rootRef = useRef<HTMLDivElement>(null);
+  /**
+   * Keep the whole title bar on screen and below the app's own title bar,
+   * so the collapse and close buttons can always be clicked.
+   */
+  const clampPos = (p: { x: number; y: number }) => {
+    const w = rootRef.current?.offsetWidth ?? 780;
+    return {
+      x: Math.max(0, Math.min(p.x, Math.max(0, window.innerWidth - w))),
+      y: Math.max(APP_TITLE_BAR, Math.min(p.y, window.innerHeight - 30)),
+    };
+  };
   const [pos, setPos] = useState(() => ({
     x: Math.max(20, (window.innerWidth - 780) / 2),
-    y: Math.max(20, (window.innerHeight - 900) / 2),
+    y: Math.max(APP_TITLE_BAR + 8, (window.innerHeight - 900) / 2),
   }));
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const [width, setWidth] = useState(780);
@@ -1718,17 +1733,26 @@ export const CCMatchDetailWindow = ({
     };
     const move = (e: MouseEvent) => {
       if (!drag.current) return;
-      setPos({
-        x: Math.max(
-          0,
-          Math.min(window.innerWidth - 120, e.clientX - drag.current.dx),
-        ),
-        y: Math.max(
-          0,
-          Math.min(window.innerHeight - 30, e.clientY - drag.current.dy),
-        ),
-      });
+      // The button came up somewhere we never heard about (outside the app,
+      // or over its title bar): stop, or the window would follow the mouse
+      // forever and its buttons could never be reached.
+      if (e.buttons === 0) {
+        drag.current = null;
+        return;
+      }
+      setPos(
+        clampPos({
+          x: e.clientX - drag.current.dx,
+          y: e.clientY - drag.current.dy,
+        }),
+      );
     };
+    const refit = () => setPos((p) => clampPos(p));
+    const blur = () => {
+      drag.current = null;
+    };
+    window.addEventListener('resize', refit);
+    window.addEventListener('blur', blur);
     const up = () => {
       drag.current = null;
     };
@@ -1739,11 +1763,19 @@ export const CCMatchDetailWindow = ({
       window.removeEventListener('keydown', key);
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
+      window.removeEventListener('resize', refit);
+      window.removeEventListener('blur', blur);
     };
   }, [onClose]);
 
+  // Collapsing or widening changes the size, so make sure it still fits.
+  useEffect(() => {
+    setPos((p) => clampPos(p));
+  }, [collapsed, width]);
+
   return (
     <ImWindow
+      rootRef={rootRef}
       title={`Match Details: ${match.id}`}
       onClose={onClose}
       collapsed={collapsed}

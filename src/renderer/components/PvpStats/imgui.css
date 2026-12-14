@@ -68,6 +68,9 @@
 
 /* ---------- Window ---------- */
 .im-window {
+  /* The app's own title bar is an OS drag region, which swallows clicks on
+     anything drawn over it unless that is marked as not draggable. */
+  -webkit-app-region: no-drag;
   background: var(--im-window-bg);
   border: 1px solid var(--im-border);
   display: flex;

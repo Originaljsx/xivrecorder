@@ -407,8 +407,10 @@ export const ImWindow = ({
   onTitleMouseDown,
   collapsed,
   onToggleCollapse,
+  rootRef,
 }: {
   title: ReactNode;
+  rootRef?: React.Ref<HTMLDivElement>;
   /** Shows only the title bar; the body stays mounted, so nothing resets. */
   collapsed?: boolean;
   onToggleCollapse?: () => void;
@@ -419,7 +421,11 @@ export const ImWindow = ({
   bodyStyle?: CSSProperties;
   onTitleMouseDown?: (e: React.MouseEvent) => void;
 }) => (
-  <div className={`im-root im-window ${className ?? ''}`} style={style}>
+  <div
+    ref={rootRef}
+    className={`im-root im-window ${className ?? ''}`}
+    style={style}
+  >
     <div className="im-titlebar" onMouseDown={onTitleMouseDown}>
       {onToggleCollapse ? (
         <button
