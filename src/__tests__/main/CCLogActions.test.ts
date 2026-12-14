@@ -183,6 +183,37 @@ describe('ActionTracker mitigation', () => {
     expect(m.guardNames).toEqual(['Guard']);
   });
 
+  it('values a hit Mesotes nullified at what the action usually does', () => {
+    const t = tracker();
+    t.add(gain(3119, 'Mesotes', A, B), S + 1000);
+    // Phlegma III, marked as nullified: typically 10,000.
+    t.add(action(C, B, 29259, ['750103', '0']), S + 2000);
+    // Zero because a barrier soaked it: not nullified.
+    t.add(action(C, B, 29259, ['750003', '0']), S + 2500);
+    expect(t.mitigated()['Alice Aa']).toMatchObject({
+      total: 10000,
+      by: { Mesotes: 10000 },
+      guard: 0,
+    });
+  });
+
+  it('falls back on what an unlisted action did earlier in the match', () => {
+    const t = tracker();
+    t.add(action(C, B, 99999, dmg(4000)), S + 500);
+    t.add(action(C, B, 99999, dmg(6000)), S + 800);
+    t.add(gain(3119, 'Mesotes', A, B), S + 1000);
+    t.add(action(C, B, 99999, ['750103', '0']), S + 2000);
+    expect(t.mitigated()['Alice Aa'].total).toBe(5000);
+  });
+
+  it('does not count a nullified hit once Mesotes is gone', () => {
+    const t = tracker();
+    t.add(gain(3119, 'Mesotes', A, B), S + 1000);
+    t.add(lose(3119, 'Mesotes', A, B), S + 1500);
+    t.add(action(C, B, 29259, ['750103', '0']), S + 2000);
+    expect(t.mitigated()).toEqual({});
+  });
+
   it("ignores the owner's debuffs for a pet's hit", () => {
     const t = tracker();
     t.add(['03', 'ts', PET[0], PET[1], '0', '0', A[0].slice(2)], S + 100);

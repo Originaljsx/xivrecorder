@@ -14,10 +14,14 @@
  * were checked against a few hundred logged matches: the same action's
  * damage with and without each status differs by exactly that much.
  *
- * Not covered: damage over time, and attacks an invulnerability nullified
- * outright (there is no damage number to scale up).
+ * A hit that Mesotes nullified outright has no damage number to scale up.
+ * The log marks such hits, so each one counts as what that action usually
+ * does (typicalDamage.ts) and goes to whoever put Mesotes up.
+ *
+ * Not covered: damage over time.
  */
 import { CCLogActions } from './types';
+import TYPICAL_DAMAGE from './typicalDamage';
 
 const START = '40000001';
 const END = '40000002';
@@ -74,6 +78,15 @@ export const MITIGATION: Readonly<Record<number, Mitigation>> = {
   3232: { r: 0.5, onAttacker: true }, // Revelation
   3242: { r: 0.15, onAttacker: true, sourceOnly: true }, // Monomachy
 };
+
+/**
+ * Statuses that nullify hits outright instead of reducing them. Mesotes
+ * (Sage's limit break) does it for allies in the circle against enemies who
+ * are not under its Lype.
+ */
+export const NULLIFYING: ReadonlySet<number> = new Set([
+  3119, // Mesotes
+]);
 
 export enum KeyActionKind {
   Defensive = 0,
@@ -220,6 +233,33 @@ const damageOf = (f: string[]): number => {
   return sum;
 };
 
+/**
+ * How a 21/22 line's damage landed: 'nullified' when an invulnerability
+ * stopped it (no damage, and the game's marker for it), 'plain' when nothing
+ * odd happened to any of it. A hit a barrier soaked whole, or one that Guard
+ * cut, is neither.
+ */
+const hitKind = (f: string[]): 'nullified' | 'plain' | undefined => {
+  let nullified = false;
+  let plain = false;
+  let other = false;
+  for (let i = 8; i < 24; i += 2) {
+    const flags = f[i];
+    if (!flags || flags === '0') continue;
+    const n = parseInt(flags, 16);
+    const type = n & 0xff;
+    if (type !== 3 && type !== 5 && type !== 6) continue;
+    const marker = (n >> 8) & 0x0f;
+    const zero =
+      parseInt((f[i + 1] ?? '').padStart(8, '0').slice(0, 4), 16) === 0;
+    if (zero && marker === 1) nullified = true;
+    else if (!zero && marker === 0) plain = true;
+    else other = true;
+  }
+  if (nullified) return 'nullified';
+  return plain && !other ? 'plain' : undefined;
+};
+
 type KeyEvent = {
   t: number;
   action: number;
@@ -249,6 +289,9 @@ export default class ActionTracker {
   private statusNames = new Map<number, string>();
 
   private mitigation = new Map<string, MitigationStat>();
+
+  /** Action -> [damage, hits] seen this match, for actions not in the table. */
+  private seen = new Map<number, [number, number]>();
 
   private events: KeyEvent[] = [];
 
@@ -296,6 +339,22 @@ export default class ActionTracker {
     this.credit(splitMitigation(hp, '', owner, on));
   }
 
+  /** A hit on `target` was nullified: value it at what the action usually does. */
+  private nullified(target: string, action: number, t: number) {
+    const seen = this.seen.get(action);
+    const typical =
+      TYPICAL_DAMAGE[action] ?? (seen && seen[1] > 0 ? seen[0] / seen[1] : 0);
+    if (typical <= 0) return;
+    const on = this.live(target, t);
+    if (!on) return;
+    for (const [status, s] of on) {
+      if (NULLIFYING.has(status)) {
+        this.credit([{ src: s.src, status, amount: typical }]);
+        return;
+      }
+    }
+  }
+
   private action(f: string[], t: number) {
     const src = f[2];
     const tgt = f[6];
@@ -306,6 +365,14 @@ export default class ActionTracker {
 
     if (isPlayer(tgt) && tgt !== attacker) {
       const damage = damageOf(f);
+      const kind = hitKind(f);
+      const id = parseInt(f[4], 16);
+      if (kind === 'nullified') {
+        this.nullified(tgt, id, t);
+      } else if (kind === 'plain' && damage > 0) {
+        const s = this.seen.get(id) ?? [0, 0];
+        this.seen.set(id, [s[0] + damage, s[1] + 1]);
+      }
       if (damage > 0) {
         const onTarget = this.live(tgt, t) ?? new Map<number, StatusOn>();
         // A pet does not carry its owner's debuffs.
@@ -395,6 +462,7 @@ export default class ActionTracker {
           this.owners.clear();
           this.statuses.clear();
           this.mitigation.clear();
+          this.seen.clear();
           this.events = [];
           this.counting = false;
         } else {
@@ -429,7 +497,7 @@ export default class ActionTracker {
         if (!status || !isPlayer(f[7])) break;
         if (isPlayer(f[5])) this.names.set(f[5], f[6]);
         this.names.set(f[7], f[8]);
-        if (!MITIGATION[status]) break;
+        if (!MITIGATION[status] && !NULLIFYING.has(status)) break;
         this.statusNames.set(status, f[3]);
         let m = this.statuses.get(f[7]);
         if (!m) {

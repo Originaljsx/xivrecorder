@@ -25,7 +25,8 @@ export const MITIGATION_NOTE =
   'anyone: their own Guard or Chiten, a Phalanx on the party, a Horrid ' +
   'Roar on an enemy. It is worked out per hit from the damage that got ' +
   'through and the reductions in play, from your IINACT log. Direct hits ' +
-  'only: damage over time and attacks nullified outright are not counted.';
+  'only, not damage over time. Hits that Mesotes nullified count as what ' +
+  'that action usually does.';
 
 export const MITIGATION_GUARD_NOTE =
   'Every job has Guard. Untick to leave what Guard prevented out of ' +
