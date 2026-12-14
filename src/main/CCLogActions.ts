@@ -227,7 +227,14 @@ type KeyEvent = {
   targets: string[];
 };
 
-export type MitigationStat = { total: number; by: Record<string, number> };
+export type MitigationStat = {
+  total: number;
+  by: Record<string, number>;
+  /** Of `total`, the part worked out from damage a barrier absorbed. */
+  shield: number;
+  /** Of `by`, the same part per status. */
+  shieldBy: Record<string, number>;
+};
 
 export default class ActionTracker {
   private names = new Map<string, string>();
@@ -258,19 +265,23 @@ export default class ActionTracker {
     return m;
   }
 
-  private credit(shares: Share[]) {
+  private credit(shares: Share[], onShield = false) {
     if (!this.counting || this.ended) return;
     shares.forEach((s) => {
       const name = this.names.get(this.owners.get(s.src) ?? s.src);
       if (!name) return;
       let stat = this.mitigation.get(name);
       if (!stat) {
-        stat = { total: 0, by: {} };
+        stat = { total: 0, by: {}, shield: 0, shieldBy: {} };
         this.mitigation.set(name, stat);
       }
       stat.total += s.amount;
       const label = this.statusNames.get(s.status) ?? `Status ${s.status}`;
       stat.by[label] = (stat.by[label] ?? 0) + s.amount;
+      if (onShield) {
+        stat.shield += s.amount;
+        stat.shieldBy[label] = (stat.shieldBy[label] ?? 0) + s.amount;
+      }
     });
   }
 
@@ -281,7 +292,7 @@ export default class ActionTracker {
   absorbed(owner: string, hp: number, t: number) {
     const on = this.live(owner, t);
     if (!on || on.size === 0) return;
-    this.credit(splitMitigation(hp, '', owner, on));
+    this.credit(splitMitigation(hp, '', owner, on), true);
   }
 
   private action(f: string[], t: number) {
@@ -453,7 +464,16 @@ export default class ActionTracker {
       Object.entries(s.by).forEach(([k, v]) => {
         if (v >= 1) by[k] = Math.round(v);
       });
-      out[name] = { total: Math.round(s.total), by };
+      const shieldBy: Record<string, number> = {};
+      Object.entries(s.shieldBy).forEach(([k, v]) => {
+        if (v >= 1) shieldBy[k] = Math.round(v);
+      });
+      out[name] = {
+        total: Math.round(s.total),
+        by,
+        shield: Math.round(s.shield),
+        shieldBy,
+      };
     });
     return out;
   }

@@ -44,6 +44,12 @@ const HIT_MS = 3000;
  * grant is simply a fresh cast.
  */
 const SELF_RESTORING: ReadonlySet<number> = new Set([0xc26]);
+/**
+ * Action -> the barrier its user gives up by using it. Tempera Grassa takes
+ * Tempera Coat off the Pictomancer and shares a smaller barrier with the
+ * party instead; what was left of the Coat is not absorbed damage.
+ */
+const REPLACES: ReadonlyMap<number, number> = new Map([[0x992c, 0x1012]]);
 /** How recent a cast must be to explain a status being granted. */
 const CAST_MS = 2500;
 
@@ -97,6 +103,8 @@ type Actor = {
   drop?: { t: number; pct: number };
   /** A rise we already accounted for, expected on the next level report. */
   unseen?: { t: number; pct: number };
+  /** A barrier they just swapped for another one. */
+  replaced?: { t: number; status: number };
   /** What the last absorb took from which shields, in case that was wrong. */
   takes?: { t: number; list: Take[] };
   lastDot: number;
@@ -370,7 +378,26 @@ export default class ShieldTracker {
       return;
     }
 
-    const lost = -delta;
+    let lost = -delta;
+    if (a.replaced && t - a.replaced.t <= LINK_MS) {
+      // Given up, not absorbed.
+      const { status } = a.replaced;
+      a.replaced = undefined;
+      a.pools.forEach((p) => {
+        if (p.status !== status || p.pct <= 0) return;
+        const use = Math.min(p.pct, lost);
+        /* eslint-disable no-param-reassign */
+        p.pct -= use;
+        lost -= use;
+        // Whatever is left of it is rounding.
+        if (p.pct < 1) p.pct = 0;
+        /* eslint-enable no-param-reassign */
+      });
+      if (lost <= 0.001) {
+        ShieldTracker.prune(a);
+        return;
+      }
+    }
     if (hitMe) {
       this.absorbed(a, lost, t, act!.src);
     } else if (t - a.lastDot <= WAIT_MS) {
@@ -523,6 +550,10 @@ export default class ShieldTracker {
           const a = this.actor(tgt, f[7]);
           const maxHp = Number(f[25]);
           if (maxHp > 0) a.maxHp = maxHp;
+        }
+        const swapped = REPLACES.get(parseInt(f[4], 16));
+        if (swapped !== undefined && isPlayer(f[2])) {
+          this.actor(f[2], f[3]).replaced = { t, status: swapped };
         }
         const seq = f[44];
         let act = this.actions.get(seq);

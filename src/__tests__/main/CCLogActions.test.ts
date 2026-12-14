@@ -125,7 +125,12 @@ describe('ActionTracker mitigation', () => {
     t.add(gain(3210, 'Phalanx', A, B), S + 1000);
     t.add(action(C, B, 29100, dmg(6700)), S + 2000);
     expect(t.mitigated()).toEqual({
-      'Alice Aa': { total: 3300, by: { Phalanx: 3300 } },
+      'Alice Aa': {
+        total: 3300,
+        by: { Phalanx: 3300 },
+        shield: 0,
+        shieldBy: {},
+      },
     });
   });
 
@@ -148,16 +153,20 @@ describe('ActionTracker mitigation', () => {
     expect(t.mitigated()['Bob Bb'].total).toBe(3300);
   });
 
-  it('counts damage a barrier soaked', () => {
+  it('counts damage a barrier soaked, and keeps it apart', () => {
     const t = tracker();
     const shields = new ShieldTracker(S);
     shields.onAbsorbed = (o, hp, at) => t.absorbed(o, hp, at);
     t.add(gain(4320, 'Forte', B, B), S + 1000);
     // Called directly: 4000 soaked while Forte halves damage.
     shields.onAbsorbed(B[0], 4000, S + 1500);
+    // And a hit that got through.
+    t.add(action(C, B, 29100, dmg(1000)), S + 2000);
     expect(t.mitigated()['Bob Bb']).toEqual({
-      total: 4000,
-      by: { Forte: 4000 },
+      total: 5000,
+      by: { Forte: 5000 },
+      shield: 4000,
+      shieldBy: { Forte: 4000 },
     });
   });
 

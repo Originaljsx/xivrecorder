@@ -286,3 +286,38 @@ test('ignores shields put up before the gates open', () => {
     by: { 'Radiant Aegis': [0, 12300, 0] },
   });
 });
+
+test('a Tempera Coat swapped for Tempera Grassa was not absorbed', () => {
+  const COAT = '1012';
+  const GRASSA = '1013';
+  const grassa = (effects: string[]) => {
+    const f = action(A, A, 'Tempera Grassa', '03', effects);
+    f[4] = '992C';
+    return f;
+  };
+  const r = run([
+    [0, START],
+    [1000, action(A, A, 'Tempera Coat', '01', ['E00F', `${COAT}0000`])],
+    [1000, gain(COAT, 'Tempera Coat', A, A)],
+    [1000, statuses(A, 22)],
+    // A hit is on its way when the Coat is given up.
+    [3000, action(C, A, 'Fire', '02', HIT)],
+    [3100, grassa([])],
+    [3100, statuses(A, 0)],
+    [3100, lose(COAT, 'Tempera Coat', A, A)],
+    [3200, result(A, '02', 0)],
+    // The shared barrier goes up a second later and soaks a hit.
+    [4100, grassa(applies(GRASSA))],
+    [4200, gain(GRASSA, 'Tempera Grassa', A, A)],
+    [4200, statuses(A, 15)],
+    [5000, action(C, A, 'Fire', '04', HIT)],
+    [5100, result(A, '04', 0)],
+  ]);
+  expect(r['Alice Aa']).toMatchObject({
+    given: 13500 + 9300,
+    effective: 9300,
+    absorbed: 9300,
+  });
+  expect(r['Alice Aa'].by['Tempera Coat']).toEqual([13500, 0, 1]);
+  expect(r['Cara Cc']).toMatchObject({ blocked: 9300 });
+});
