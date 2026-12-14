@@ -57,13 +57,16 @@ type Pawn = {
   color: THREE.Color;
 };
 
+/** Yalms of scenery kept above the highest ground a player stood on. */
+const ROOF_HEADROOM = 7;
+
 const Replay3D = (props: ViewProps) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
   const resetRef = useRef<(top: boolean) => void>(() => {});
-  const { model, arena, terrain, scenery } = props;
+  const { model, arena, terrain, scenery, hideRoof } = props;
 
   useEffect(() => {
     const wrap = wrapRef.current!;
@@ -142,6 +145,34 @@ const Replay3D = (props: ViewProps) => {
       // The real arena, read from the game files. It is shared between
       // views, so it is only detached on cleanup, never disposed.
       scene.add(scenery);
+      // Arenas with a ceiling (Archeia Harmonias, the Clockwork Castletown)
+      // would hide the fight, so nothing is drawn above the highest ground
+      // anyone stood on plus some headroom.
+      renderer.localClippingEnabled = true;
+      const cut = hideRoof
+        ? [
+            new THREE.Plane(
+              new THREE.Vector3(0, -1, 0),
+              terrain.maxZ + ROOF_HEADROOM,
+            ),
+          ]
+        : null;
+      scenery.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const materials = Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material];
+        materials.forEach((m) => {
+          /* eslint-disable no-param-reassign */
+          m.clippingPlanes = cut;
+          // With the top off the camera sits outside the hall, so walls are
+          // only drawn from the inside: the near one no longer blocks the view.
+          m.side = cut ? THREE.FrontSide : THREE.DoubleSide;
+          m.needsUpdate = true;
+          /* eslint-enable no-param-reassign */
+        });
+      });
     } else {
       const size = terrain.cell * terrain.w;
       const sizeY = terrain.cell * terrain.h;
@@ -668,7 +699,7 @@ const Replay3D = (props: ViewProps) => {
       renderer.dispose();
       resetRef.current = () => {};
     };
-  }, [model, arena, terrain, scenery]);
+  }, [model, arena, terrain, scenery, hideRoof]);
 
   return (
     <div

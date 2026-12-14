@@ -19,6 +19,8 @@ export type ViewProps = {
   arena: ArenaMap | null;
   /** The real arena scenery (3D view only), once it has loaded. */
   scenery?: Object3D | null;
+  /** Cut the scenery off above head height (3D view only). */
+  hideRoof?: boolean;
   terrain: Terrain;
   /** Current replay time in ms since t0; the views read it every frame. */
   timeRef: MutableRefObject<number>;

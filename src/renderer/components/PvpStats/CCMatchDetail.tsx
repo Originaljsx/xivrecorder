@@ -115,7 +115,16 @@ type Props = {
   onWatchVideo?: () => void;
   /** Asks the host window for more room (the Replay tab needs it). */
   onWantWide?: () => void;
+  /** The UTC epoch ms the recording is showing right now, if one is open. */
+  getVideoEpoch?: () => number | undefined;
+  /** Gets the window out of the way so the recording can be watched. */
+  onShowVideo?: () => void;
+  /** The window is collapsed to its title bar. */
+  collapsed?: boolean;
 };
+
+/** The tab each match was left on, so reopening a match picks up there. */
+const lastTab = new Map<string, string>();
 
 type Tab = 'Scoreboard' | 'Timeline' | 'Graphs' | 'Actions' | 'Replay';
 
@@ -287,9 +296,23 @@ const CCMatchDetail = ({
   onSeekToEpoch,
   onWatchVideo,
   onWantWide,
+  getVideoEpoch,
+  onShowVideo,
+  collapsed,
 }: Props) => {
   const timeline = useTimeline(match);
-  const [tab, setTab] = useState<Tab>('Scoreboard');
+  const [tab, setTabState] = useState<Tab>(
+    () => (lastTab.get(match.id) as Tab | undefined) ?? 'Scoreboard',
+  );
+  const setTab = (t: Tab) => {
+    lastTab.set(match.id, t);
+    setTabState(t);
+  };
+  useEffect(() => {
+    if (tab === 'Replay') onWantWide?.();
+    // Only when the window opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const logDeaths = useLogDeaths(useMemo(() => [match], [match]));
   const logShields = useLogShields(useMemo(() => [match], [match]));
   /** Per character name; undefined when no IINACT log covers the match. */
@@ -1642,6 +1665,9 @@ const CCMatchDetail = ({
                 match={match}
                 timeline={timeline}
                 onSeekToEpoch={onSeekToEpoch}
+                getVideoEpoch={getVideoEpoch}
+                onShowVideo={onShowVideo}
+                paused={collapsed}
               />
             )}
           </div>
@@ -1664,7 +1690,11 @@ export const CCMatchDetailWindow = ({
   onClose,
   onSeekToEpoch,
   onWatchVideo,
+  getVideoEpoch,
 }: Props & { onClose: () => void }) => {
+  const [collapsed, setCollapsed] = useState(false);
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
   const [pos, setPos] = useState(() => ({
     x: Math.max(20, (window.innerWidth - 780) / 2),
     y: Math.max(20, (window.innerHeight - 900) / 2),
@@ -1683,7 +1713,8 @@ export const CCMatchDetailWindow = ({
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      // Collapsed, Esc belongs to whatever is being watched underneath.
+      if (e.key === 'Escape' && !collapsedRef.current) onClose();
     };
     const move = (e: MouseEvent) => {
       if (!drag.current) return;
@@ -1715,6 +1746,8 @@ export const CCMatchDetailWindow = ({
     <ImWindow
       title={`Match Details: ${match.id}`}
       onClose={onClose}
+      collapsed={collapsed}
+      onToggleCollapse={() => setCollapsed((c) => !c)}
       onTitleMouseDown={(e) => {
         drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
       }}
@@ -1722,14 +1755,14 @@ export const CCMatchDetailWindow = ({
         position: 'fixed',
         left: pos.x,
         top: pos.y,
-        width,
-        height: Math.min(900, window.innerHeight - 40),
-        minWidth: 650,
-        minHeight: 420,
+        width: collapsed ? 360 : width,
+        height: collapsed ? 'auto' : Math.min(900, window.innerHeight - 40),
+        minWidth: collapsed ? 0 : 650,
+        minHeight: collapsed ? 0 : 420,
         maxWidth: '98vw',
         maxHeight: '98vh',
         zIndex: 50,
-        resize: 'both',
+        resize: collapsed ? 'none' : 'both',
         overflow: 'hidden',
         boxShadow: '0 8px 30px rgba(0,0,0,0.6)',
       }}
@@ -1739,6 +1772,9 @@ export const CCMatchDetailWindow = ({
         onSeekToEpoch={onSeekToEpoch}
         onWatchVideo={onWatchVideo}
         onWantWide={widen}
+        getVideoEpoch={getVideoEpoch}
+        onShowVideo={onSeekToEpoch ? () => setCollapsed(true) : undefined}
+        collapsed={collapsed}
       />
     </ImWindow>
   );

@@ -296,6 +296,7 @@ const CategoryPage = (props: IProps) => {
             onSeekToEpoch={(epochMs) =>
               videoPlayerRef.current?.seekToMatchEpoch(epochMs)
             }
+            getVideoEpoch={() => videoPlayerRef.current?.getMatchEpoch()}
           />
         )}
       </>

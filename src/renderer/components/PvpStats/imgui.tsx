@@ -405,8 +405,13 @@ export const ImWindow = ({
   style,
   bodyStyle,
   onTitleMouseDown,
+  collapsed,
+  onToggleCollapse,
 }: {
   title: ReactNode;
+  /** Shows only the title bar; the body stays mounted, so nothing resets. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onClose?: () => void;
   children: ReactNode;
   className?: string;
@@ -416,8 +421,26 @@ export const ImWindow = ({
 }) => (
   <div className={`im-root im-window ${className ?? ''}`} style={style}>
     <div className="im-titlebar" onMouseDown={onTitleMouseDown}>
-      <span style={{ fontSize: 9 }}>▼</span>
-      <span className="im-titlebar-title">{title}</span>
+      {onToggleCollapse ? (
+        <button
+          type="button"
+          className="im-titlebar-btn"
+          title={collapsed ? 'Expand' : 'Collapse (keeps your place)'}
+          style={{ fontSize: 9 }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={onToggleCollapse}
+        >
+          {collapsed ? '▶' : '▼'}
+        </button>
+      ) : (
+        <span style={{ fontSize: 9 }}>▼</span>
+      )}
+      <span
+        className="im-titlebar-title"
+        onDoubleClick={onToggleCollapse}
+      >
+        {title}
+      </span>
       {onClose && (
         <button
           type="button"
@@ -429,7 +452,10 @@ export const ImWindow = ({
         </button>
       )}
     </div>
-    <div className="im-window-body" style={bodyStyle}>
+    <div
+      className="im-window-body"
+      style={collapsed ? { ...bodyStyle, display: 'none' } : bodyStyle}
+    >
       {children}
     </div>
   </div>

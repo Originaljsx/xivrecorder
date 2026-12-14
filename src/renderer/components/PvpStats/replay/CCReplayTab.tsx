@@ -42,11 +42,32 @@ type Props = {
   match: PvpStatsMatch;
   timeline?: PvpStatsTimeline | null;
   onSeekToEpoch?: (epochMs: number) => void;
+  /** The UTC epoch ms the recording is showing right now, if one is open. */
+  getVideoEpoch?: () => number | undefined;
+  /** Gets the window out of the way so the recording can be watched. */
+  onShowVideo?: () => void;
+  /** The window is hidden: stop playing. */
+  paused?: boolean;
 };
 
 const SPEEDS = ['0.25x', '0.5x', '1x', '2x', '4x', '8x'] as const;
 type Speed = (typeof SPEEDS)[number];
 type Mode = '2D' | '3D';
+
+/**
+ * Where each match's replay was left, so closing the window, or switching
+ * to another tab or to the recording, does not send it back to the start.
+ */
+type Place = {
+  t: number;
+  mode: Mode;
+  speed: Speed;
+  selected: number | null;
+  options: ViewOptions;
+  gameArena: boolean;
+  hideRoof: boolean;
+};
+const places = new Map<string, Place>();
 
 /** Replay to show before the gates open and after the match ends. */
 const LEAD_IN_MS = 3000;
@@ -107,7 +128,11 @@ const ReplayPlayer = ({
   match,
   timeline,
   onSeekToEpoch,
+  getVideoEpoch,
+  onShowVideo,
+  paused,
 }: Props & { replay: CCReplay }) => {
+  const place = useMemo(() => places.get(match.id), [match.id]);
   const model: ReplayModel = useMemo(
     () => buildModel(replay, match),
     [replay, match],
@@ -116,7 +141,9 @@ const ReplayPlayer = ({
   const arena = useArenaMap(replay.zone, terrain);
   const scenery = useArenaScenery(replay.zone);
   /** Off shows the plain floor plan in 3D instead of the game's arena. */
-  const [gameArena, setGameArena] = useState(true);
+  const [gameArena, setGameArena] = useState(place?.gameArena ?? true);
+  /** Cuts the arena off above head height, so a ceiling cannot hide the fight. */
+  const [hideRoof, setHideRoof] = useState(place?.hideRoof ?? true);
 
   const minT = Math.max(0, model.start - LEAD_IN_MS);
   const maxT = Math.min(replay.length, model.end + LEAD_OUT_MS);
@@ -124,16 +151,20 @@ const ReplayPlayer = ({
   const timeRef = useRef(minT);
   const [uiTime, setUiTime] = useState(minT);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<Speed>('1x');
-  const [mode, setMode] = useState<Mode>('3D');
-  const [selected, setSelected] = useState<number | null>(null);
-  const [options, setOptions] = useState<ViewOptions>({
-    names: true,
-    trails: true,
-    targets: false,
-    effects: true,
-    follow: false,
-  });
+  const [speed, setSpeed] = useState<Speed>(place?.speed ?? '1x');
+  const [mode, setMode] = useState<Mode>(place?.mode ?? '3D');
+  const [selected, setSelected] = useState<number | null>(
+    place?.selected ?? null,
+  );
+  const [options, setOptions] = useState<ViewOptions>(
+    place?.options ?? {
+      names: true,
+      trails: true,
+      targets: false,
+      effects: true,
+      follow: false,
+    },
+  );
   const playRef = useRef({ playing, rate: 1 });
   playRef.current = { playing, rate: parseFloat(speed) };
 
@@ -146,10 +177,35 @@ const ReplayPlayer = ({
   );
 
   useEffect(() => {
-    seek(minT);
-    setSelected(null);
+    seek(places.get(match.id)?.t ?? minT);
     setPlaying(false);
+    // match.id changes with the model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, minT, seek]);
+
+  /* Remember the place: settings as they change, the time when leaving. */
+  const placeRef = useRef<Omit<Place, 't'>>();
+  placeRef.current = { mode, speed, selected, options, gameArena, hideRoof };
+  useEffect(() => {
+    places.set(match.id, { ...placeRef.current!, t: timeRef.current });
+  }, [match.id, mode, speed, selected, options, gameArena, hideRoof, uiTime]);
+  useEffect(
+    () => () => {
+      places.set(match.id, { ...placeRef.current!, t: timeRef.current });
+    },
+    [match.id],
+  );
+
+  useEffect(() => {
+    if (paused) setPlaying(false);
+  }, [paused]);
+
+  const toVideo = () =>
+    onSeekToEpoch?.(replay.t0 + timeRef.current - model.clockOffset);
+  const fromVideo = () => {
+    const epoch = getVideoEpoch?.();
+    if (epoch !== undefined) seek(epoch - replay.t0 + model.clockOffset);
+  };
 
   /* The clock: advances the shared time ref every frame; React state only
      follows a few times a second, for the roster, feed and scrubber. */
@@ -381,14 +437,39 @@ const ReplayPlayer = ({
             label="Game arena"
           />
         )}
+        {mode === '3D' && gameArena && (
+          <ImCheckbox
+            checked={hideRoof}
+            onChange={setHideRoof}
+            label="Hide roof"
+          />
+        )}
         {onSeekToEpoch && (
           <ImButton
-            tip="Jump the recording to this moment"
-            onClick={() =>
-              onSeekToEpoch(replay.t0 + timeRef.current - model.clockOffset)
-            }
+            tip="Jump the recording to this moment and get this window out of the way. Expand it again from its title bar; the replay stays where you left it."
+            onClick={() => {
+              toVideo();
+              setPlaying(false);
+              onShowVideo?.();
+            }}
+          >
+            Watch video
+          </ImButton>
+        )}
+        {onSeekToEpoch && (
+          <ImButton
+            tip="Jump the recording to this moment, keeping this window open"
+            onClick={toVideo}
           >
             Sync video
+          </ImButton>
+        )}
+        {getVideoEpoch && (
+          <ImButton
+            tip="Jump the replay to where the recording is now"
+            onClick={fromVideo}
+          >
+            From video
           </ImButton>
         )}
       </div>
@@ -413,6 +494,7 @@ const ReplayPlayer = ({
             onSelect={setSelected}
             options={options}
             scenery={gameArena ? scenery : null}
+            hideRoof={hideRoof}
           />
           <CrystalGauge
             model={model}

@@ -98,6 +98,8 @@ export interface VideoPlayerRef {
   seekAllPlayersTo: (seconds: number) => void;
   /** Seek using a real UTC epoch millisecond timestamp from match metadata / PvpStats. */
   seekToMatchEpoch: (epochMs: number) => void;
+  /** The inverse: the UTC epoch ms the video is showing right now. */
+  getMatchEpoch: () => number | undefined;
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
@@ -152,6 +154,18 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       players.forEach((player) => player.current?.seekTo(targetSec, 'seconds'));
       persistentProgress.current = targetSec;
       setProgress(targetSec);
+    },
+    getMatchEpoch() {
+      const video = videos[0];
+      const videoStart = video ? video.date || video.start || 0 : 0;
+      if (!video || !videoStart) return undefined;
+      const actualDuration =
+        duration || players[0]?.current?.getDuration() || video.duration || 0;
+      const metaDuration = video.duration || actualDuration;
+      const bufferOffset = Math.max(0, actualDuration - metaDuration);
+      const at =
+        players[0]?.current?.getCurrentTime() ?? persistentProgress.current;
+      return videoStart + (at - bufferOffset) * 1000;
     },
   }));
 
