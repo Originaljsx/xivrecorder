@@ -84,6 +84,7 @@ describe('HealTracker', () => {
       },
       recuperate: 73000,
       recuperateNames: ['Recuperate', 'Standard-issue Elixir'],
+      effectiveBy: {},
     });
   });
 
@@ -146,5 +147,81 @@ describe('HealTracker', () => {
     t.add(END, S + 2000);
     t.add(action(A, B, 100, 'Cure II', heal(12000)), S + 3000);
     expect(t.healed()[A[1]].total).toBe(12000);
+  });
+
+  describe('without overheal', () => {
+    /** An action with the HP both sides had when it landed. */
+    const at = (f: string[], seq: number, hp: number, maxHp: number) => {
+      f[24] = String(hp);
+      f[25] = String(maxHp);
+      f[34] = String(hp);
+      f[35] = String(maxHp);
+      f[44] = hex(seq).padStart(8, '0');
+      return f;
+    };
+    const result = (
+      who: string[],
+      seq: number,
+      hp: number,
+      maxHp: number | '' = '',
+    ) => {
+      const f = Array(20).fill('');
+      f[0] = '37';
+      [f[2], f[3]] = who;
+      f[4] = hex(seq).padStart(8, '0');
+      f[5] = String(hp);
+      f[6] = String(maxHp);
+      return f;
+    };
+    const cure = (seq: number, hp: number) =>
+      at(action(A, B, 100, 'Cure II', heal(12000)), seq, hp, 60000);
+
+    it('counts only the HP that was missing', () => {
+      const t = tracker();
+      t.add(cure(1, 55000), S + 1000);
+      t.add(result(B, 1, 60000, 60000), S + 1090);
+      const a = t.healed()['Alice Aa'];
+      expect(a.by).toEqual({ 'Cure II': 12000 });
+      expect(a.effectiveBy).toEqual({ 'Cure II': 5000 });
+    });
+
+    it('goes by the HP just before the result, not the cast', () => {
+      const t = tracker();
+      t.add(cure(2, 55000), S + 1000);
+      t.add(result(B, 1, 50000), S + 1050);
+      t.add(result(B, 2, 60000), S + 1090);
+      expect(t.healed()['Alice Aa'].effectiveBy['Cure II']).toBe(10000);
+    });
+
+    it('counts in full when it did not reach max HP', () => {
+      const t = tracker();
+      t.add(cure(1, 55000), S + 1000);
+      t.add(result(B, 1, 45000), S + 1090);
+      expect(t.healed()['Alice Aa'].effectiveBy['Cure II']).toBe(12000);
+    });
+
+    it('is nothing on a full or dead target', () => {
+      const t = tracker();
+      t.add(cure(1, 60000), S + 1000);
+      t.add(cure(2, 0), S + 2000);
+      t.add(result(B, 2, 0), S + 2090);
+      expect(t.healed()['Alice Aa'].effectiveBy).toEqual({});
+    });
+
+    it('lets a heal tick make up for the damage tick beside it', () => {
+      const t = tracker();
+      t.add(gain(2038, 'Temperance', A, B), S + 1000);
+      const hp = (f: string[], v: number) => {
+        f[7] = String(v);
+        f[8] = '60000';
+        return f;
+      };
+      t.add(hp(tick(B, 0, 4000), 59000), S + 2000);
+      const dot = hp(tick(B, 0, 3000), 60000);
+      dot[4] = 'DoT';
+      t.add(dot, S + 5000);
+      t.add(hp(tick(B, 0, 4000), 60000), S + 5000);
+      expect(t.healed()['Alice Aa'].effectiveBy.Temperance).toBe(4000);
+    });
   });
 });

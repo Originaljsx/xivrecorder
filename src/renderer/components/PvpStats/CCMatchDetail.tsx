@@ -61,8 +61,11 @@ import CCReplayTab from './replay/CCReplayTab';
 import {
   MITIGATION_NOTE,
   MITIGATION_GUARD_NOTE,
+  EFFECTIVE_HEALING_NOTE,
   HEALING_NOTE,
   HEALING_RECUPERATE_NOTE,
+  effectiveHealingByOf,
+  effectiveHealingOf,
   healedByOf,
   recuperateOff,
   setHealingCountsRecuperate,
@@ -642,6 +645,49 @@ const CCMatchDetail = ({
     },
   };
 
+  const effHealing = (r: SbRow): number =>
+    r.isTeam
+      ? (match.teams[r.team]?.players ?? []).reduce(
+          (sum, p) => sum + effectiveHealingOf(shields?.[p.name], healRecup),
+          0,
+        )
+      : effectiveHealingOf(r.sh, healRecup);
+  const effHealingShare = (r: SbRow) =>
+    effHealing(r) / (effHealing({ ...r, isTeam: true }) || 1);
+
+  const effHpCol: ImColumn<SbRow> = {
+    id: 'shield.hpEffective',
+    header: 'Effective HP\nRestored',
+    width: 90,
+    sort: (r) => {
+      if (!r.sh) return -1;
+      return showPct && !r.isTeam ? effHealingShare(r) : effHealing(r);
+    },
+    render: (r) => {
+      if (!r.sh) return '';
+      const text =
+        showPct && !r.isTeam ? pct(effHealingShare(r)) : String(effHealing(r));
+      const cell = <span style={{ color: sbText(r) }}>{text}</span>;
+      if (r.isTeam) return cell;
+      return (
+        <Hover
+          tip={
+            <div>
+              <div>HP this player restored, without the overheal.</div>
+              {effectiveHealingByOf(r.sh, healRecup).map(([name, eff, all]) => (
+                <div key={name}>
+                  {name}: {num(eff)} of {num(all)}
+                </div>
+              ))}
+            </div>
+          }
+        >
+          {cell}
+        </Hover>
+      );
+    },
+  };
+
   const mitigatedCol: ImColumn<SbRow> = {
     id: 'shield.mitigated',
     header: 'Damage\nMitigated',
@@ -740,6 +786,7 @@ const CCMatchDetail = ({
     statCol('damageDealt', 'Damage\nDealt', 65),
     statCol('damageTaken', 'Damage\nTaken', 65),
     hpCol,
+    effHpCol,
     shieldCol(
       'given',
       'Total\nShielding',
@@ -818,7 +865,7 @@ const CCMatchDetail = ({
         }}
       >
         <HelpMarker
-          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${HEALING_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
+          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${HEALING_NOTE}\n\n${EFFECTIVE_HEALING_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
         />
         <ImToggle
           checked={showPct}

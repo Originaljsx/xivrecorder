@@ -303,6 +303,8 @@ type CCLogShieldStat = {
    * Restored. Adds up to the game's number, give or take.
    */
   healedBy?: Record<string, number>;
+  /** The same without overheal. */
+  healedEffectiveBy?: Record<string, number>;
   /** What Recuperate and Standard-issue Elixir restored. */
   healedRecuperate?: number;
   /** The names in `healedBy` that are Recuperate and the Elixir. */

@@ -39,9 +39,14 @@ export const HEALING_NOTE =
   'Sacred Claim hit goes to the claimed player. "Other" is whatever the ' +
   'log could not account for.';
 
+export const EFFECTIVE_HEALING_NOTE =
+  'Effective HP Restored is HP Restored without the overheal: each heal ' +
+  'counts only for the HP its target was missing. Worked out from your ' +
+  'IINACT log, so heals the log does not show are left out.';
+
 export const HEALING_RECUPERATE_NOTE =
   'Every job has Recuperate and Standard-issue Elixir. Untick to leave ' +
-  'what those two restored out of HP Restored.';
+  'what those two restored out of HP Restored and Effective HP Restored.';
 
 /** An on/off setting shared by every CC Stats view, kept between sessions. */
 const flag = (key: string) => {
@@ -110,6 +115,30 @@ export const healedByOf = (
   return by;
 };
 
+/** [name, effective, all] per heal that counts, most effective first. */
+export const effectiveHealingByOf = (
+  stat: CCLogShieldStat | undefined,
+  withRecuperate: boolean,
+): [string, number, number][] =>
+  Object.entries(stat?.healedBy ?? {})
+    .filter(
+      ([name]) =>
+        withRecuperate || !stat?.healedRecuperateNames?.includes(name),
+    )
+    .map(([name, all]): [string, number, number] => [
+      name,
+      stat?.healedEffectiveBy?.[name] ?? 0,
+      all,
+    ])
+    .sort((x, y) => y[1] - x[1]);
+
+/** A player's HP Restored without overheal. */
+export const effectiveHealingOf = (
+  stat: CCLogShieldStat | undefined,
+  withRecuperate: boolean,
+) =>
+  effectiveHealingByOf(stat, withRecuperate).reduce((sum, [, v]) => sum + v, 0);
+
 /** A player's Damage Mitigated, with or without Guard. */
 export const mitigatedOf = (
   stat: CCLogShieldStat | undefined,
@@ -174,6 +203,10 @@ export type ShieldAgg = {
   mitigated: number;
   /** Of that, what Guard prevented. */
   mitigatedGuard: number;
+  /** HP restored without overheal. */
+  healed: number;
+  /** The same without Recuperate and the Elixir. */
+  healedNoRecuperate: number;
 };
 
 export const newShieldAgg = (): ShieldAgg => ({
@@ -184,6 +217,8 @@ export const newShieldAgg = (): ShieldAgg => ({
   blocked: 0,
   mitigated: 0,
   mitigatedGuard: 0,
+  healed: 0,
+  healedNoRecuperate: 0,
 });
 
 /** Add one player's match; `stat` is undefined if they had no shields. */
@@ -196,6 +231,8 @@ export const addShields = (a: ShieldAgg, stat?: CCLogShieldStat) => {
   a.blocked += stat.blocked;
   a.mitigated += stat.mitigated ?? 0;
   a.mitigatedGuard += stat.mitigatedGuard ?? 0;
+  a.healed += effectiveHealingOf(stat, true);
+  a.healedNoRecuperate += effectiveHealingOf(stat, false);
 };
 
 const per = (v: number, a: ShieldAgg) => (a.matches ? v / a.matches : NaN);
@@ -206,6 +243,8 @@ export const absorbedPerMatch = (a: ShieldAgg) => per(a.absorbed, a);
 export const blockedPerMatch = (a: ShieldAgg) => per(a.blocked, a);
 export const mitigatedPerMatch = (a: ShieldAgg, withGuard = true) =>
   per(withGuard ? a.mitigated : Math.max(0, a.mitigated - a.mitigatedGuard), a);
+export const effectiveHealingPerMatch = (a: ShieldAgg, withRecuperate = true) =>
+  per(withRecuperate ? a.healed : a.healedNoRecuperate, a);
 /** Share of the shields a player cast that went on to absorb damage. */
 export const shieldEfficiency = (a: ShieldAgg) =>
   a.given ? a.effective / a.given : NaN;

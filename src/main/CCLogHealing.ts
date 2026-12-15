@@ -17,6 +17,11 @@
  *  - Ordinary heal-over-time ticks arrive as one number per player with no
  *    source, so each tick is split between the heal-over-time statuses on
  *    that player, by what each usually does.
+ *
+ * The effective part leaves out overheal. Every heal is followed by a result
+ * line (37) with the HP it left the player on: below max HP means none of it
+ * was wasted, otherwise it filled whatever was missing just before. Heals
+ * with no result line use the HP on the heal's own line.
  */
 
 /** PvP Recuperate. */
@@ -78,6 +83,15 @@ export type HealingStat = {
   recuperate: number;
   /** The names in `by` that are Recuperate and the Elixir. */
   recuperateNames: string[];
+  /** Action or status name -> HP restored without the overheal. */
+  effectiveBy: Record<string, number>;
+};
+
+/** One target's share of an action, waiting for its result line. */
+type Pending = {
+  hp: number;
+  maxHp: number;
+  heals: { id: string; label: string; amount: number }[];
 };
 
 type StatusOn = { src: string; until: number };
@@ -94,23 +108,43 @@ export default class HealTracker {
 
   private healing = new Map<string, HealingStat>();
 
+  /** Last HP seen per player, and heals whose result is still to come. */
+  private hp = new Map<string, number>();
+
+  private pending = new Map<string, Pending[]>();
+
+  /** The last damage tick per player; it lands just before a heal tick. */
+  private dots = new Map<string, { t: number; amount: number }>();
+
   private counting = false;
 
   private ended = false;
 
   constructor(private matchStart: number) {}
 
-  private credit(id: string, label: string, amount: number, recup = false) {
-    if (!this.counting || this.ended || amount <= 0) return;
+  private statOf(id: string): HealingStat | undefined {
     const player = this.owners.get(id) ?? id;
-    if (!isPlayer(player)) return;
+    if (!isPlayer(player)) return undefined;
     const name = this.names.get(player);
-    if (!name) return;
+    if (!name) return undefined;
     let stat = this.healing.get(name);
     if (!stat) {
-      stat = { total: 0, by: {}, recuperate: 0, recuperateNames: [] };
+      stat = {
+        total: 0,
+        by: {},
+        recuperate: 0,
+        recuperateNames: [],
+        effectiveBy: {},
+      };
       this.healing.set(name, stat);
     }
+    return stat;
+  }
+
+  private credit(id: string, label: string, amount: number, recup = false) {
+    if (!this.counting || this.ended || amount <= 0) return;
+    const stat = this.statOf(id);
+    if (!stat) return;
     stat.total += amount;
     stat.by[label] = (stat.by[label] ?? 0) + amount;
     if (recup) {
@@ -119,6 +153,44 @@ export default class HealTracker {
         stat.recuperateNames.push(label);
       }
     }
+  }
+
+  private creditEffective(id: string, label: string, amount: number) {
+    if (amount <= 0) return;
+    const stat = this.statOf(id);
+    if (stat) stat.effectiveBy[label] = (stat.effectiveBy[label] ?? 0) + amount;
+  }
+
+  /** Shares out the HP that was missing between the heals that filled it. */
+  private settle(p: Pending, missing: number) {
+    const sum = p.heals.reduce((s, h) => s + h.amount, 0);
+    const part = Math.min(1, Math.max(0, missing) / sum);
+    p.heals.forEach((h) =>
+      this.creditEffective(h.id, h.label, h.amount * part),
+    );
+  }
+
+  private static missingOnLine(p: Pending) {
+    return p.hp > 0 ? p.maxHp - p.hp : 0;
+  }
+
+  /** A 37 line: where an action left the player's HP. */
+  private result(f: string[]) {
+    const id = f[2];
+    if (!isPlayer(id) || !f[5]) return;
+    const hp = Number(f[5]);
+    if (!Number.isFinite(hp)) return;
+    const key = `${parseInt(f[4], 16)}|${id}`;
+    const queue = this.pending.get(key);
+    const p = queue?.shift();
+    if (p) {
+      if (queue?.length === 0) this.pending.delete(key);
+      const maxHp = Number(f[6]) || p.maxHp;
+      if (hp <= 0) this.settle(p, 0);
+      else if (hp < maxHp) this.settle(p, Infinity);
+      else this.settle(p, maxHp - (this.hp.get(id) ?? p.hp));
+    }
+    this.hp.set(id, hp);
   }
 
   private statusName(status: number) {
@@ -133,6 +205,7 @@ export default class HealTracker {
     if (isPlayer(src)) this.names.set(src, f[3]);
     if (isPlayer(tgt)) this.names.set(tgt, f[7]);
     const action = parseInt(f[4], 16);
+    const heals = new Map<string, Pending>();
     for (let i = 8; i < 24; i += 2) {
       const flags = f[i];
       if (!flags || flags === '0') continue;
@@ -142,28 +215,60 @@ export default class HealTracker {
       if (!Number.isFinite(amount)) continue;
       // The heal went to the caster rather than the target.
       const reflected = (parseInt(value[4], 16) & 0x8) !== 0;
+      const healed = reflected ? src : tgt;
+      const add = (id: string, label: string) => {
+        if (!this.counting || amount <= 0 || !isPlayer(healed)) return;
+        const hp = Number(f[reflected ? 34 : 24]);
+        const maxHp = Number(f[reflected ? 35 : 25]);
+        if (!maxHp) return;
+        const p = heals.get(healed) ?? { hp, maxHp, heals: [] };
+        p.heals.push({ id, label, amount });
+        heals.set(healed, p);
+      };
       if (reflected && amount === SACRED_CLAIM_HEAL) {
         const claim = this.statuses.get(tgt)?.get(SACRED_CLAIM);
         if (claim && claim.until >= t) {
           this.credit(tgt, this.statusName(SACRED_CLAIM), amount);
+          add(tgt, this.statusName(SACRED_CLAIM));
           continue;
         }
       }
-      this.credit(src, f[5] || `Action ${action}`, amount, COMMON.has(action));
+      const label = f[5] || `Action ${action}`;
+      this.credit(src, label, amount, COMMON.has(action));
+      add(src, label);
     }
+    heals.forEach((p, id) => {
+      const key = `${parseInt(f[44], 16)}|${id}`;
+      const queue = this.pending.get(key);
+      if (queue) queue.push(p);
+      else this.pending.set(key, [p]);
+    });
   }
 
   private tick(f: string[], t: number) {
+    if (f[4] === 'DoT') {
+      this.dots.set(f[2], { t, amount: parseInt(f[6], 16) || 0 });
+      return;
+    }
     if (f[4] !== 'HoT') return;
     if (isPlayer(f[2])) this.names.set(f[2], f[3]);
     if (isPlayer(f[17]) && f[18]) this.names.set(f[17], f[18]);
     const amount = parseInt(f[6], 16);
     if (!Number.isFinite(amount) || amount <= 0) return;
+    const hp = Number(f[7]);
+    const dot = this.dots.get(f[2]);
+    const missing =
+      hp > 0 ? Number(f[8]) - hp + (dot?.t === t ? dot.amount : 0) : 0;
+    const part = Math.min(1, Math.max(0, missing) / amount);
+    const credit = (id: string, label: string, share: number) => {
+      this.credit(id, label, share);
+      if (this.counting) this.creditEffective(id, label, share * part);
+    };
     const status = parseInt(f[5], 16);
     if (status) {
       // A tick of its own, with its source.
       if (status !== SOLE_SURVIVOR) {
-        this.credit(f[17], this.statusName(status), amount);
+        credit(f[17], this.statusName(status), amount);
       }
       return;
     }
@@ -178,11 +283,7 @@ export default class HealTracker {
       weight += usual;
     });
     active.forEach(([id, s]) => {
-      this.credit(
-        s.src,
-        this.statusName(id),
-        (amount * HOT_TICKS[id]) / weight,
-      );
+      credit(s.src, this.statusName(id), (amount * HOT_TICKS[id]) / weight);
     });
   }
 
@@ -195,6 +296,8 @@ export default class HealTracker {
           this.owners.clear();
           this.statuses.clear();
           this.healing.clear();
+          this.hp.clear();
+          this.pending.clear();
           this.counting = false;
         } else {
           this.ended = true;
@@ -203,6 +306,7 @@ export default class HealTracker {
       case '33':
         if (f[3] === START) {
           this.healing.clear();
+          this.pending.clear();
           this.counting = true;
         } else if (f[3] === END && t > this.matchStart - 20_000) {
           // (An end before our start is the previous match finishing.)
@@ -224,6 +328,13 @@ export default class HealTracker {
         break;
       case '25':
         this.statuses.delete(f[2]);
+        this.hp.set(f[2], 0);
+        break;
+      case '37':
+        this.result(f);
+        break;
+      case '39':
+        if (isPlayer(f[2]) && f[4]) this.hp.set(f[2], Number(f[4]));
         break;
       case '26': {
         const status = parseInt(f[2], 16);
@@ -258,16 +369,25 @@ export default class HealTracker {
 
   /** Healing by character name. */
   healed(): Record<string, HealingStat> {
+    // Anything still waiting never got a result line.
+    this.pending.forEach((queue) =>
+      queue.forEach((p) => this.settle(p, HealTracker.missingOnLine(p))),
+    );
+    this.pending.clear();
+    const rounded = (from: Record<string, number>) => {
+      const to: Record<string, number> = {};
+      Object.entries(from).forEach(([k, v]) => {
+        if (v >= 1) to[k] = Math.round(v);
+      });
+      return to;
+    };
     const out: Record<string, HealingStat> = {};
     this.healing.forEach((s, name) => {
       if (s.total < 1) return;
-      const by: Record<string, number> = {};
-      Object.entries(s.by).forEach(([k, v]) => {
-        if (v >= 1) by[k] = Math.round(v);
-      });
       out[name] = {
         total: Math.round(s.total),
-        by,
+        by: rounded(s.by),
+        effectiveBy: rounded(s.effectiveBy),
         recuperate: Math.round(s.recuperate),
         recuperateNames: s.recuperateNames,
       };

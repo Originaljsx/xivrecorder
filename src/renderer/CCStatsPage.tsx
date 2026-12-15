@@ -99,6 +99,7 @@ import {
   shieldingPerMatch,
   shieldsGivenPerMatch,
   mitigatedPerMatch,
+  effectiveHealingPerMatch,
   useLogShields,
   MITIGATION_GUARD_NOTE,
   HEALING_RECUPERATE_NOTE,
@@ -1391,6 +1392,13 @@ const CCStatsPage = ({
       },
     });
     cols.push(
+      shieldCol(
+        'hpEffective',
+        'Eff. HP Restored\nPer Match',
+        (r) => effectiveHealingPerMatch(r.shieldLog, healRecup),
+        [0, 600000],
+        (v) => num(v),
+      ),
       shieldCol(
         'given',
         'Total Shielding\nPer Match',
