@@ -21,6 +21,10 @@
 
 /** PvP Recuperate. */
 export const RECUPERATE = 0x740f;
+/** Standard-issue Elixir. */
+export const ELIXIR = 0x717f;
+/** What every job has, which the scoreboard option can leave out. */
+const COMMON = new Set([RECUPERATE, ELIXIR]);
 
 const SACRED_CLAIM = 3025;
 const SACRED_CLAIM_HEAL = 3000;
@@ -70,10 +74,10 @@ export type HealingStat = {
   total: number;
   /** Action or status name -> HP restored. */
   by: Record<string, number>;
-  /** Of `total`, what Recuperate restored. */
+  /** Of `total`, what Recuperate and Standard-issue Elixir restored. */
   recuperate: number;
-  /** The name in `by` that is Recuperate, if it was used. */
-  recuperateName?: string;
+  /** The names in `by` that are Recuperate and the Elixir. */
+  recuperateNames: string[];
 };
 
 type StatusOn = { src: string; until: number };
@@ -104,14 +108,16 @@ export default class HealTracker {
     if (!name) return;
     let stat = this.healing.get(name);
     if (!stat) {
-      stat = { total: 0, by: {}, recuperate: 0 };
+      stat = { total: 0, by: {}, recuperate: 0, recuperateNames: [] };
       this.healing.set(name, stat);
     }
     stat.total += amount;
     stat.by[label] = (stat.by[label] ?? 0) + amount;
     if (recup) {
       stat.recuperate += amount;
-      stat.recuperateName = label;
+      if (!stat.recuperateNames.includes(label)) {
+        stat.recuperateNames.push(label);
+      }
     }
   }
 
@@ -143,12 +149,7 @@ export default class HealTracker {
           continue;
         }
       }
-      this.credit(
-        src,
-        f[5] || `Action ${action}`,
-        amount,
-        action === RECUPERATE,
-      );
+      this.credit(src, f[5] || `Action ${action}`, amount, COMMON.has(action));
     }
   }
 
@@ -268,7 +269,7 @@ export default class HealTracker {
         total: Math.round(s.total),
         by,
         recuperate: Math.round(s.recuperate),
-        ...(s.recuperateName ? { recuperateName: s.recuperateName } : {}),
+        recuperateNames: s.recuperateNames,
       };
     });
     return out;

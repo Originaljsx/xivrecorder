@@ -40,8 +40,8 @@ export const HEALING_NOTE =
   'log could not account for.';
 
 export const HEALING_RECUPERATE_NOTE =
-  'Every job has Recuperate. Untick to leave what Recuperate restored out ' +
-  'of HP Restored.';
+  'Every job has Recuperate and Standard-issue Elixir. Untick to leave ' +
+  'what those two restored out of HP Restored.';
 
 /** An on/off setting shared by every CC Stats view, kept between sessions. */
 const flag = (key: string) => {
@@ -101,7 +101,9 @@ export const healedByOf = (
   const all = Object.entries(stat.healedBy);
   const known = all.reduce((sum, [, v]) => sum + v, 0);
   const by = all
-    .filter(([name]) => withRecuperate || name !== stat.healedRecuperateName)
+    .filter(
+      ([name]) => withRecuperate || !stat.healedRecuperateNames?.includes(name),
+    )
     .sort((x, y) => y[1] - x[1]);
   const other = restored - known;
   if (other >= 1) by.push(['Other', other]);

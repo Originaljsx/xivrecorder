@@ -1,4 +1,4 @@
-import HealTracker, { RECUPERATE } from '../../main/CCLogHealing';
+import HealTracker, { ELIXIR, RECUPERATE } from '../../main/CCLogHealing';
 
 const S = Date.parse('2026-12-12T06:00:00.000Z');
 const A = ['10000001', 'Alice Aa'];
@@ -74,11 +74,16 @@ describe('HealTracker', () => {
     const t = tracker();
     t.add(action(A, B, 100, 'Cure II', heal(12000)), S + 1000);
     t.add(action(A, A, RECUPERATE, 'Recuperate', heal(16000)), S + 2000);
+    t.add(action(A, A, ELIXIR, 'Standard-issue Elixir', heal(57000)), S + 3000);
     expect(t.healed()[A[1]]).toEqual({
-      total: 28000,
-      by: { 'Cure II': 12000, Recuperate: 16000 },
-      recuperate: 16000,
-      recuperateName: 'Recuperate',
+      total: 85000,
+      by: {
+        'Cure II': 12000,
+        Recuperate: 16000,
+        'Standard-issue Elixir': 57000,
+      },
+      recuperate: 73000,
+      recuperateNames: ['Recuperate', 'Standard-issue Elixir'],
     });
   });
 

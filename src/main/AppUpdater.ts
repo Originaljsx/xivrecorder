@@ -35,14 +35,16 @@ export default class AppUpdater {
 
   private periodicallyCheckUpdate() {
     // Check GitHub to see if any new versions are available.
-    autoUpdater.checkForUpdates();
+    autoUpdater.checkForUpdates().catch((e) => {
+      console.warn('[AutoUpdater] Update check failed', String(e));
+    });
 
     // Schedule the next check.
     setTimeout(
       () => {
         this.periodicallyCheckUpdate();
       },
-      1000 * 60 * 60 * 24, // Check every 24 hours.
+      1000 * 60 * 60, // Check every hour.
     );
   }
 }
