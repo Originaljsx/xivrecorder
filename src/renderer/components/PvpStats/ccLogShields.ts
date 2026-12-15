@@ -32,37 +32,81 @@ export const MITIGATION_GUARD_NOTE =
   'Every job has Guard. Untick to leave what Guard prevented out of ' +
   'Damage Mitigated.';
 
-/**
- * Whether Damage Mitigated counts what Guard prevented. One setting for
- * every CC Stats view, kept between sessions.
- */
-const GUARD_KEY = 'ccStats.mitigationCountsGuard';
-const guardListeners = new Set<() => void>();
-let countGuard = true;
-try {
-  countGuard = window.localStorage.getItem(GUARD_KEY) !== '0';
-} catch {
-  /* no storage */
-}
+export const HEALING_NOTE =
+  'Hover HP Restored to see where it came from. The split is read from ' +
+  "your IINACT log and follows the game's own counting: overheal counts, " +
+  'heal-over-time ticks go to whoever cast them, and the 3,000 from a ' +
+  'Sacred Claim hit goes to the claimed player. "Other" is whatever the ' +
+  'log could not account for.';
 
-export const setMitigationCountsGuard = (v: boolean) => {
-  countGuard = v;
+export const HEALING_RECUPERATE_NOTE =
+  'Every job has Recuperate. Untick to leave what Recuperate restored out ' +
+  'of HP Restored.';
+
+/** An on/off setting shared by every CC Stats view, kept between sessions. */
+const flag = (key: string) => {
+  const listeners = new Set<() => void>();
+  let value = true;
   try {
-    window.localStorage.setItem(GUARD_KEY, v ? '1' : '0');
+    value = window.localStorage.getItem(key) !== '0';
   } catch {
     /* no storage */
   }
-  guardListeners.forEach((l) => l());
+  const set = (v: boolean) => {
+    value = v;
+    try {
+      window.localStorage.setItem(key, v ? '1' : '0');
+    } catch {
+      /* no storage */
+    }
+    listeners.forEach((l) => l());
+  };
+  const use = () =>
+    useSyncExternalStore(
+      (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+      () => value,
+    );
+  return { set, use };
 };
 
-export const useMitigationCountsGuard = () =>
-  useSyncExternalStore(
-    (l) => {
-      guardListeners.add(l);
-      return () => guardListeners.delete(l);
-    },
-    () => countGuard,
-  );
+/** Whether Damage Mitigated counts what Guard prevented. */
+const guardFlag = flag('ccStats.mitigationCountsGuard');
+export const setMitigationCountsGuard = guardFlag.set;
+export const useMitigationCountsGuard = guardFlag.use;
+
+/** Whether HP Restored counts what Recuperate restored. */
+const recuperateFlag = flag('ccStats.healingCountsRecuperate');
+export const setHealingCountsRecuperate = recuperateFlag.set;
+export const useHealingCountsRecuperate = recuperateFlag.use;
+
+/** What to take off a player's HP Restored for the Recuperate setting. */
+export const recuperateOff = (
+  stat: CCLogShieldStat | undefined,
+  withRecuperate: boolean,
+) => (withRecuperate ? 0 : (stat?.healedRecuperate ?? 0));
+
+/**
+ * Where a player's HP Restored came from, largest first, with what the log
+ * could not account for as "Other". `restored` is the scoreboard's number.
+ */
+export const healedByOf = (
+  stat: CCLogShieldStat | undefined,
+  withRecuperate: boolean,
+  restored: number,
+): [string, number][] => {
+  if (!stat?.healedBy) return [];
+  const all = Object.entries(stat.healedBy);
+  const known = all.reduce((sum, [, v]) => sum + v, 0);
+  const by = all
+    .filter(([name]) => withRecuperate || name !== stat.healedRecuperateName)
+    .sort((x, y) => y[1] - x[1]);
+  const other = restored - known;
+  if (other >= 1) by.push(['Other', other]);
+  return by;
+};
 
 /** A player's Damage Mitigated, with or without Guard. */
 export const mitigatedOf = (
@@ -79,9 +123,7 @@ export const mitigatedByOf = (
   withGuard: boolean,
 ) =>
   Object.entries(stat?.mitigatedBy ?? {})
-    .filter(
-      ([name]) => withGuard || !stat?.mitigatedGuardNames?.includes(name),
-    )
+    .filter(([name]) => withGuard || !stat?.mitigatedGuardNames?.includes(name))
     .sort((x, y) => y[1] - x[1]);
 
 const request = (m: PvpStatsMatch) =>
@@ -161,10 +203,7 @@ export const shieldsGivenPerMatch = (a: ShieldAgg) => per(a.given, a);
 export const absorbedPerMatch = (a: ShieldAgg) => per(a.absorbed, a);
 export const blockedPerMatch = (a: ShieldAgg) => per(a.blocked, a);
 export const mitigatedPerMatch = (a: ShieldAgg, withGuard = true) =>
-  per(
-    withGuard ? a.mitigated : Math.max(0, a.mitigated - a.mitigatedGuard),
-    a,
-  );
+  per(withGuard ? a.mitigated : Math.max(0, a.mitigated - a.mitigatedGuard), a);
 /** Share of the shields a player cast that went on to absorb damage. */
 export const shieldEfficiency = (a: ShieldAgg) =>
   a.given ? a.effective / a.given : NaN;

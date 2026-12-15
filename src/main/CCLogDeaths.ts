@@ -16,6 +16,7 @@ import ConfigService from '../config/ConfigService';
 import { CCLogActions, CCLogDeath, CCLogShieldStat } from './types';
 import ShieldTracker from './CCLogShields';
 import ActionTracker from './CCLogActions';
+import HealTracker from './CCLogHealing';
 import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCLogRequest = { id: string; start: number; end: number };
@@ -31,7 +32,7 @@ const GUARD_RECAST_S = 30;
 const PAD_MS = 60_000;
 /** Matches this fresh may still be getting flushed to the log. */
 const SETTLE_MS = 2 * 60_000;
-const CACHE_VERSION = 9;
+const CACHE_VERSION = 10;
 const DEATH_TYPES = new Set(['21', '22', '25', '39']);
 const LINE_TYPES = new Set([
   ...DEATH_TYPES,
@@ -123,6 +124,7 @@ export default class CCLogDeaths {
     const deaths: CCLogDeath[] = [];
     const shields = new ShieldTracker(req.start);
     const actions = new ActionTracker(req.start);
+    const healing = new HealTracker(req.start);
     shields.onAbsorbed = (owner, hp, t) => actions.absorbed(owner, hp, t);
 
     const sample = (
@@ -152,6 +154,7 @@ export default class CCLogDeaths {
         // it landed rather than after its results came in.
         actions.add(f, t);
         shields.add(f, t);
+        healing.add(f, t);
         if (!DEATH_TYPES.has(f[0])) return;
         switch (f[0]) {
           case '39':
@@ -206,6 +209,19 @@ export default class CCLogDeaths {
       stat.mitigatedBy = m.by;
       stat.mitigatedGuard = m.guard;
       stat.mitigatedGuardNames = m.guardNames;
+      shieldStats[name] = stat;
+    });
+    Object.entries(healing.healed()).forEach(([name, h]) => {
+      const stat = shieldStats[name] ?? {
+        given: 0,
+        effective: 0,
+        absorbed: 0,
+        blocked: 0,
+        by: {},
+      };
+      stat.healedBy = h.by;
+      stat.healedRecuperate = h.recuperate;
+      stat.healedRecuperateName = h.recuperateName;
       shieldStats[name] = stat;
     });
     return { deaths, shields: shieldStats, actions: actions.actions() };

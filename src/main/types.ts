@@ -298,6 +298,15 @@ type CCLogShieldStat = {
   mitigatedGuard?: number;
   /** The names in `mitigatedBy` that are Guard. */
   mitigatedGuardNames?: string[];
+  /**
+   * Action or status name -> HP it restored for the scoreboard's HP
+   * Restored. Adds up to the game's number, give or take.
+   */
+  healedBy?: Record<string, number>;
+  /** What Recuperate restored. */
+  healedRecuperate?: number;
+  /** The name in `healedBy` that is Recuperate. */
+  healedRecuperateName?: string;
 };
 
 /**

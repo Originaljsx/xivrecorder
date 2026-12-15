@@ -344,6 +344,7 @@ const addPlayer = (
   p: PvpStatsPlayer,
   logs?: LogDeathMap,
   shields?: LogShieldMap,
+  withRecuperate = true,
 ) => {
   logs?.[m.id]?.forEach((d) => d.name === p.name && addDeath(s.deathLog, d));
   const sh = shields?.[m.id];
@@ -361,6 +362,16 @@ const addPlayer = (
   if (p.kills === undefined && p.damageDealt === undefined) return;
   const pb = playerBoard(p);
   const tb = teamBoard(m.teams[team]);
+  if (!withRecuperate && sh) {
+    // Only matches with a log can have Recuperate taken off.
+    const off = (name: string) => sh[name]?.healedRecuperate ?? 0;
+    pb.hpRestored = Math.max(0, pb.hpRestored - off(p.name));
+    const teamOff = (m.teams[team]?.players ?? []).reduce(
+      (sum, q) => sum + off(q.name),
+      0,
+    );
+    tb.hpRestored = Math.max(0, tb.hpRestored - teamOff);
+  }
   BOARD_KEYS.forEach((k) => {
     s.total[k] += pb[k];
   });
@@ -415,6 +426,7 @@ export const computeJobStats = (
   src: StatSources,
   logs?: LogDeathMap,
   shields?: LogShieldMap,
+  withRecuperate = true,
 ) => {
   const map = new Map<string, Builder>(JOBS.map((j) => [j.abbr, newBuilder()]));
   for (const m of matches) {
@@ -422,7 +434,7 @@ export const computeJobStats = (
       for (const p of m.teams[tn]?.players ?? []) {
         if (!sourceOk(m, tn, p, src)) continue;
         const b = map.get(p.job);
-        if (b) addPlayer(b, m, tn, p, logs, shields);
+        if (b) addPlayer(b, m, tn, p, logs, shields, withRecuperate);
       }
     });
   }
@@ -435,6 +447,7 @@ export const computePlayerStats = (
   src: StatSources,
   logs?: LogDeathMap,
   shields?: LogShieldMap,
+  withRecuperate = true,
 ) => {
   const map = new Map<string, Builder>();
   for (const m of matches) {
@@ -449,7 +462,7 @@ export const computePlayerStats = (
           b.world = p.world;
           map.set(key, b);
         }
-        addPlayer(b, m, tn, p, logs, shields);
+        addPlayer(b, m, tn, p, logs, shields, withRecuperate);
       }
     });
   }

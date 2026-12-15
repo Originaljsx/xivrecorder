@@ -61,6 +61,12 @@ import CCReplayTab from './replay/CCReplayTab';
 import {
   MITIGATION_NOTE,
   MITIGATION_GUARD_NOTE,
+  HEALING_NOTE,
+  HEALING_RECUPERATE_NOTE,
+  healedByOf,
+  recuperateOff,
+  setHealingCountsRecuperate,
+  useHealingCountsRecuperate,
   SHIELD_NOTE,
   mitigatedByOf,
   mitigatedOf,
@@ -327,6 +333,7 @@ const CCMatchDetail = ({
   /** Per character name; undefined when no IINACT log covers the match. */
   const shields = logShields?.[match.id] ?? undefined;
   const mitGuard = useMitigationCountsGuard();
+  const healRecup = useHealingCountsRecuperate();
   const logList = logDeaths?.[match.id];
   /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
   const koLog = useMemo(
@@ -464,6 +471,8 @@ const CCMatchDetail = ({
       sum.mitigated = (sum.mitigated ?? 0) + (s.mitigated ?? 0);
       sum.mitigatedGuard =
         (sum.mitigatedGuard ?? 0) + (s.mitigatedGuard ?? 0);
+      sum.healedRecuperate =
+        (sum.healedRecuperate ?? 0) + (s.healedRecuperate ?? 0);
     });
     return sum;
   };
@@ -474,6 +483,10 @@ const CCMatchDetail = ({
       if (!teamFilter[t]) return;
       const tb = teamBoard(match.teams[t]);
       const teamSh = shields ? teamShields(t) : undefined;
+      tb.hpRestored = Math.max(
+        0,
+        tb.hpRestored - recuperateOff(teamSh, healRecup),
+      );
       let teamDa: DeathAgg | undefined;
       (match.teams[t]?.players ?? []).forEach((p) => {
         const a = deathAggs.get(p.name);
@@ -499,6 +512,10 @@ const CCMatchDetail = ({
       if (!teamFilter[t]) return;
       const tb = teamBoard(match.teams[t]);
       const teamSh = shields ? teamShields(t) : undefined;
+      tb.hpRestored = Math.max(
+        0,
+        tb.hpRestored - recuperateOff(teamSh, healRecup),
+      );
       (match.teams[t]?.players ?? []).forEach((p) => {
         rows.push({
           key: playerAlias(p),
@@ -515,7 +532,10 @@ const CCMatchDetail = ({
             assists: p.assists ?? 0,
             damageDealt: p.damageDealt ?? 0,
             damageTaken: p.damageTaken ?? 0,
-            hpRestored: p.hpRestored ?? 0,
+            hpRestored: Math.max(
+              0,
+              (p.hpRestored ?? 0) - recuperateOff(shields?.[p.name], healRecup),
+            ),
             timeOnCrystal: p.timeOnCrystal ?? 0,
             killsAndAssists: (p.kills ?? 0) + (p.assists ?? 0),
           },
@@ -523,7 +543,7 @@ const CCMatchDetail = ({
       });
     });
     return rows;
-  }, [match, showTeams, teamFilter, deathAggs, shields]);
+  }, [match, showTeams, teamFilter, deathAggs, shields, healRecup]);
 
   const sbText = (r: SbRow) =>
     !r.isTeam && isLocal(r.player) ? CC.localPlayer : CC.white;
@@ -595,6 +615,32 @@ const CCMatchDetail = ({
       );
     },
   });
+
+  const hpBase = statCol('hpRestored', 'HP\nRestored', 65);
+  const hpCol: ImColumn<SbRow> = {
+    ...hpBase,
+    render: (r) => {
+      const cell = hpBase.render(r);
+      if (r.isTeam || !r.sh?.healedBy) return cell;
+      const by = healedByOf(r.sh, healRecup, r.player?.hpRestored ?? 0);
+      if (by.length === 0) return cell;
+      return (
+        <Hover
+          tip={
+            <div>
+              {by.map(([name, amount]) => (
+                <div key={name}>
+                  {name}: {num(amount)}
+                </div>
+              ))}
+            </div>
+          }
+        >
+          {cell}
+        </Hover>
+      );
+    },
+  };
 
   const mitigatedCol: ImColumn<SbRow> = {
     id: 'shield.mitigated',
@@ -693,7 +739,7 @@ const CCMatchDetail = ({
     statCol('assists', 'Assists', 52),
     statCol('damageDealt', 'Damage\nDealt', 65),
     statCol('damageTaken', 'Damage\nTaken', 65),
-    statCol('hpRestored', 'HP\nRestored', 65),
+    hpCol,
     shieldCol(
       'given',
       'Total\nShielding',
@@ -772,7 +818,7 @@ const CCMatchDetail = ({
         }}
       >
         <HelpMarker
-          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
+          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${HEALING_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
         />
         <ImToggle
           checked={showPct}
@@ -792,6 +838,16 @@ const CCMatchDetail = ({
               label="Guard in mitigated"
             />
             <HelpMarker text={MITIGATION_GUARD_NOTE} />
+          </span>
+        )}
+        {shields && (
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <ImCheckbox
+              checked={healRecup}
+              onChange={setHealingCountsRecuperate}
+              label="Recuperate in HP Restored"
+            />
+            <HelpMarker text={HEALING_RECUPERATE_NOTE} />
           </span>
         )}
         <span style={{ display: 'inline-flex', gap: 10 }}>

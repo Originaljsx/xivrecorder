@@ -101,6 +101,9 @@ import {
   mitigatedPerMatch,
   useLogShields,
   MITIGATION_GUARD_NOTE,
+  HEALING_RECUPERATE_NOTE,
+  setHealingCountsRecuperate,
+  useHealingCountsRecuperate,
   setMitigationCountsGuard,
   useMitigationCountsGuard,
 } from './components/PvpStats/ccLogShields';
@@ -1084,6 +1087,7 @@ const CCStatsPage = ({
     'count. MP is the last value seen while alive. "Recuperate Unused" is the ' +
     'share of knockouts with at least 2,500 MP left.';
   const mitGuard = useMitigationCountsGuard();
+  const healRecup = useHealingCountsRecuperate();
   const logStatus = (
     <>
       <HelpMarker
@@ -1097,6 +1101,16 @@ const CCStatsPage = ({
         />
         <HelpMarker text={MITIGATION_GUARD_NOTE} />
       </span>
+      <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+        <ImCheckbox
+          checked={healRecup}
+          onChange={setHealingCountsRecuperate}
+          label="Recuperate in HP Restored"
+        />
+        <HelpMarker
+          text={`${HEALING_RECUPERATE_NOTE} Only matches with an IINACT log can have it taken off.`}
+        />
+      </span>
       {(logDeaths === undefined || logShields === undefined) && (
         <span className="im-disabled">Reading IINACT logs...</span>
       )}
@@ -1106,11 +1120,15 @@ const CCStatsPage = ({
   const jobStats = useMemo(
     () =>
       tab === 'Jobs'
-        ? computeJobStats(filtered, jobSrc, logDeaths, logShields).filter(
-            (j) => j.all.matches > 0,
-          )
+        ? computeJobStats(
+            filtered,
+            jobSrc,
+            logDeaths,
+            logShields,
+            healRecup,
+          ).filter((j) => j.all.matches > 0)
         : [],
-    [tab, filtered, jobSrc, logDeaths, logShields],
+    [tab, filtered, jobSrc, logDeaths, logShields, healRecup],
   );
   const playerStats = useMemo(() => {
     if (tab !== 'Players') return [];
@@ -1121,6 +1139,7 @@ const CCStatsPage = ({
       playerSrc,
       logDeaths,
       logShields,
+      healRecup,
     ).filter(
       (p) =>
         p.all.matches >= min &&
@@ -1134,6 +1153,7 @@ const CCStatsPage = ({
     playerSearch,
     logDeaths,
     logShields,
+    healRecup,
   ]);
 
   type SRow = StatBlock;
