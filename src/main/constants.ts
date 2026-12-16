@@ -76,7 +76,7 @@ export const ffxivJobs: Record<
   // Healers
   0x18: { abbreviation: 'WHM', name: 'White Mage', role: 'healer' },
   0x1c: { abbreviation: 'SCH', name: 'Scholar', role: 'healer' },
-  0x23: { abbreviation: 'AST', name: 'Astrologian', role: 'healer' },
+  0x21: { abbreviation: 'AST', name: 'Astrologian', role: 'healer' },
   0x28: { abbreviation: 'SGE', name: 'Sage', role: 'healer' },
 
   // Melee DPS
@@ -95,7 +95,7 @@ export const ffxivJobs: Record<
   // Magical Ranged DPS
   0x19: { abbreviation: 'BLM', name: 'Black Mage', role: 'dps' },
   0x1b: { abbreviation: 'SMN', name: 'Summoner', role: 'dps' },
-  0x1d: { abbreviation: 'RDM', name: 'Red Mage', role: 'dps' },
+  0x23: { abbreviation: 'RDM', name: 'Red Mage', role: 'dps' },
   0x2a: { abbreviation: 'PCT', name: 'Pictomancer', role: 'dps' },
 
   // Blue Mage (limited job, unlikely in CC but included for completeness)
