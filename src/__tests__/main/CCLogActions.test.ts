@@ -1,5 +1,6 @@
 import ActionTracker, {
   KeyActionKind,
+  splitAmplification,
   splitMitigation,
 } from '../../main/CCLogActions';
 import ShieldTracker from '../../main/CCLogShields';
@@ -288,5 +289,63 @@ describe('ActionTracker timeline', () => {
       KeyActionKind.Guard,
       KeyActionKind.Guard,
     ]);
+  });
+});
+
+describe('splitAmplification', () => {
+  const on = (src: string, stacks = 0) => ({ src, stacks });
+
+  it("gives a debuff's bonus to whoever applied it", () => {
+    const r = splitAmplification(11000, 'a', [[3113, on('sge')]]);
+    expect(r).toHaveLength(1);
+    expect(r[0].src).toBe('sge');
+    expect(r[0].amount).toBeCloseTo(1000);
+  });
+
+  it('leaves out what the attacker did for themselves', () => {
+    expect(splitAmplification(11000, 'sge', [[3113, on('sge')]])).toEqual([]);
+  });
+
+  it('multiplies several and shares the bonus between them', () => {
+    // 10000 x 1.1 (Toxikon) x 1.08 (Embolden on the attacker)
+    const r = splitAmplification(
+      11880,
+      'a',
+      [[3113, on('sge')]],
+      [[2282, on('rdm')]],
+    );
+    expect(r.reduce((sum, x) => sum + x.amount, 0)).toBeCloseTo(1880);
+    expect(r.find((x) => x.src === 'sge')!.amount).toBeGreaterThan(
+      r.find((x) => x.src === 'rdm')!.amount,
+    );
+  });
+
+  it('counts stacks, and buffs only on the attacker', () => {
+    const r = splitAmplification(13000, 'a', [], [[3105, on('ast', 3)]]);
+    expect(r[0].amount).toBeCloseTo(3000);
+    // Embolden on the player being hit amplifies nothing.
+    expect(splitAmplification(10000, 'a', [[2282, on('rdm')]])).toEqual([]);
+  });
+});
+
+describe('ActionTracker amplification', () => {
+  it("credits other players' bonus damage and not the caster's own", () => {
+    const t = tracker();
+    t.add(gain(3113, 'Toxikon', A, B, 0, '7.00'), S + 1000);
+    t.add(action(C, B, 29100, dmg(6600)), S + 2000);
+    t.add(action(A, B, 29101, dmg(6600)), S + 3000);
+    expect(t.amplified()).toEqual({
+      'Alice Aa': { total: 600, by: { Toxikon: 600 } },
+    });
+  });
+
+  it('credits a buff on an ally', () => {
+    const t = tracker();
+    t.add(gain(3139, 'Frontline March', A, C, 0, '5.00'), S + 1000);
+    t.add(action(C, B, 29100, dmg(10500)), S + 2000);
+    expect(t.amplified()['Alice Aa']).toEqual({
+      total: 500,
+      by: { 'Frontline March': 500 },
+    });
   });
 });

@@ -66,11 +66,12 @@ export const HEALING_RECUPERATE_NOTE =
   'what those two restored out of HP Restored and Effective HP Restored.';
 
 /** An on/off setting shared by every CC Stats view, kept between sessions. */
-const flag = (key: string) => {
+const flag = (key: string, fallback = true) => {
   const listeners = new Set<() => void>();
-  let value = true;
+  let value = fallback;
   try {
-    value = window.localStorage.getItem(key) !== '0';
+    const stored = window.localStorage.getItem(key);
+    if (stored !== null) value = stored !== '0';
   } catch {
     /* no storage */
   }
@@ -98,6 +99,26 @@ const flag = (key: string) => {
 const guardFlag = flag('ccStats.mitigationCountsGuard');
 export const setMitigationCountsGuard = guardFlag.set;
 export const useMitigationCountsGuard = guardFlag.use;
+
+/** Whether Damage Dealt adds what the player's amplifications gave others. */
+const amplificationFlag = flag('ccStats.damageCountsAmplification', false);
+export const setDamageCountsAmplification = amplificationFlag.set;
+export const useDamageCountsAmplification = amplificationFlag.use;
+
+export const AMPLIFICATION_NOTE =
+  "Tick to add to each player's Damage Dealt the extra damage other " +
+  "players dealt because of that player's damage amplifications: a " +
+  'Toxikon or Chain Stratagem on an enemy, an Embolden or Frontline March ' +
+  'on an ally. Nothing is taken off the players who dealt it, and a ' +
+  "player's own hits are not counted twice. Team totals do not change. " +
+  'Covers direct hits only, not damage over time. Hover Damage Dealt to ' +
+  'see what each amplification added.';
+
+/** What each amplification added to other players' damage, largest first. */
+export const amplifiedByOf = (
+  stat: { amplifiedBy?: Record<string, number> } | undefined,
+): [string, number][] =>
+  Object.entries(stat?.amplifiedBy ?? {}).sort((a, b) => b[1] - a[1]);
 
 /** Whether HP Restored counts what Recuperate restored. */
 const recuperateFlag = flag('ccStats.healingCountsRecuperate');

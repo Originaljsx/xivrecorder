@@ -299,6 +299,13 @@ type CCLogShieldStat = {
   /** The names in `mitigatedBy` that are Guard. */
   mitigatedGuardNames?: string[];
   /**
+   * Extra damage other players dealt because of this player's damage
+   * amplifications (Toxikon on an enemy, Embolden on an ally and so on).
+   */
+  amplified?: number;
+  /** Status name -> its part of `amplified`. */
+  amplifiedBy?: Record<string, number>;
+  /**
    * Action or status name -> HP it restored for the scoreboard's HP
    * Restored. Adds up to the game's number, give or take.
    */

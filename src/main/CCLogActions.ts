@@ -18,6 +18,12 @@
  * The log marks such hits, so each one counts as what that action usually
  * does (typicalDamage.ts) and goes to whoever put Mesotes up.
  *
+ * Amplification is the same sum the other way round: with bonuses b1, b2...
+ * in play a hit of D would have been D / ((1 + b1)(1 + b2)...) without
+ * them, and the difference goes to whoever applied each one. What the
+ * attacker's own amplifications added is theirs already and is left out.
+ * The bonuses were checked against the logs the same way.
+ *
  * Not covered: damage over time.
  */
 import { CCLogActions } from './types';
@@ -77,6 +83,36 @@ export const MITIGATION: Readonly<Record<number, Mitigation>> = {
   3256: { r: 0.1, onAttacker: true }, // Orogeny
   3232: { r: 0.5, onAttacker: true }, // Revelation
   3242: { r: 0.15, onAttacker: true, sourceOnly: true }, // Monomachy
+};
+
+type Amplification = {
+  /** Extra damage as a share (per stack when `perStack`). */
+  b: number;
+  /** A buff on the attacker; otherwise a debuff on the player being hit. */
+  onAttacker?: boolean;
+  perStack?: boolean;
+};
+
+export const AMPLIFICATION: Readonly<Record<number, Amplification>> = {
+  // Damage taken up, on the player being hit.
+  3053: { b: 0.05, perStack: true }, // Relentless Shrapnel
+  3154: { b: 0.2 }, // Chain Saw
+  3085: { b: 0.2 }, // Miracle of Nature
+  4283: { b: 0.1 }, // Shield Smite
+  3029: { b: 0.1 }, // Onslaught
+  1406: { b: 0.1 }, // Chain Stratagem
+  1451: { b: 0.1 }, // Lord of Crowns
+  3113: { b: 0.1 }, // Toxikon
+  4303: { b: 0.1 }, // Dokumori
+  4111: { b: 0.1 }, // Clawed Muse
+  // Damage dealt up, on the attacker.
+  3105: { b: 0.1, onAttacker: true, perStack: true }, // Celestial River
+  3145: { b: 0.1, onAttacker: true }, // Heroes' Fantasia (Final Fantasia)
+  3139: { b: 0.05, onAttacker: true }, // Frontline March
+  4119: { b: 0.1, onAttacker: true }, // Star Prism
+  3093: { b: 0.1, onAttacker: true }, // Desperate Measures
+  2282: { b: 0.08, onAttacker: true }, // Embolden
+  2022: { b: 0.1, onAttacker: true }, // Saber Dance
 };
 
 /**
@@ -207,6 +243,44 @@ export const splitMitigation = (
   return out;
 };
 
+/**
+ * The part of a hit that the amplifications in play added, split between
+ * whoever applied them. The attacker's own are left out.
+ */
+export const splitAmplification = (
+  damage: number,
+  attacker: string,
+  onTarget: Iterable<[number, { src: string; stacks: number }]>,
+  onAttacker?: Iterable<[number, { src: string; stacks: number }]>,
+): Share[] => {
+  if (damage <= 0) return [];
+  const out: Share[] = [];
+  let total = 0;
+  const consider = (
+    status: number,
+    on: { src: string; stacks: number },
+    attackerSide: boolean,
+  ) => {
+    const a = AMPLIFICATION[status];
+    if (!a || Boolean(a.onAttacker) !== attackerSide) return;
+    const b = a.perStack ? a.b * Math.max(1, on.stacks) : a.b;
+    if (b <= 0) return;
+    const weight = Math.log(1 + b);
+    total += weight;
+    out.push({ src: on.src, status, amount: weight });
+  };
+  for (const [status, on] of onTarget) consider(status, on, false);
+  if (onAttacker) {
+    for (const [status, on] of onAttacker) consider(status, on, true);
+  }
+  if (out.length === 0) return out;
+  // exp(-total) = 1 / product(1 + b)
+  const added = damage * (1 - Math.exp(-total));
+  return out
+    .filter((s) => s.src !== attacker)
+    .map((s) => ({ ...s, amount: (added * s.amount) / total }));
+};
+
 const isPlayer = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));
 
@@ -278,6 +352,12 @@ export type MitigationStat = {
   guardNames: string[];
 };
 
+export type AmplificationStat = {
+  total: number;
+  /** Status name -> extra damage it added to other players' hits. */
+  by: Record<string, number>;
+};
+
 export default class ActionTracker {
   private names = new Map<string, string>();
 
@@ -289,6 +369,8 @@ export default class ActionTracker {
   private statusNames = new Map<number, string>();
 
   private mitigation = new Map<string, MitigationStat>();
+
+  private amplification = new Map<string, AmplificationStat>();
 
   /** Action -> [damage, hits] seen this match, for actions not in the table. */
   private seen = new Map<number, [number, number]>();
@@ -326,6 +408,22 @@ export default class ActionTracker {
       if (s.status === GUARD_STATUS || s.status === GUARD_HALVED) {
         stat.guard += s.amount;
       }
+    });
+  }
+
+  private creditAmplified(shares: Share[]) {
+    if (!this.counting || this.ended) return;
+    shares.forEach((s) => {
+      const name = this.names.get(this.owners.get(s.src) ?? s.src);
+      if (!name) return;
+      let stat = this.amplification.get(name);
+      if (!stat) {
+        stat = { total: 0, by: {} };
+        this.amplification.set(name, stat);
+      }
+      stat.total += s.amount;
+      const label = this.statusNames.get(s.status) ?? `Status ${s.status}`;
+      stat.by[label] = (stat.by[label] ?? 0) + s.amount;
     });
   }
 
@@ -380,6 +478,9 @@ export default class ActionTracker {
         if (onTarget.size > 0 || (onAttacker?.size ?? 0) > 0) {
           this.credit(
             splitMitigation(damage, attacker, tgt, onTarget, onAttacker),
+          );
+          this.creditAmplified(
+            splitAmplification(damage, attacker, onTarget, onAttacker),
           );
         }
       }
@@ -462,6 +563,7 @@ export default class ActionTracker {
           this.owners.clear();
           this.statuses.clear();
           this.mitigation.clear();
+          this.amplification.clear();
           this.seen.clear();
           this.events = [];
           this.counting = false;
@@ -472,6 +574,7 @@ export default class ActionTracker {
       case '33':
         if (f[3] === START) {
           this.mitigation.clear();
+          this.amplification.clear();
           this.events = [];
           this.counting = true;
         } else if (f[3] === END && t > this.matchStart - 20_000) {
@@ -497,7 +600,13 @@ export default class ActionTracker {
         if (!status || !isPlayer(f[7])) break;
         if (isPlayer(f[5])) this.names.set(f[5], f[6]);
         this.names.set(f[7], f[8]);
-        if (!MITIGATION[status] && !NULLIFYING.has(status)) break;
+        if (
+          !MITIGATION[status] &&
+          !AMPLIFICATION[status] &&
+          !NULLIFYING.has(status)
+        ) {
+          break;
+        }
         this.statusNames.set(status, f[3]);
         let m = this.statuses.get(f[7]);
         if (!m) {
@@ -546,6 +655,20 @@ export default class ActionTracker {
         guard: Math.round(s.guard),
         guardNames: guardNames.filter((n) => n in by),
       };
+    });
+    return out;
+  }
+
+  /** Extra damage each player's amplifications added, by character name. */
+  amplified(): Record<string, AmplificationStat> {
+    const out: Record<string, AmplificationStat> = {};
+    this.amplification.forEach((s, name) => {
+      if (s.total < 1) return;
+      const by: Record<string, number> = {};
+      Object.entries(s.by).forEach(([k, v]) => {
+        if (v >= 1) by[k] = Math.round(v);
+      });
+      out[name] = { total: Math.round(s.total), by };
     });
     return out;
   }
