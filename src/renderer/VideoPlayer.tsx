@@ -26,8 +26,6 @@ import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 import VolumeMuteIcon from '@mui/icons-material/VolumeMute';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import MovieIcon from '@mui/icons-material/Movie';
-import ClearIcon from '@mui/icons-material/Clear';
-import DoneIcon from '@mui/icons-material/Done';
 import { OnProgressProps } from 'react-player/base';
 import ReactPlayer from 'react-player';
 import screenfull from 'screenfull';
@@ -53,6 +51,9 @@ import { DrawingOverlay } from './components/DrawingOverlay/DrawingOverlay';
 import { BarChart3, Flag, FolderOpen, Pencil, Zap } from 'lucide-react';
 import Separator from './components/Separator/Separator';
 import { Phrase } from 'localisation/phrases';
+import ClipEditor, { CLIP_EDITOR_HEIGHT } from './ClipEditor';
+import { Range, clipTime } from './clipMath';
+import { toast } from './components/Toast/useToast';
 
 interface IProps {
   videos: RendererVideo[];
@@ -68,6 +69,10 @@ const ipc = window.electron.ipcRenderer;
 const playbackRates = [0.25, 0.5, 1, 2];
 const style = { backgroundColor: 'black' };
 const progressInterval = 100;
+
+/** The address the player loads a video from. */
+const getPlayableUrl = (source: string) =>
+  source.startsWith('https://') ? source : `vod://xivr/${source}`;
 
 const sliderBaseSx = {
   '& .MuiSlider-thumb': {
@@ -185,12 +190,10 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [duration, setDuration] = useState<number>(0);
 
-  // In clipping mode, the user controls three thumbs. The regular thumb
-  // that controls the video position, and a start and stop thumb to
-  // indicate where the clip should be made from.
+  // In clipping mode the controls make way for the clip editor.
   const [clipMode, setClipMode] = useState<boolean>(false);
-  const [clipStartValue, setClipStartValue] = useState<number>(0);
-  const [clipStopValue, setClipStopValue] = useState<number>(100);
+  const clipModeRef = useRef(clipMode);
+  clipModeRef.current = clipMode;
 
   // This exists to force a re-render on resizing of the window, so that
   // the coloring of the progress slider remains correct across a resize.
@@ -526,72 +529,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   };
 
   /**
-   * Conveince method to get an appropriate sx prop for the clip mode
-   * progress slider.
-   */
-  const getProgressClipSliderSx = () => {
-    return {
-      ...sliderBaseSx,
-      m: 2,
-      width: '100%',
-      '& .MuiSlider-thumb': {
-        "&[data-index='0']": {
-          backgroundColor: 'white',
-          width: '5px',
-          height: '20px',
-          borderRadius: 0,
-          '& .MuiSlider-valueLabel': {
-            fontSize: '0.75rem',
-            transform: 'translate(-43%, -100%)', // This moves the whole label.
-            '&::before': {
-              transform: 'translate(460%, 40%) rotate(45deg)', // This moves the notch.
-            },
-          },
-          '&:hover': {
-            backgroundColor: '#bb4220',
-            boxShadow: 'none',
-          },
-        },
-        "&[data-index='1']": {
-          width: '10px',
-          height: '10px',
-          zIndex: 1,
-          backgroundColor: 'white',
-          '& .MuiSlider-valueLabel': {
-            fontSize: '0.75rem',
-            rotate: '180deg',
-            transform: 'translateY(-15%) scale(1)',
-            '& .MuiSlider-valueLabelCircle': {
-              rotate: '180deg',
-            },
-          },
-          '&:hover': {
-            backgroundColor: '#bb4220',
-            boxShadow: 'none',
-          },
-        },
-        "&[data-index='2']": {
-          backgroundColor: 'white',
-          width: '5px',
-          height: '20px',
-          borderRadius: 0,
-          '& .MuiSlider-valueLabel': {
-            fontSize: '0.75rem',
-            transform: 'translate(43%, -100%)', // This moves the whole label.
-            '&::before': {
-              transform: 'translate(-525%, 40%) rotate(45deg)', // This moves the notch.
-            },
-          },
-          '&:hover': {
-            backgroundColor: '#bb4220',
-            boxShadow: 'none',
-          },
-        },
-      },
-    };
-  };
-
-  /**
    * Toggle if the video is currently playing or not. You would think this
    * would be straight forward and you could just do setPlaying(!playing). You
    * would be wrong. Seems a limitation on the react-player library we are using.
@@ -672,17 +609,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   const handleProgressSliderChange = (
     _event: Event,
     value: number | number[],
-    index: number,
   ) => {
-    if (Array.isArray(value)) {
-      setClipStartValue(value[0]);
-      setClipStopValue(value[2]);
-
-      if (index === 1) {
-        setProgress(value[1]);
-      }
-    }
-
     if (typeof value === 'number') {
       setProgress(value);
     }
@@ -693,10 +620,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
     value: number | number[],
   ) => {
     setIsDragging(false);
-
-    if (Array.isArray(value) && typeof value[1] == 'number') {
-      players.forEach((player) => player.current?.seekTo(value[1], 'seconds'));
-    }
 
     if (typeof value === 'number') {
       players.forEach((player) => player.current?.seekTo(value, 'seconds'));
@@ -770,41 +693,16 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   };
 
   /**
-   * Format the clip mode labels.
-   */
-  const getClipLabelFormat = (value: number, index: number) => {
-    if (clipMode) {
-      if (index === 0)
-        return `${getLocalePhrase(language, Phrase.Start)} (${secToMmSs(value)})`;
-      if (index === 1) return secToMmSs(value);
-      if (index === 2)
-        return `${getLocalePhrase(language, Phrase.End)} (${secToMmSs(value)})`;
-    }
-
-    return secToMmSs(value);
-  };
-
-  /**
    * Returns the progress slider for the video controls.
    */
   const renderProgressSlider = () => {
-    const sx = clipMode ? getProgressClipSliderSx() : getProgressSliderSx();
-
-    const value = clipMode
-      ? [clipStartValue, progress, clipStopValue]
-      : progress;
-
-    const valueLabelFormat = clipMode ? getClipLabelFormat : secToMmSs;
-    const valueLabelDisplay = clipMode ? 'on' : 'auto';
-    const marks = clipMode ? undefined : getMarks();
-
     return (
       <Slider
         ref={progressSlider}
-        sx={sx}
-        value={value}
-        valueLabelFormat={valueLabelFormat}
-        valueLabelDisplay={valueLabelDisplay}
+        sx={getProgressSliderSx()}
+        value={progress}
+        valueLabelFormat={secToMmSs}
+        valueLabelDisplay="auto"
         onChange={handleProgressSliderChange}
         onChangeCommitted={handleChangeCommitted}
         onMouseDown={onSliderMouseDown}
@@ -814,7 +712,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
           e.preventDefault();
         }}
         max={duration}
-        marks={marks}
+        marks={getMarks()}
         step={0.01}
       />
     );
@@ -833,10 +731,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       throw new Error('No player reference');
     }
 
-    const safe = src.current.startsWith('https://')
-      ? src.current
-      : `vod://xivr/${src.current}`;
-
     return (
       <ReactPlayer
         id="react-player"
@@ -844,7 +738,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
         height="100%"
         width="100%"
         key={src.current}
-        url={safe}
+        url={getPlayableUrl(src.current)}
         style={style}
         playing={playing}
         volume={volume}
@@ -999,12 +893,8 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
           <Button
             variant="ghost"
             size="xs"
-            onClick={() => {
-              setClipStartValue(Math.max(0, progress - 15));
-              setClipStopValue(Math.min(duration, progress + 15));
-              setClipMode(true);
-            }}
-            disabled={!clippable}
+            onClick={() => setClipMode(true)}
+            disabled={!clippable || duration === 0}
           >
             <MovieIcon sx={{ color, fontSize: '22px' }} />
           </Button>
@@ -1016,42 +906,51 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   /**
    * Make a request to the main process to clip a video.
    */
-  const doClip = () => {
+  const doClip = ({ start, stop }: Range) => {
     if (!diskVideo) return;
-
-    const clipDuration = clipStopValue - clipStartValue;
-    const clipOffset = clipStartValue;
-    const clipSource = diskVideo.videoSource;
-
-    ipc.sendMessage('clip', [clipSource, clipOffset, clipDuration]);
+    ipc.sendMessage('clip', [diskVideo.videoSource, start, stop - start]);
     setClipMode(false);
+    toast({
+      title: 'Saving clip',
+      description: `${clipTime(stop - start)} long. It will show up under Clips.`,
+    });
   };
 
   /**
-   * Render the button to end the clipping session.
+   * The video element of the (only) player, for the clip editor.
    */
-  const renderClipFinishedButton = () => {
-    return (
-      <Tooltip content={getLocalePhrase(language, Phrase.ConfirmTooltip)}>
-        <Button variant="ghost" size="xs" onClick={doClip}>
-          <DoneIcon sx={{ color: 'white' }} />
-        </Button>
-      </Tooltip>
-    );
-  };
+  const getVideoElement = useCallback(
+    () =>
+      (players[0].current?.getInternalPlayer() as HTMLVideoElement | null) ??
+      null,
+    [],
+  );
 
   /**
-   * Render the cancel clipping mode button.
+   * Render the clip editor, which replaces the controls.
    */
-  const renderClipCancelButton = () => {
-    return (
-      <Tooltip content={getLocalePhrase(language, Phrase.CancelTooltip)}>
-        <Button variant="ghost" size="xs" onClick={() => setClipMode(false)}>
-          <ClearIcon sx={{ color: 'white' }} />
-        </Button>
-      </Tooltip>
-    );
-  };
+  const renderClipEditor = () => (
+    <ClipEditor
+      getVideo={getVideoElement}
+      src={getPlayableUrl(diskVideo.videoSource)}
+      path={diskVideo.videoSource}
+      duration={duration}
+      fps={config.obsFPS || 60}
+      initial={getVideoElement()?.currentTime ?? progress}
+      marks={getMarks()}
+      playing={playing}
+      setPlaying={setPlaying}
+      onSave={doClip}
+      onCancel={() => setClipMode(false)}
+      controls={
+        <>
+          {renderPlayPause()}
+          {renderVolumeButton()}
+          {renderVolumeSlider()}
+        </>
+      }
+    />
+  );
 
   /**
    * Returns the fullscreen button for the video controls.
@@ -1134,21 +1033,19 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
         {renderVolumeSlider()}
         {renderProgressSlider()}
         {renderProgressText()}
-        {!multiPlayerMode && !clipMode && (
+        {!multiPlayerMode && (
           <Separator className="mx-2" orientation="vertical" />
         )}
-        {!multiPlayerMode && !clipMode && renderMatchDetailButton()}
-        {!multiPlayerMode && !clipMode && renderOpenFolderButton()}
+        {!multiPlayerMode && renderMatchDetailButton()}
+        {!multiPlayerMode && renderOpenFolderButton()}
         <Separator className="mx-2" orientation="vertical" />
         {renderDrawingButton()}
-        {!clipMode && !isClip(videos[0]) && renderClipButton()}
-        {!multiPlayerMode && !clipMode && (
+        {!isClip(videos[0]) && renderClipButton()}
+        {!multiPlayerMode && (
           <Separator className="mx-2" orientation="vertical" />
         )}
-        {!clipMode && renderPlaybackRateButton()}
-        {!clipMode && renderFullscreenButton()}
-        {clipMode && renderClipFinishedButton()}
-        {clipMode && renderClipCancelButton()}
+        {renderPlaybackRateButton()}
+        {renderFullscreenButton()}
       </div>
     );
   };
@@ -1176,6 +1073,9 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       return;
     }
 
+    // Finding the edge of a clip needs smaller steps.
+    const step = clipModeRef.current ? 1 : 5;
+
     if (e.key === 'k' || e.key === ' ') {
       togglePlaying();
       e.preventDefault();
@@ -1185,7 +1085,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       const current = primary.current.getCurrentTime();
 
       players.forEach((player) =>
-        player.current?.seekTo(current - 5, 'seconds'),
+        player.current?.seekTo(current - step, 'seconds'),
       );
     }
 
@@ -1193,7 +1093,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       const current = primary.current.getCurrentTime();
 
       players.forEach((player) =>
-        player.current?.seekTo(current + 5, 'seconds'),
+        player.current?.seekTo(current + step, 'seconds'),
       );
     }
 
@@ -1292,7 +1192,11 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
 
   return (
     <div id="player-and-controls" className="w-full h-full">
-      <div style={{ height: 'calc(100% - 40px)' }}>
+      <div
+        style={{
+          height: `calc(100% - ${clipMode ? CLIP_EDITOR_HEIGHT : 40}px)`,
+        }}
+      >
         <div className="w-full h-full relative">
           <div className={playerDivClass}>{srcs.map(renderPlayer)}</div>
           {isDrawingEnabled && renderDrawingOverlay()}
@@ -1300,7 +1204,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
         </div>
       </div>
 
-      {renderControls()}
+      {clipMode ? renderClipEditor() : renderControls()}
     </div>
   );
 });

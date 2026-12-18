@@ -246,6 +246,10 @@ contextBridge.exposeInMainWorld('electron', {
       return ipcRenderer.invoke('pvpstats:getReplay', req);
     },
 
+    getWaveform(videoPath: string) {
+      return ipcRenderer.invoke('getWaveform', videoPath);
+    },
+
     getPvpStatsArenaModel(zone: number) {
       return ipcRenderer.invoke('pvpstats:getArenaModel', zone);
     },

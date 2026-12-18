@@ -3,33 +3,21 @@ import { getBaseConfig } from '../utils/configUtils';
 import DiskSizeMonitor from '../storage/DiskSizeMonitor';
 import ConfigService from '../config/ConfigService';
 import { SaveStatus, VideoQueueItem } from './types';
-import {
-  writeMetadataFile,
-  getFileInfo,
-  fixPathWhenPackaged,
-  tryUnlink,
-} from './util';
+import { writeMetadataFile, getFileInfo, tryUnlink } from './util';
 import PvpStatsLink from './PvpStatsLink';
 import { VideoCategory } from '../types/VideoCategory';
 import { send } from './main';
 import ffmpeg from 'fluent-ffmpeg';
 import DiskClient from 'storage/DiskClient';
 import Recorder from './Recorder';
+import ffmpegPath from './ffmpegPath';
+import clipEncoders from './clipEncoders';
 
 const atomicQueue = require('atomic-queue');
 const devMode = process.env.NODE_ENV === 'development';
 const isDebug = devMode || process.env.DEBUG_PROD === 'true';
 
-// Use the dynamically linked ffmpeg.exe we package with OBS in noobs. This
-// allows us to avoid including a static ffmpeg.exe which is an extra 60MB.
-const ffmpegPathRel = 'node_modules/noobs/dist/bin/ffmpeg.exe';
-
-let ffmpegPathAbs = devMode
-  ? path.resolve(__dirname, '../../release/app/', ffmpegPathRel)
-  : path.resolve(__dirname, '../../', ffmpegPathRel);
-
-ffmpegPathAbs = fixPathWhenPackaged(ffmpegPathAbs);
-ffmpeg.setFfmpegPath(ffmpegPathAbs);
+ffmpeg.setFfmpegPath(ffmpegPath);
 
 /**
  * A queue for cutting videos to size.
@@ -117,6 +105,7 @@ export default class VideoProcessQueue {
         data.offset,
         data.duration,
         data.clip,
+        data.metadata.encoder,
       );
 
       // Record the on-disk size and the encoder used, handy for comparing
@@ -260,6 +249,7 @@ export default class VideoProcessQueue {
     offset: number,
     duration: number,
     clip: boolean,
+    encoder?: string,
   ): Promise<string> {
     console.info('[VideoProcessQueue] Cutting video:', {
       srcFile,
@@ -282,6 +272,37 @@ export default class VideoProcessQueue {
       outputDir,
       suffix,
     );
+
+    if (clip) {
+      for (const video of clipEncoders(encoder)) {
+        const exact = ffmpeg(srcFile)
+          // Count from zero like the player, not from the first timestamp.
+          .inputOptions('-seek_timestamp 1')
+          .setStartTime(start)
+          .setDuration(duration)
+          .outputOptions([
+            '-map 0',
+            ...video,
+            // Keep the recording's own timestamps. Rounding them to a steady
+            // frame rate can add or drop a frame at the end.
+            '-fps_mode passthrough',
+            '-enc_time_base:v demux',
+            '-c:a aac',
+            '-b:a 192k',
+            '-movflags +faststart',
+          ])
+          .output(outputPath);
+
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          await VideoProcessQueue.ffmpegWrapper(exact, 'Clip');
+          return outputPath;
+        } catch {
+          console.warn('[VideoProcessQueue] Could not clip with', video[0]);
+        }
+      }
+      // Better a clip that starts slightly early than none at all.
+    }
 
     let fn = ffmpeg(srcFile)
       .setStartTime(start)

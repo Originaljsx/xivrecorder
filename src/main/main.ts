@@ -28,6 +28,7 @@ import ConfigService from '../config/ConfigService';
 import Manager from './Manager';
 import { setupApplicationLogging } from './logging';
 import AppUpdater from './AppUpdater';
+import { getWaveform } from './ClipWaveform';
 import MenuBuilder from './menu';
 import { Phrase } from 'localisation/phrases';
 import DiskClient from 'storage/DiskClient';
@@ -421,6 +422,10 @@ ipcMain.handle('getAllDisplays', (): OurDisplayType[] => {
 /**
  * PvpStats (CCStats) plugin integration IPC handlers.
  */
+ipcMain.handle('getWaveform', (_event, videoPath: string) =>
+  getWaveform(videoPath),
+);
+
 ipcMain.handle('pvpstats:getStatus', () => {
   return PvpStatsLink.getInstance().getStatus();
 });
