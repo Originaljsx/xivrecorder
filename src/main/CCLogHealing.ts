@@ -22,6 +22,16 @@
  * line (37) with the HP it left the player on: below max HP means none of it
  * was wasted, otherwise it filled whatever was missing just before. Heals
  * with no result line use the HP on the heal's own line.
+ *
+ * Healing reduced is what Sole Survivor, Biolytic and Clawed Muse took off
+ * the heals that landed on their targets, for whoever applied them. Each
+ * takes 15% and they multiply (a 16,000 Recuperate lands for 13,600 under
+ * one, 11,560 under two). Over a few hundred logged matches:
+ *  - Only heals with a set potency are cut. Heals that come from damage
+ *    dealt or a share of max HP (Bloodcoil, the Elixir, Sacred Claim, Sole
+ *    Survivor's own heal) are not, so only actions seen being cut count.
+ *  - A heal over time keeps the reductions its target had when it was
+ *    applied, whatever the target has when it ticks.
  */
 
 /** PvP Recuperate. */
@@ -34,6 +44,55 @@ const COMMON = new Set([RECUPERATE, ELIXIR]);
 const SACRED_CLAIM = 3025;
 const SACRED_CLAIM_HEAL = 3000;
 const SOLE_SURVIVOR = 1306;
+
+/** Statuses that cut the healing their holder receives, 15% each. */
+const HEALING_DOWN = new Set([
+  SOLE_SURVIVOR,
+  3090, // Biolytic
+  4111, // Clawed Muse
+]);
+const HEALING_DOWN_AMOUNT = 0.15;
+
+/** What a heal that landed for this much lost to that many reductions. */
+export const healingReduced = (amount: number, reductions: number) =>
+  reductions <= 0
+    ? 0
+    : amount * ((1 / (1 - HEALING_DOWN_AMOUNT)) ** reductions - 1);
+
+/** Heals the reductions were seen to cut. */
+const REDUCIBLE = new Set([
+  RECUPERATE,
+  29224, // Cure II
+  29225, // Cure III
+  29232, // Adloquium
+  29243, // Aspected Benefic
+  29247,
+  41504, // Lady of Crowns
+  29429, // Curing Waltz
+  41501, // Accession
+  43255, // Haelan
+  29508, // Meisui
+  41495, // Prefulgence
+  41498, // Southern Cross
+  39198, // Holy in White
+  39217, // Star Prism
+  29062, // Holy Spirit
+  42194, // Confiteor
+  29071, // Blade of Faith
+  29072, // Blade of Truth
+  29073, // Blade of Valor
+  41454, // Tendo Setsugekka
+  41455, // Tendo Kaeshi Setsugekka
+]);
+
+/** Statuses that heal on a tick of their own and are cut the same way. */
+const OWN_TICKS = new Set([
+  4296, // Catharsis of Corundum
+  3111, // Haimatinon
+  3104, // Macrocosmos
+  2604, // Kardia
+  3230, // Everlasting Flight
+]);
 
 /**
  * Statuses that heal on the shared tick, and what one tick usually restores.
@@ -85,7 +144,12 @@ export type HealingStat = {
   recuperateNames: string[];
   /** Action or status name -> HP restored without the overheal. */
   effectiveBy: Record<string, number>;
+  /** Status name -> healing on others this player's reductions took away. */
+  reducedBy: Record<string, number>;
 };
+
+/** A healing reduction on a player. */
+type Reduction = { src: string; status: number; until: number };
 
 /** One target's share of an action, waiting for its result line. */
 type Pending = {
@@ -116,6 +180,12 @@ export default class HealTracker {
   /** The last damage tick per player; it lands just before a heal tick. */
   private dots = new Map<string, { t: number; amount: number }>();
 
+  /** Healing reductions on each player. */
+  private down = new Map<string, Map<number, Reduction>>();
+
+  /** `target|status` -> the reductions a heal over time was applied under. */
+  private applied = new Map<string, Reduction[]>();
+
   private counting = false;
 
   private ended = false;
@@ -135,6 +205,7 @@ export default class HealTracker {
         recuperate: 0,
         recuperateNames: [],
         effectiveBy: {},
+        reducedBy: {},
       };
       this.healing.set(name, stat);
     }
@@ -159,6 +230,30 @@ export default class HealTracker {
     if (amount <= 0) return;
     const stat = this.statOf(id);
     if (stat) stat.effectiveBy[label] = (stat.effectiveBy[label] ?? 0) + amount;
+  }
+
+  private reductionsOn(id: string, t: number): Reduction[] {
+    const on = this.down.get(id);
+    if (!on) return [];
+    return [...on.values()].filter((r) => r.until >= t);
+  }
+
+  /** The reductions a heal over time on this player was applied under. */
+  private reductionsFor(id: string, status: number, t: number): Reduction[] {
+    return this.applied.get(`${id}|${status}`) ?? this.reductionsOn(id, t);
+  }
+
+  private creditReduced(amount: number, reductions: Reduction[]) {
+    if (!this.counting || this.ended || amount <= 0 || !reductions.length) {
+      return;
+    }
+    const share = healingReduced(amount, reductions.length) / reductions.length;
+    reductions.forEach((r) => {
+      const stat = this.statOf(r.src);
+      if (!stat) return;
+      const label = this.statusName(r.status);
+      stat.reducedBy[label] = (stat.reducedBy[label] ?? 0) + share;
+    });
   }
 
   /** Shares out the HP that was missing between the heals that filled it. */
@@ -236,6 +331,9 @@ export default class HealTracker {
       const label = f[5] || `Action ${action}`;
       this.credit(src, label, amount, COMMON.has(action));
       add(src, label);
+      if (REDUCIBLE.has(action) && isPlayer(healed)) {
+        this.creditReduced(amount, this.reductionsOn(healed, t));
+      }
     }
     heals.forEach((p, id) => {
       const key = `${parseInt(f[44], 16)}|${id}`;
@@ -270,6 +368,9 @@ export default class HealTracker {
       if (status !== SOLE_SURVIVOR) {
         credit(f[17], this.statusName(status), amount);
       }
+      if (OWN_TICKS.has(status)) {
+        this.creditReduced(amount, this.reductionsFor(f[2], status, t));
+      }
       return;
     }
     const on = this.statuses.get(f[2]);
@@ -283,7 +384,9 @@ export default class HealTracker {
       weight += usual;
     });
     active.forEach(([id, s]) => {
-      credit(s.src, this.statusName(id), (amount * HOT_TICKS[id]) / weight);
+      const share = (amount * HOT_TICKS[id]) / weight;
+      credit(s.src, this.statusName(id), share);
+      this.creditReduced(share, this.reductionsFor(f[2], id, t));
     });
   }
 
@@ -298,6 +401,8 @@ export default class HealTracker {
           this.healing.clear();
           this.hp.clear();
           this.pending.clear();
+          this.down.clear();
+          this.applied.clear();
           this.counting = false;
         } else {
           this.ended = true;
@@ -328,6 +433,7 @@ export default class HealTracker {
         break;
       case '25':
         this.statuses.delete(f[2]);
+        this.down.delete(f[2]);
         this.hp.set(f[2], 0);
         break;
       case '37':
@@ -342,6 +448,19 @@ export default class HealTracker {
         if (isPlayer(f[5])) this.names.set(f[5], f[6]);
         this.names.set(f[7], f[8]);
         this.statusNames.set(status, f[3]);
+        if (HEALING_DOWN.has(status)) {
+          const on = this.down.get(f[7]) ?? new Map<number, Reduction>();
+          const secs = Number(f[4]);
+          on.set(status, {
+            src: f[5],
+            status,
+            until: secs > 0 && secs < 3600 ? t + secs * 1000 : Infinity,
+          });
+          this.down.set(f[7], on);
+        }
+        if (HOT_TICKS[status] || OWN_TICKS.has(status)) {
+          this.applied.set(`${f[7]}|${status}`, this.reductionsOn(f[7], t));
+        }
         if (!HOT_TICKS[status] && status !== SACRED_CLAIM) break;
         let m = this.statuses.get(f[7]);
         if (!m) {
@@ -358,6 +477,10 @@ export default class HealTracker {
       }
       case '30': {
         const status = parseInt(f[2], 16);
+        const reduction = this.down.get(f[7])?.get(status);
+        if (reduction && reduction.src === f[5]) {
+          this.down.get(f[7])?.delete(status);
+        }
         const on = this.statuses.get(f[7])?.get(status);
         // A status re-granted by someone else is not removed by the old one.
         if (on && on.src === f[5]) on.until = Math.min(on.until, t + GRACE_MS);
@@ -383,11 +506,13 @@ export default class HealTracker {
     };
     const out: Record<string, HealingStat> = {};
     this.healing.forEach((s, name) => {
-      if (s.total < 1) return;
+      const reducedBy = rounded(s.reducedBy);
+      if (s.total < 1 && !Object.keys(reducedBy).length) return;
       out[name] = {
         total: Math.round(s.total),
         by: rounded(s.by),
         effectiveBy: rounded(s.effectiveBy),
+        reducedBy,
         recuperate: Math.round(s.recuperate),
         recuperateNames: s.recuperateNames,
       };

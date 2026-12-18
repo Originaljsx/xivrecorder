@@ -32,7 +32,7 @@ const GUARD_RECAST_S = 30;
 const PAD_MS = 60_000;
 /** Matches this fresh may still be getting flushed to the log. */
 const SETTLE_MS = 2 * 60_000;
-const CACHE_VERSION = 12;
+const CACHE_VERSION = 13;
 const DEATH_TYPES = new Set(['21', '22', '25', '39']);
 const LINE_TYPES = new Set([
   ...DEATH_TYPES,
@@ -221,6 +221,7 @@ export default class CCLogDeaths {
       };
       stat.healedBy = h.by;
       stat.healedEffectiveBy = h.effectiveBy;
+      stat.healingReducedBy = h.reducedBy;
       stat.healedRecuperate = h.recuperate;
       stat.healedRecuperateNames = h.recuperateNames;
       shieldStats[name] = stat;

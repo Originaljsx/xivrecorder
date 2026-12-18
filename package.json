@@ -1,6 +1,6 @@
 {
   "name": "XIVRecorder",
-  "version": "0.2.24",
+  "version": "0.2.25",
   "description": "Automatic FFXIV PvP gameplay recorder using IINACT logs",
   "keywords": [
     "ffxiv",

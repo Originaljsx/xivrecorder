@@ -44,6 +44,23 @@ export const EFFECTIVE_HEALING_NOTE =
   'counts only for the HP its target was missing. Worked out from your ' +
   'IINACT log, so heals the log does not show are left out.';
 
+export const HEALING_REDUCED_NOTE =
+  "Healing Reduced is the healing a player's healing reductions took " +
+  'away from enemies: Sole Survivor (Plunge), Biolytic (Biolysis) and ' +
+  'Clawed Muse, 15% each. Heals they do not cut, such as Standard-issue ' +
+  'Elixir and heals that come from damage dealt, are left out. Overheal ' +
+  'is not taken off.';
+
+/** Healing reduced per status, largest first. */
+export const healingReducedByOf = (
+  stat: { healingReducedBy?: Record<string, number> } | undefined,
+): [string, number][] =>
+  Object.entries(stat?.healingReducedBy ?? {}).sort((a, b) => b[1] - a[1]);
+
+export const healingReducedOf = (
+  stat: { healingReducedBy?: Record<string, number> } | undefined,
+): number => healingReducedByOf(stat).reduce((sum, [, v]) => sum + v, 0);
+
 export const HEALING_RECUPERATE_NOTE =
   'Every job has Recuperate and Standard-issue Elixir. Untick to leave ' +
   'what those two restored out of HP Restored and Effective HP Restored.';

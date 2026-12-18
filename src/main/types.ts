@@ -305,6 +305,11 @@ type CCLogShieldStat = {
   healedBy?: Record<string, number>;
   /** The same without overheal. */
   healedEffectiveBy?: Record<string, number>;
+  /**
+   * Status name -> healing on other players that this player's healing
+   * reductions (Sole Survivor, Biolytic, Clawed Muse) took away.
+   */
+  healingReducedBy?: Record<string, number>;
   /** What Recuperate and Standard-issue Elixir restored. */
   healedRecuperate?: number;
   /** The names in `healedBy` that are Recuperate and the Elixir. */

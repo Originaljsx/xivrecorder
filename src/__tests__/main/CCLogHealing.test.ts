@@ -85,6 +85,7 @@ describe('HealTracker', () => {
       recuperate: 73000,
       recuperateNames: ['Recuperate', 'Standard-issue Elixir'],
       effectiveBy: {},
+      reducedBy: {},
     });
   });
 
@@ -222,6 +223,62 @@ describe('HealTracker', () => {
       t.add(dot, S + 5000);
       t.add(hp(tick(B, 0, 4000), 60000), S + 5000);
       expect(t.healed()['Alice Aa'].effectiveBy.Temperance).toBe(4000);
+    });
+  });
+  describe('healing reduced', () => {
+    const cure = (amount: number) =>
+      action(B, B, 29224, 'Cure II', heal(amount));
+
+    it('credits what one reduction took off a heal', () => {
+      const t = tracker();
+      t.add(gain(3090, 'Biolytic', A, B, '12.00'), S + 1000);
+      t.add(cure(10200), S + 2000);
+      expect(t.healed()['Alice Aa'].reducedBy).toEqual({ Biolytic: 1800 });
+    });
+
+    it('splits two reductions between whoever applied them', () => {
+      const t = tracker();
+      t.add(gain(3090, 'Biolytic', A, B, '12.00'), S + 1000);
+      t.add(gain(1306, 'Sole Survivor', C, B, '12.00'), S + 1000);
+      t.add(action(B, B, RECUPERATE, 'Recuperate', heal(11560)), S + 2000);
+      const out = t.healed();
+      expect(out['Alice Aa'].reducedBy).toEqual({ Biolytic: 2220 });
+      expect(out['Cara Cc'].reducedBy).toEqual({ 'Sole Survivor': 2220 });
+    });
+
+    it('stops when the reduction wears off or is removed', () => {
+      const t = tracker();
+      t.add(gain(3090, 'Biolytic', A, B, '12.00'), S + 1000);
+      t.add(lose(3090, 'Biolytic', A, B), S + 2000);
+      t.add(cure(12000), S + 3000);
+      t.add(gain(4111, 'Clawed Muse', A, B, '10.00'), S + 4000);
+      t.add(cure(12000), S + 15000);
+      expect(t.healed()['Alice Aa']).toBeUndefined();
+    });
+
+    it('leaves out heals the reductions do not cut', () => {
+      const t = tracker();
+      t.add(gain(3090, 'Biolytic', A, B, '12.00'), S + 1000);
+      t.add(
+        action(B, B, ELIXIR, 'Standard-issue Elixir', heal(61500)),
+        S + 2000,
+      );
+      t.add(action(B, C, 39167, 'Sanguine Feast', healBack(10000)), S + 3000);
+      expect(t.healed()['Alice Aa']).toBeUndefined();
+    });
+
+    it('keeps the reductions a heal over time was applied under', () => {
+      const t = tracker();
+      // Applied clean, then the target is debuffed: ticks are not cut.
+      t.add(gain(2038, 'Temperance', B, B), S + 1000);
+      t.add(gain(3090, 'Biolytic', A, B, '12.00'), S + 2000);
+      t.add(tick(B, 0, 4000), S + 3000);
+      expect(t.healed()['Alice Aa']).toBeUndefined();
+      // Applied under the debuff: ticks stay cut after it is gone.
+      t.add(gain(2038, 'Temperance', B, B), S + 4000);
+      t.add(lose(3090, 'Biolytic', A, B), S + 5000);
+      t.add(tick(B, 0, 3400), S + 6000);
+      expect(t.healed()['Alice Aa'].reducedBy).toEqual({ Biolytic: 600 });
     });
   });
 });

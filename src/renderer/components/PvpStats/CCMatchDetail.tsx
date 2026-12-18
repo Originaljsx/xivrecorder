@@ -62,6 +62,9 @@ import {
   MITIGATION_NOTE,
   MITIGATION_GUARD_NOTE,
   EFFECTIVE_HEALING_NOTE,
+  HEALING_REDUCED_NOTE,
+  healingReducedByOf,
+  healingReducedOf,
   HEALING_NOTE,
   HEALING_RECUPERATE_NOTE,
   effectiveHealingByOf,
@@ -472,8 +475,7 @@ const CCMatchDetail = ({
       sum.absorbed += s.absorbed;
       sum.blocked += s.blocked;
       sum.mitigated = (sum.mitigated ?? 0) + (s.mitigated ?? 0);
-      sum.mitigatedGuard =
-        (sum.mitigatedGuard ?? 0) + (s.mitigatedGuard ?? 0);
+      sum.mitigatedGuard = (sum.mitigatedGuard ?? 0) + (s.mitigatedGuard ?? 0);
       sum.healedRecuperate =
         (sum.healedRecuperate ?? 0) + (s.healedRecuperate ?? 0);
     });
@@ -728,6 +730,52 @@ const CCMatchDetail = ({
     },
   };
 
+  const reduced = (r: SbRow): number =>
+    r.isTeam
+      ? (match.teams[r.team]?.players ?? []).reduce(
+          (sum, p) => sum + healingReducedOf(shields?.[p.name]),
+          0,
+        )
+      : healingReducedOf(r.sh);
+  const reducedShare = (r: SbRow) =>
+    reduced(r) / (reduced({ ...r, isTeam: true }) || 1);
+
+  const reducedCol: ImColumn<SbRow> = {
+    id: 'shield.healingReduced',
+    header: 'Healing\nReduced',
+    width: 70,
+    sort: (r) => {
+      if (!r.sh) return -1;
+      return showPct && !r.isTeam ? reducedShare(r) : reduced(r);
+    },
+    render: (r) => {
+      if (!r.sh) return '';
+      const text =
+        showPct && !r.isTeam ? pct(reducedShare(r)) : String(reduced(r));
+      const cell = <span style={{ color: sbText(r) }}>{text}</span>;
+      if (r.isTeam) return cell;
+      return (
+        <Hover
+          tip={
+            <div>
+              <div>
+                Healing on enemies that this player&apos;s healing reductions
+                took away.
+              </div>
+              {healingReducedByOf(r.sh).map(([name, amount]) => (
+                <div key={name}>
+                  {name}: {num(amount)}
+                </div>
+              ))}
+            </div>
+          }
+        >
+          {cell}
+        </Hover>
+      );
+    },
+  };
+
   const derivedCol = (
     id: keyof ReturnType<typeof derived>,
     header: string,
@@ -814,6 +862,7 @@ const CCMatchDetail = ({
       true,
     ),
     mitigatedCol,
+    reducedCol,
     statCol('timeOnCrystal', 'Time on\nCrystal', 60, true),
     derivedCol('damagePerKA', 'Damage Dealt\nper Kill/Assist', 100),
     derivedCol('damagePerLife', 'Damage Dealt\nper Life', 100),
@@ -865,7 +914,7 @@ const CCMatchDetail = ({
         }}
       >
         <HelpMarker
-          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${HEALING_NOTE}\n\n${EFFECTIVE_HEALING_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
+          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${HEALING_NOTE}\n\n${EFFECTIVE_HEALING_NOTE}\n\n${HEALING_REDUCED_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
         />
         <ImToggle
           checked={showPct}
