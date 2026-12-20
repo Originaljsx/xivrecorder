@@ -312,6 +312,8 @@ const RemoteIcon = ({
       alt={alt}
       width={size}
       height={size}
+      // Status icons are 3:4.
+      style={{ objectFit: 'contain' }}
       draggable={false}
       onError={() => {
         remoteIconsBroken = true;
@@ -441,10 +443,7 @@ export const ImWindow = ({
       ) : (
         <span style={{ fontSize: 9 }}>▼</span>
       )}
-      <span
-        className="im-titlebar-title"
-        onDoubleClick={onToggleCollapse}
-      >
+      <span className="im-titlebar-title" onDoubleClick={onToggleCollapse}>
         {title}
       </span>
       {onClose && (

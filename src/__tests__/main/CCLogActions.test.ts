@@ -290,6 +290,57 @@ describe('ActionTracker timeline', () => {
       KeyActionKind.Guard,
     ]);
   });
+
+  /** A Shield Smite or Chain Stratagem line: used (0.6s lock) or landing. */
+  const crack = (
+    src: string[],
+    tgt: string[],
+    id: number,
+    landing: boolean,
+  ) => {
+    const f = action(src, tgt, id, []);
+    f[52] = landing ? '0.288' : '0.600';
+    return f;
+  };
+  const cracks = (t: ActionTracker) =>
+    events(t).filter((e) => e.kind === KeyActionKind.GuardCrack);
+
+  it('lists a Guard halved by Chain Stratagem', () => {
+    const t = tracker();
+    t.add(gain(3054, 'Guard', B, B), S + 1000);
+    t.add(crack(A, B, 29716, false), S + 2000);
+    t.add(crack(A, B, 29716, true), S + 2300);
+    t.add(lose(3054, 'Guard', B, B), S + 2300);
+    t.add(gain(3673, 'Guard', B, B), S + 2300);
+    expect(cracks(t)).toEqual([
+      {
+        action: 29716,
+        kind: KeyActionKind.GuardCrack,
+        actor: 'Alice Aa',
+        status: 3673,
+        targets: ['Bob Bb'],
+      },
+    ]);
+  });
+
+  it('gives the crack to the one that landed, not one used just after', () => {
+    const t = tracker();
+    t.add(crack(A, B, 41430, false), S + 2000);
+    t.add(crack(A, B, 41430, true), S + 2500);
+    t.add(crack(C, B, 29716, false), S + 2500);
+    t.add(gain(3673, 'Guard', B, B), S + 2500);
+    expect(cracks(t).map((e) => [e.action, e.actor])).toEqual([
+      [41430, 'Alice Aa'],
+    ]);
+  });
+
+  it('lists nothing when neither action hit the Guard', () => {
+    const t = tracker();
+    t.add(crack(A, B, 29716, true), S + 1000);
+    t.add(gain(3673, 'Guard', B, B), S + 5000);
+    t.add(crack(A, C, 29716, true), S + 6000);
+    expect(cracks(t)).toEqual([]);
+  });
 });
 
 describe('splitAmplification', () => {

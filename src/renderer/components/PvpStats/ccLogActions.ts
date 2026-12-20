@@ -11,6 +11,7 @@ export const KA_DEFENSIVE = 0;
 export const KA_CONTROL = 1;
 export const KA_HINDER = 2;
 export const KA_GUARD = 3;
+export const KA_GUARD_CRACK = 4;
 
 export type KeyAction = {
   /** Epoch ms on PvpStats' clock. */

@@ -131,7 +131,25 @@ export enum KeyActionKind {
   /** Bind and heavy. */
   Hinder = 2,
   Guard = 3,
+  /** Shield Smite or Chain Stratagem halving an enemy's Guard. */
+  GuardCrack = 4,
 }
+
+/**
+ * Used on an enemy in Guard these halve it, and do not apply their usual
+ * effect.
+ */
+const GUARD_CRACK_ACTIONS: ReadonlySet<number> = new Set([
+  41430, // Shield Smite
+  29716, // Chain Stratagem
+]);
+/** How long before a Guard turns halved the action that did it can have landed. */
+const GUARD_CRACK_MS = 1000;
+/**
+ * An action is logged when it is used and again when it lands. Only the
+ * first has the full animation lock.
+ */
+const USE_ANIMATION_LOCK = 0.5;
 
 /** Defensive cooldowns, listed by hand. */
 const DEFENSIVES: ReadonlySet<number> = new Set([
@@ -377,6 +395,15 @@ export default class ActionTracker {
 
   private events: KeyEvent[] = [];
 
+  /** Shield Smite and Chain Stratagem seen on players lately. */
+  private crackHits: {
+    t: number;
+    actor: string;
+    action: number;
+    tgt: string;
+    landed: boolean;
+  }[] = [];
+
   private counting = false;
 
   private ended = false;
@@ -453,6 +480,31 @@ export default class ActionTracker {
     }
   }
 
+  /**
+   * A Guard was just halved: the Shield Smite or Chain Stratagem that landed
+   * on them last did it.
+   */
+  private guardCracked(tgt: string, name: string, t: number) {
+    if (!this.counting || this.ended) return;
+    // The log can repeat a status that is already up.
+    if (this.live(tgt, t)?.has(GUARD_HALVED)) return;
+    const hits = this.crackHits.filter(
+      (h) => h.tgt === tgt && t - h.t <= GUARD_CRACK_MS,
+    );
+    if (hits.length === 0) return;
+    // Someone else's may have been used, but not landed yet, in between.
+    const hit =
+      [...hits].reverse().find((h) => h.landed) ?? hits[hits.length - 1];
+    this.events.push({
+      t,
+      action: hit.action,
+      kind: KeyActionKind.GuardCrack,
+      actor: hit.actor,
+      status: GUARD_HALVED,
+      targets: [name],
+    });
+  }
+
   private action(f: string[], t: number) {
     const src = f[2];
     const tgt = f[6];
@@ -493,6 +545,16 @@ export default class ActionTracker {
     let control = 0;
     let displaced = false;
     const other = isPlayer(tgt) && tgt !== src;
+    if (other && GUARD_CRACK_ACTIONS.has(action)) {
+      this.crackHits = this.crackHits.filter((h) => t - h.t <= GUARD_CRACK_MS);
+      this.crackHits.push({
+        t,
+        actor: f[3],
+        action,
+        tgt,
+        landed: Number(f[52]) < USE_ANIMATION_LOCK,
+      });
+    }
     if (other) {
       for (let i = 8; i < 24; i += 2) {
         const flags = f[i];
@@ -608,6 +670,7 @@ export default class ActionTracker {
           break;
         }
         this.statusNames.set(status, f[3]);
+        if (status === GUARD_HALVED) this.guardCracked(f[7], f[8], t);
         let m = this.statuses.get(f[7]);
         if (!m) {
           m = new Map();

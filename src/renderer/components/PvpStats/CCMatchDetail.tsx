@@ -88,6 +88,7 @@ import {
   KA_CONTROL,
   KA_DEFENSIVE,
   KA_GUARD,
+  KA_GUARD_CRACK,
   KA_HINDER,
   KeyAction,
   unpackActions,
@@ -1043,6 +1044,7 @@ const CCMatchDetail = ({
     control: false,
     hinder: false,
     guard: false,
+    guardCrack: true,
   });
   const [search, setSearch] = useState('');
   const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
@@ -1193,7 +1195,14 @@ const CCMatchDetail = ({
             +{rest.length}
           </Hover>
         )}
-        {statusName && <span className="im-disabled">({statusName})</span>}
+        {a.kind === KA_GUARD_CRACK ? (
+          <>
+            <ActionIcon id={a.status} status size={20} />
+            <span className="im-disabled">(Guard cracked)</span>
+          </>
+        ) : (
+          statusName && <span className="im-disabled">({statusName})</span>
+        )}
       </span>
     );
   };
@@ -1292,7 +1301,8 @@ const CCMatchDetail = ({
           (e.a.kind === KA_DEFENSIVE && evFilter.defensive) ||
           (e.a.kind === KA_CONTROL && evFilter.control) ||
           (e.a.kind === KA_HINDER && evFilter.hinder) ||
-          (e.a.kind === KA_GUARD && evFilter.guard);
+          (e.a.kind === KA_GUARD && evFilter.guard) ||
+          (e.a.kind === KA_GUARD_CRACK && evFilter.guardCrack);
         if (!on) return false;
         return frags.some(
           (f) =>
@@ -1489,6 +1499,15 @@ const CCMatchDetail = ({
                 onChange={(v) => setEvFilter((f) => ({ ...f, guard: v }))}
                 label="Guard and Purify"
               />
+              <Hover tip="Shield Smite or Chain Stratagem used on an enemy in Guard, which halves what the Guard takes off. From the IINACT log.">
+                <ImCheckbox
+                  checked={evFilter.guardCrack}
+                  onChange={(v) =>
+                    setEvFilter((f) => ({ ...f, guardCrack: v }))
+                  }
+                  label="Guard Cracks"
+                />
+              </Hover>
             </div>
           </ImPopup>
         )}
