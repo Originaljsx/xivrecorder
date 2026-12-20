@@ -133,7 +133,26 @@ export enum KeyActionKind {
   Guard = 3,
   /** Shield Smite or Chain Stratagem halving an enemy's Guard. */
   GuardCrack = 4,
+  /** A debuff that raises the damage an enemy takes. */
+  Vulnerability = 5,
 }
+
+/**
+ * Debuffs that raise damage taken: any action that lands one on an enemy
+ * goes on the timeline. Miracle of Nature does too but is crowd control
+ * first, and Relentless Shrapnel comes from a limit break, which the
+ * timeline already has.
+ */
+const VULNERABILITIES: ReadonlySet<number> = new Set([
+  3154, // Chain Saw
+  4283, // Shield Smite
+  3029, // Onslaught
+  1406, // Chain Stratagem
+  1451, // Lord of Crowns
+  3113, // Toxikon
+  4303, // Dokumori
+  4111, // Clawed Muse
+]);
 
 /**
  * Used on an enemy in Guard these halve it, and do not apply their usual
@@ -543,6 +562,7 @@ export default class ActionTracker {
     if (!action || LIMIT_BREAKS.has(action)) return;
 
     let control = 0;
+    let vulnerability = 0;
     let displaced = false;
     const other = isPlayer(tgt) && tgt !== src;
     if (other && GUARD_CRACK_ACTIONS.has(action)) {
@@ -570,6 +590,8 @@ export default class ActionTracker {
             (control === 0 && SOFT_CONTROL.has(status))
           ) {
             control = status;
+          } else if (vulnerability === 0 && VULNERABILITIES.has(status)) {
+            vulnerability = status;
           }
         } else if (isDisplacement(type)) {
           displaced = true;
@@ -586,14 +608,18 @@ export default class ActionTracker {
     } else if (GUARD_ACTIONS.has(action)) {
       kind = KeyActionKind.Guard;
       control = 0;
-    } else if (!other || (control === 0 && !displaced)) {
+    } else if (!other || (control === 0 && !displaced && vulnerability === 0)) {
       return;
     } else {
       landed = true;
-      kind =
-        displaced || HARD_CONTROL.has(control)
-          ? KeyActionKind.CrowdControl
-          : KeyActionKind.Hinder;
+      if (displaced || HARD_CONTROL.has(control)) {
+        kind = KeyActionKind.CrowdControl;
+      } else if (control !== 0) {
+        kind = KeyActionKind.Hinder;
+      } else {
+        kind = KeyActionKind.Vulnerability;
+        control = vulnerability;
+      }
     }
 
     const actor = f[3];
@@ -610,8 +636,18 @@ export default class ActionTracker {
       ev = { t, action, kind, actor, status: control, targets: [] };
       this.events.push(ev);
     } else {
+      const wasVulnerability = ev.kind === KeyActionKind.Vulnerability;
       if (kind < ev.kind) ev.kind = kind;
-      if (HARD_CONTROL.has(control) || ev.status === 0) ev.status = control;
+      if (kind === KeyActionKind.Vulnerability) {
+        // Its status only labels an event that is nothing more.
+        if (wasVulnerability && ev.status === 0) ev.status = control;
+      } else if (
+        HARD_CONTROL.has(control) ||
+        ev.status === 0 ||
+        (wasVulnerability && control !== 0)
+      ) {
+        ev.status = control;
+      }
     }
     if (landed && !ev.targets.includes(f[7])) ev.targets.push(f[7]);
   }

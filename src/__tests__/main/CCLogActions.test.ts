@@ -334,6 +334,32 @@ describe('ActionTracker timeline', () => {
     ]);
   });
 
+  it('lists a vulnerability with everyone it landed on', () => {
+    const t = tracker();
+    t.add(action(A, B, 41430, [...dmg(8000), ...applies(4283)]), S + 1000);
+    t.add(action(A, C, 41430, [...dmg(8000), ...applies(4283)]), S + 1000);
+    expect(events(t)).toEqual([
+      {
+        action: 41430,
+        kind: KeyActionKind.Vulnerability,
+        actor: 'Alice Aa',
+        status: 4283,
+        targets: ['Bob Bb', 'Cara Cc'],
+      },
+    ]);
+  });
+
+  it('keeps crowd control first when an action also lands a vulnerability', () => {
+    const t = tracker();
+    t.add(action(A, B, 29996, applies(3113)), S + 1000);
+    t.add(action(A, C, 29996, [...applies(3113), ...applies(1343)]), S + 1010);
+    const [e, ...rest] = events(t);
+    expect(rest).toEqual([]);
+    expect(e.kind).toBe(KeyActionKind.CrowdControl);
+    expect(e.status).toBe(1343);
+    expect(e.targets).toEqual(['Bob Bb', 'Cara Cc']);
+  });
+
   it('lists nothing when neither action hit the Guard', () => {
     const t = tracker();
     t.add(crack(A, B, 29716, true), S + 1000);

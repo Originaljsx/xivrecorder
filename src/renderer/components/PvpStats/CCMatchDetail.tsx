@@ -89,6 +89,8 @@ import {
   KA_DEFENSIVE,
   KA_GUARD,
   KA_GUARD_CRACK,
+  KA_VULNERABILITY,
+  VULNERABILITY_PERCENT,
   KA_HINDER,
   KeyAction,
   unpackActions,
@@ -1045,6 +1047,7 @@ const CCMatchDetail = ({
     hinder: false,
     guard: false,
     guardCrack: true,
+    vulnerability: false,
   });
   const [search, setSearch] = useState('');
   const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
@@ -1200,6 +1203,10 @@ const CCMatchDetail = ({
             <ActionIcon id={a.status} status size={20} />
             <span className="im-disabled">(Guard cracked)</span>
           </>
+        ) : a.kind === KA_VULNERABILITY ? (
+          <span className="im-disabled">
+            (+{VULNERABILITY_PERCENT[a.status] ?? 10}% damage taken)
+          </span>
         ) : (
           statusName && <span className="im-disabled">({statusName})</span>
         )}
@@ -1302,7 +1309,8 @@ const CCMatchDetail = ({
           (e.a.kind === KA_CONTROL && evFilter.control) ||
           (e.a.kind === KA_HINDER && evFilter.hinder) ||
           (e.a.kind === KA_GUARD && evFilter.guard) ||
-          (e.a.kind === KA_GUARD_CRACK && evFilter.guardCrack);
+          (e.a.kind === KA_GUARD_CRACK && evFilter.guardCrack) ||
+          (e.a.kind === KA_VULNERABILITY && evFilter.vulnerability);
         if (!on) return false;
         return frags.some(
           (f) =>
@@ -1506,6 +1514,15 @@ const CCMatchDetail = ({
                     setEvFilter((f) => ({ ...f, guardCrack: v }))
                   }
                   label="Guard Cracks"
+                />
+              </Hover>
+              <Hover tip="Any action that landed a debuff raising the damage an enemy takes: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori and so on. From the IINACT log.">
+                <ImCheckbox
+                  checked={evFilter.vulnerability}
+                  onChange={(v) =>
+                    setEvFilter((f) => ({ ...f, vulnerability: v }))
+                  }
+                  label="Vulnerabilities"
                 />
               </Hover>
             </div>

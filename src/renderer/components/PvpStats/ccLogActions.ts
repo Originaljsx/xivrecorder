@@ -12,6 +12,19 @@ export const KA_CONTROL = 1;
 export const KA_HINDER = 2;
 export const KA_GUARD = 3;
 export const KA_GUARD_CRACK = 4;
+export const KA_VULNERABILITY = 5;
+
+/** Extra damage taken under each vulnerability status, in percent. */
+export const VULNERABILITY_PERCENT: Readonly<Record<number, number>> = {
+  3154: 20, // Chain Saw
+  4283: 10, // Shield Smite
+  3029: 10, // Onslaught
+  1406: 10, // Chain Stratagem
+  1451: 10, // Lord of Crowns
+  3113: 10, // Toxikon
+  4303: 10, // Dokumori
+  4111: 10, // Clawed Muse
+};
 
 export type KeyAction = {
   /** Epoch ms on PvpStats' clock. */
