@@ -222,6 +222,17 @@ type PvpStatsKill = {
   killerWorld?: string;
 };
 
+/** A medicine kit picked up off the ground, from the plugin's replay. */
+type PvpStatsPickup = {
+  /** Epoch ms on the plugin's clock. */
+  timestamp: number;
+  player: string;
+  playerWorld?: string;
+  /** Where the player was standing, in game coordinates (x east, z south). */
+  x: number;
+  z: number;
+};
+
 type PvpStatsMapEvent = {
   timestamp: number;
   type: string;
@@ -426,6 +437,8 @@ type PvpStatsTimeline = {
   };
   keyCasts: Record<string, PvpStatsKeyCasts>;
   actions: Record<string, PvpStatsActionSummary[]>;
+  /** Missing for matches recorded before the plugin kept these. */
+  pickups?: PvpStatsPickup[];
 };
 
 /**
@@ -838,6 +851,7 @@ export {
   CCReplayActor,
   CCReplayEvent,
   PvpStatsMapEvent,
+  PvpStatsPickup,
   PvpStatsProgressPoint,
   PvpStatsKeyCasts,
   PvpStatsActionSummary,

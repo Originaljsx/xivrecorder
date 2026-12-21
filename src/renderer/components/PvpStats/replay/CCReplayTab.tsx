@@ -12,7 +12,7 @@ import React, {
 import { Pause, Play, SkipBack } from 'lucide-react';
 import { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
 import { CC, withAlpha } from '../ccData';
-import { ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
+import { Hover, ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
 import { useArenaMap } from './arenaMap';
 import { useArenaScenery } from './arenaScenery';
 import {
@@ -134,8 +134,8 @@ const ReplayPlayer = ({
 }: Props & { replay: CCReplay }) => {
   const place = useMemo(() => places.get(match.id), [match.id]);
   const model: ReplayModel = useMemo(
-    () => buildModel(replay, match),
-    [replay, match],
+    () => buildModel(replay, match, timeline?.pickups),
+    [replay, match, timeline],
   );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
   const arena = useArenaMap(replay.zone, terrain);
@@ -420,6 +420,15 @@ const ReplayPlayer = ({
           onChange={setOption('effects')}
           label="Actions"
         />
+        {model.kits && (
+          <Hover tip="Medicine kits picked up this match (2D view). One shows while it is on the ground, and counts down 30s after someone takes it. Kits nobody took all match are not shown.">
+            <ImCheckbox
+              checked={options.kits ?? true}
+              onChange={setOption('kits')}
+              label="Kits"
+            />
+          </Hover>
+        )}
         <ImCheckbox
           checked={options.targets}
           onChange={setOption('targets')}

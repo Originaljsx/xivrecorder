@@ -1,6 +1,8 @@
 import { CCReplay, PvpStatsMatch } from '../../main/types';
 import {
+  buildKits,
   buildModel,
+  kitCooldown,
   buildTerrain,
   firstEventAt,
   heightAt,
@@ -207,4 +209,53 @@ test('learns ground height from where players stood', () => {
   // Unvisited ground takes the height of what is nearby.
   expect(heightAt(t, 100, 10)).toBeGreaterThan(4);
   expect(t.visited.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(4);
+});
+
+describe('medicine kits', () => {
+  const pick = (t: number, x: number, y: number, name = 'Alice Aa') => ({
+    t,
+    x,
+    y,
+    name,
+    color: '#fff',
+  });
+
+  it('puts pickups at one spot on the same kit once it is back', () => {
+    const kits = buildKits([pick(40_000, 10, 10), pick(75_000, 11, 10)]);
+    expect(kits).toHaveLength(1);
+    expect(kits[0].pickups.map((p) => p.t)).toEqual([40_000, 75_000]);
+  });
+
+  it('takes a second pickup during the cooldown as another kit', () => {
+    const kits = buildKits([pick(40_000, 10, 10), pick(42_000, 11, 10)]);
+    expect(kits).toHaveLength(2);
+  });
+
+  it('keeps kits that are far apart separate', () => {
+    expect(
+      buildKits([pick(40_000, 10, 10), pick(90_000, 30, 10)]),
+    ).toHaveLength(2);
+  });
+
+  it('counts down 30s after a pickup and is up otherwise', () => {
+    const [kit] = buildKits([pick(40_000, 10, 10)]);
+    expect(kitCooldown(kit, 39_000)).toBe(0);
+    expect(kitCooldown(kit, 40_000)).toBe(30);
+    expect(kitCooldown(kit, 55_000)).toBe(15);
+    expect(kitCooldown(kit, 70_000)).toBe(0);
+  });
+
+  it('places pickups from the plugin on the replay clock', () => {
+    const m = buildModel(replay, undefined, [
+      { timestamp: 1_040_000, player: 'Alice Aa', x: 5, z: -7 },
+    ]);
+    expect(m.kits).toEqual([
+      {
+        x: 5,
+        y: -7,
+        pickups: [{ t: 40_000, name: 'Alice Aa', color: expect.any(String) }],
+      },
+    ]);
+    expect(buildModel(replay).kits).toBeUndefined();
+  });
 });

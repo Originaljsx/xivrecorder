@@ -655,7 +655,34 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         };
     }
 
-    return new JsonObject
+    // Medicine kits picked up, kept with the plugin's replay recording.
+    var pickupsArray = new JsonArray();
+    if (tdoc["Replay"].IsDocument)
+    {
+        var replay = tdoc["Replay"].AsDocument;
+        var replayStart = Ms(replay["Start"]);
+        if (replayStart != null && replay["Pickups"].IsArray)
+        {
+            foreach (var item in replay["Pickups"].AsArray)
+            {
+                if (!item.IsDocument) continue;
+                var d = item.AsDocument;
+                if (!d["Time"].IsNumber || !d["Player"].IsString) continue;
+                // "First Last World"
+                var parts = d["Player"].AsString.Split(' ');
+                pickupsArray.Add((JsonNode)new JsonObject
+                {
+                    ["timestamp"] = replayStart.Value + (long)Math.Round(d["Time"].AsDouble * 1000),
+                    ["player"] = string.Join(' ', parts.Take(2)),
+                    ["playerWorld"] = string.Join(' ', parts.Skip(2)),
+                    ["x"] = d["X"].IsNumber ? d["X"].AsDouble : 0,
+                    ["z"] = d["Z"].IsNumber ? d["Z"].AsDouble : 0,
+                });
+            }
+        }
+    }
+
+    var result = new JsonObject
     {
         ["limitBreaks"] = lbArray,
         ["kills"] = killsArray,
@@ -666,4 +693,10 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         ["keyCasts"] = keyCastsObj,
         ["actions"] = actionsObj,
     };
+    // Left out for matches recorded before the plugin kept pickups.
+    if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["Pickups"].IsArray)
+    {
+        result["pickups"] = pickupsArray;
+    }
+    return result;
 }

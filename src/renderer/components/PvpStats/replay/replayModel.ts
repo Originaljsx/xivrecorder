@@ -8,6 +8,7 @@ import {
   CCReplayActor,
   CCReplayEvent,
   PvpStatsMatch,
+  PvpStatsPickup,
 } from 'main/types';
 import { CC, TeamName, getJob, matchPlayers, teamColor } from '../ccData';
 
@@ -77,6 +78,63 @@ export type Span = {
 export type ActionEvent = Extract<CCReplayEvent, { k: 'a' }>;
 export type DeathEvent = Extract<CCReplayEvent, { k: 'd' }>;
 
+/**
+ * Medicine kits, measured over a few hundred logged matches: the first ones
+ * appear this long after the gates open, and one comes back this long after
+ * it is picked up.
+ */
+export const KIT_SPAWN_MS = 30_000;
+export const KIT_RESPAWN_MS = 30_000;
+/** Pickups closer together than this (yalms) are the same kit. */
+const KIT_RADIUS = 3;
+
+export type Kit = {
+  x: number;
+  y: number;
+  /** In order; `t` is ms since t0. */
+  pickups: { t: number; name: string; color: string }[];
+};
+
+/**
+ * Group pickups into kits. Kits sit in small groups, and one that is still
+ * coming back cannot be the one picked up.
+ */
+export const buildKits = (
+  pickups: { t: number; x: number; y: number; name: string; color: string }[],
+): Kit[] => {
+  const kits: Kit[] = [];
+  [...pickups]
+    .sort((a, b) => a.t - b.t)
+    .forEach((p) => {
+      let best: Kit | undefined;
+      let bestDistance = KIT_RADIUS;
+      kits.forEach((k) => {
+        const d = Math.hypot(k.x - p.x, k.y - p.y);
+        const last = k.pickups[k.pickups.length - 1].t;
+        if (d <= bestDistance && p.t - last >= KIT_RESPAWN_MS - 1000) {
+          best = k;
+          bestDistance = d;
+        }
+      });
+      if (!best) {
+        best = { x: p.x, y: p.y, pickups: [] };
+        kits.push(best);
+      }
+      best.pickups.push({ t: p.t, name: p.name, color: p.color });
+    });
+  return kits;
+};
+
+/** Seconds until `kit` is back at `t`, or 0 when it is on the ground. */
+export const kitCooldown = (kit: Kit, t: number) => {
+  let last: number | undefined;
+  for (let i = 0; i < kit.pickups.length && kit.pickups[i].t <= t; i++) {
+    last = kit.pickups[i].t;
+  }
+  if (last === undefined) return 0;
+  return Math.max(0, (last + KIT_RESPAWN_MS - t) / 1000);
+};
+
 export type ReplayModel = {
   replay: CCReplay;
   actors: ActorInfo[];
@@ -93,6 +151,8 @@ export type ReplayModel = {
   end: number;
   /** Log clock minus PC clock in ms, when both starts are known. */
   clockOffset: number;
+  /** Medicine kits picked up; undefined when the plugin did not record them. */
+  kits?: Kit[];
 };
 
 export type ActorState = {
@@ -227,6 +287,7 @@ export const spansAt = (spans: Span[], t: number) =>
 export const buildModel = (
   replay: CCReplay,
   match?: PvpStatsMatch,
+  pickups?: PvpStatsPickup[],
 ): ReplayModel => {
   const roster = match ? matchPlayers(match) : [];
   const local = match?.localTeam;
@@ -356,6 +417,18 @@ export const buildModel = (
     start,
     end,
     clockOffset,
+    kits: pickups
+      ? buildKits(
+          pickups.map((p) => ({
+            t: p.timestamp + clockOffset - replay.t0,
+            x: p.x,
+            y: p.z,
+            name: p.player,
+            color:
+              actors.find((a) => a.name === p.player)?.textColor ?? '#ffffff',
+          })),
+        )
+      : undefined,
   };
 };
 

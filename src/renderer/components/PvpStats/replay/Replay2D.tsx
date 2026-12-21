@@ -6,7 +6,10 @@ import React, { useEffect, useRef } from 'react';
 import { ImButton } from '../imgui';
 import {
   ActorState,
+  KIT_RESPAWN_MS,
+  KIT_SPAWN_MS,
   firstEventAt,
+  kitCooldown,
   newActorState,
   sampleActor,
   samplePosition,
@@ -23,6 +26,7 @@ import {
   ViewProps,
   isGuard,
   jobIconImage,
+  kitIconImage,
   shortName,
   shortNumber,
 } from './replayDraw';
@@ -143,6 +147,57 @@ const Replay2D = (props: ViewProps) => {
         ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
+      }
+
+      /* ---------- medicine kits ---------- */
+      if (
+        (options.kits ?? true) &&
+        model.kits &&
+        t >= model.start + KIT_SPAWN_MS
+      ) {
+        const r = Math.min(12, Math.max(7, v.zoom * 1.1));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        model.kits.forEach((kit) => {
+          const x = sx(kit.x);
+          const y = sy(kit.y);
+          const left = kitCooldown(kit, t);
+          const icon = kitIconImage();
+          if (icon) {
+            // The elixir icon, dimmed while the kit is away.
+            ctx.globalAlpha = left > 0 ? 0.35 : 1;
+            ctx.drawImage(icon, x - r, y - r, r * 2, r * 2);
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = left > 0 ? '#808080' : '#ffffff';
+            ctx.strokeRect(x - r, y - r, r * 2, r * 2);
+          } else {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = left > 0 ? 'rgba(48, 48, 48, 0.75)' : '#46a03f';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = left > 0 ? '#808080' : '#ffffff';
+            ctx.stroke();
+          }
+          if (left <= 0) return;
+          ctx.font = 'bold 10px "Segoe UI", Tahoma, sans-serif';
+          ctx.fillStyle = '#000000';
+          ctx.fillText(String(Math.ceil(left)), x + 1, y + 1.5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(Math.ceil(left)), x, y + 0.5);
+          // Who took it, for a few seconds.
+          if (KIT_RESPAWN_MS / 1000 - left < 5) {
+            const taken = [...kit.pickups].reverse().find((p) => p.t <= t);
+            if (taken) {
+              ctx.font = FONT;
+              ctx.fillStyle = '#000000';
+              ctx.fillText(taken.name, x + 1, y - r - 7 + 1);
+              ctx.fillStyle = taken.color;
+              ctx.fillText(taken.name, x, y - r - 7);
+            }
+          }
+        });
       }
 
       /* ---------- trails ---------- */

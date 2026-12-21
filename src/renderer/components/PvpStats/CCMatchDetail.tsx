@@ -10,6 +10,7 @@ import {
   PvpStatsActionSummary,
   PvpStatsKill,
   PvpStatsLimitBreak,
+  PvpStatsPickup,
   PvpStatsMatch,
   PvpStatsPlayer,
   PvpStatsTimeline,
@@ -111,6 +112,9 @@ import {
 } from './ccLogDeaths';
 
 const TEAMS: TeamName[] = ['Astra', 'Umbra'];
+/** Medicine kits are drawn with the Standard-issue Elixir's icon. */
+const KIT_ICON_ACTION = 29055;
+
 const KEY_ACTIONS: [
   number,
   keyof NonNullable<PvpStatsTimeline['keyCasts'][string]>,
@@ -1048,6 +1052,7 @@ const CCMatchDetail = ({
     guard: false,
     guardCrack: true,
     vulnerability: false,
+    kits: true,
   });
   const [search, setSearch] = useState('');
   const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
@@ -1223,7 +1228,8 @@ const CCMatchDetail = ({
     | { kind: 'progress'; t: number; team: TeamName }
     | { kind: 'ko'; t: number; k: PvpStatsKill }
     | { kind: 'lb'; t: number; lb: PvpStatsLimitBreak }
-    | { kind: 'ka'; t: number; a: KeyAction };
+    | { kind: 'ka'; t: number; a: KeyAction }
+    | { kind: 'kit'; t: number; p: PvpStatsPickup };
 
   const events = useMemo<Ev[]>(() => {
     if (!timeline) return [];
@@ -1255,6 +1261,10 @@ const CCMatchDetail = ({
       .filter((lb) => !SKIPPED_LBS.has(lb.actionId))
       .forEach((lb) => evs.push({ kind: 'lb', t: lbTime(lb), lb }));
     keyActions.forEach((a) => evs.push({ kind: 'ka', t: a.t, a }));
+    // Medicine kits picked up, from the plugin's replay recording.
+    (timeline.pickups ?? []).forEach((p) =>
+      evs.push({ kind: 'kit', t: p.timestamp, p }),
+    );
     return evs.sort((a, b) => a.t - b.t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeline, match, timing, keyActions]);
@@ -1319,6 +1329,14 @@ const CCMatchDetail = ({
             has(actionName(e.a.actionId), f),
         );
       }
+      if (e.kind === 'kit') {
+        if (!evFilter.kits) return false;
+        return frags.some(
+          (f) =>
+            has(`${e.p.player} ${e.p.playerWorld ?? ''}`, f) ||
+            has('Medicine Kit', f),
+        );
+      }
       if (!evFilter.lb) return false;
       const actor = `${e.lb.actor} ${e.lb.actorWorld}`;
       return frags.some(
@@ -1335,6 +1353,16 @@ const CCMatchDetail = ({
     if (e.kind === 'ko') return describeKill(e.k);
     if (e.kind === 'lb') return describeLb(e.lb);
     if (e.kind === 'ka') return describeKa(e.a);
+    if (e.kind === 'kit') {
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          {playerTag(e.p.player)}
+          <span>picked up</span>
+          <ActionIcon id={KIT_ICON_ACTION} size={20} />
+          <span>Medicine Kit</span>
+        </span>
+      );
+    }
     if (e.kind === 'progress') {
       return (
         <span>
@@ -1516,6 +1544,15 @@ const CCMatchDetail = ({
                   label="Guard Cracks"
                 />
               </Hover>
+              {timeline?.pickups && (
+                <Hover tip="A medicine kit picked up off the ground. From the plugin, for matches played since it started keeping these.">
+                  <ImCheckbox
+                    checked={evFilter.kits}
+                    onChange={(v) => setEvFilter((f) => ({ ...f, kits: v }))}
+                    label="Medicine Kits"
+                  />
+                </Hover>
+              )}
               <Hover tip="Any action that landed a debuff raising the damage an enemy takes: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori and so on. From the IINACT log.">
                 <ImCheckbox
                   checked={evFilter.vulnerability}

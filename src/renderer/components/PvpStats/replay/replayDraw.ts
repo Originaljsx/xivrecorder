@@ -12,6 +12,8 @@ export type ViewOptions = {
   targets: boolean;
   effects: boolean;
   follow: boolean;
+  /** Medicine kits and their cooldowns. */
+  kits?: boolean;
 };
 
 export type ViewProps = {
@@ -53,6 +55,23 @@ export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
   img.onerror = () => icons.set(info.abbr, null);
   img.src = iconUrl(info.icon);
   icons.set(info.abbr, img);
+  return undefined;
+};
+
+/** Medicine kits are drawn with the Standard-issue Elixir's icon. */
+const KIT_ICON = 9582;
+let kitIcon: HTMLImageElement | null | undefined;
+
+/** The kit icon as a drawable image, or undefined until (unless) it loads. */
+export const kitIconImage = () => {
+  if (kitIcon !== undefined) return kitIcon?.complete ? kitIcon : undefined;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onerror = () => {
+    kitIcon = null;
+  };
+  img.src = iconUrl(KIT_ICON);
+  kitIcon = img;
   return undefined;
 };
 
