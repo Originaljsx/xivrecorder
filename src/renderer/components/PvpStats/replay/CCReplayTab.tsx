@@ -421,7 +421,7 @@ const ReplayPlayer = ({
           label="Actions"
         />
         {model.kits && (
-          <Hover tip="Medicine kits picked up this match (2D view). One shows while it is on the ground, and counts down 30s after someone takes it. Kits nobody took all match are not shown.">
+          <Hover tip="Medicine kits (2D view). One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox
               checked={options.kits ?? true}
               onChange={setOption('kits')}

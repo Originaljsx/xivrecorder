@@ -85,8 +85,87 @@ export type DeathEvent = Extract<CCReplayEvent, { k: 'd' }>;
  */
 export const KIT_SPAWN_MS = 30_000;
 export const KIT_RESPAWN_MS = 30_000;
-/** Pickups closer together than this (yalms) are the same kit. */
+/**
+ * Only for an arena with no known spots: pickups closer together than this
+ * (yalms) are the same kit.
+ */
 const KIT_RADIUS = 3;
+/**
+ * A pickup further than this from every kit is not matched to any. Kits are
+ * at least 28 yalms apart, and of 574 recorded pickups 95% were within 8
+ * yalms of one and all but one within 17.
+ */
+const KIT_SNAP = 25;
+
+const PALAISTRA: [number, number][] = [
+  [-70, -10],
+  [-50, 30],
+  [-21.9, 10],
+  [21.9, -10],
+  [50, -30],
+  [70, 10],
+];
+const VOLCANIC_HEART: [number, number][] = [
+  [-60, 10],
+  [-30, -20],
+  [30, -20],
+  [60, 10],
+];
+const CLOUD_NINE: [number, number][] = [
+  [-78.5, 18],
+  [-14, 17],
+  [14, -17],
+  [78.5, -18],
+];
+const CLOCKWORK_CASTLETOWN: [number, number][] = [
+  [-60, -23],
+  [-30, 0],
+  [30, 0],
+  [60, 23],
+];
+const RED_SANDS: [number, number][] = [
+  [-79, -53.5],
+  [0, -50],
+  [0, 50],
+  [79, 53.5],
+];
+const BAYSIDE_BATTLEGROUND: [number, number][] = [
+  [50, 90],
+  [70, 70],
+  [95, 120],
+  [105, 80],
+  [130, 130],
+  [150, 110],
+];
+const ARCHEIA_HARMONIAS: [number, number][] = [
+  [40, 147.5],
+  [81, 100],
+  [119, 100],
+  [160, 52.5],
+];
+
+/**
+ * Where every medicine kit is, by TerritoryType id (normal and custom match):
+ * game X and Z. Read from combat logs of 661 matches in December 2026: each
+ * is where the kit object appeared, the same place every time. Mirrors
+ * MedicineKitData.cs in the plugin; keep the two in step.
+ */
+export const KIT_SPOTS: Readonly<Record<number, [number, number][]>> = {
+  1032: PALAISTRA,
+  1058: PALAISTRA,
+  1033: VOLCANIC_HEART,
+  1059: VOLCANIC_HEART,
+  1034: CLOUD_NINE,
+  1060: CLOUD_NINE,
+  1116: CLOCKWORK_CASTLETOWN,
+  1117: CLOCKWORK_CASTLETOWN,
+  1138: RED_SANDS,
+  1139: RED_SANDS,
+  1293: BAYSIDE_BATTLEGROUND,
+  1294: BAYSIDE_BATTLEGROUND,
+  1357: ARCHEIA_HARMONIAS,
+  1358: ARCHEIA_HARMONIAS,
+};
 
 export type Kit = {
   x: number;
@@ -95,13 +174,54 @@ export type Kit = {
   pickups: { t: number; name: string; color: string }[];
 };
 
+type KitPickup = {
+  t: number;
+  x: number;
+  y: number;
+  name: string;
+  color: string;
+};
+
 /**
- * Group pickups into kits. Kits sit in small groups, and one that is still
- * coming back cannot be the one picked up.
+ * Put each pickup on the kit nearest the player, one kit per known spot.
+ * The nearest wins unless it is still coming back and another in reach is
+ * not. A kit nobody took is still there, with no pickups.
  */
-export const buildKits = (
-  pickups: { t: number; x: number; y: number; name: string; color: string }[],
+export const assignKits = (
+  spots: [number, number][],
+  pickups: KitPickup[],
 ): Kit[] => {
+  const kits: Kit[] = spots.map(([x, y]) => ({ x, y, pickups: [] }));
+  [...pickups]
+    .sort((a, b) => a.t - b.t)
+    .forEach((p) => {
+      const near = kits
+        .map((k) => ({ k, d: Math.hypot(k.x - p.x, k.y - p.y) }))
+        .filter((n) => n.d <= KIT_SNAP)
+        .sort((a, b) => a.d - b.d);
+      if (near.length === 0) return;
+      // A second of slack for the time the pickup took to reach us.
+      const free = near.find(({ k }) => {
+        const last = k.pickups[k.pickups.length - 1];
+        return !last || p.t - last.t >= KIT_RESPAWN_MS - 1000;
+      });
+      (free ?? near[0]).k.pickups.push({
+        t: p.t,
+        name: p.name,
+        color: p.color,
+      });
+    });
+  return kits;
+};
+
+/**
+ * Kits for a replay. On an arena with known spots each pickup goes to the
+ * nearest one. Anywhere else a kit is put where its first pickup was, and
+ * one that is still coming back cannot be the one picked up.
+ */
+export const buildKits = (pickups: KitPickup[], zone?: number): Kit[] => {
+  const spots = zone === undefined ? undefined : KIT_SPOTS[zone];
+  if (spots) return assignKits(spots, pickups);
   const kits: Kit[] = [];
   [...pickups]
     .sort((a, b) => a.t - b.t)
@@ -427,6 +547,10 @@ export const buildModel = (
             color:
               actors.find((a) => a.name === p.player)?.textColor ?? '#ffffff',
           })),
+          // Custom matches can be played without kits.
+          match?.matchType === 'Custom' && pickups.length === 0
+            ? undefined
+            : replay.zone,
         )
       : undefined,
   };

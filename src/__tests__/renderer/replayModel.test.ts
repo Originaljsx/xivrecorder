@@ -1,5 +1,6 @@
 import { CCReplay, PvpStatsMatch } from '../../main/types';
 import {
+  assignKits,
   buildKits,
   buildModel,
   kitCooldown,
@@ -245,17 +246,50 @@ describe('medicine kits', () => {
     expect(kitCooldown(kit, 70_000)).toBe(0);
   });
 
-  it('places pickups from the plugin on the replay clock', () => {
+  it('places pickups from the plugin on the replay clock, on the nearest kit', () => {
+    // The Red Sands: kits at (-79, -53.5), (0, -50), (0, 50) and (79, 53.5).
     const m = buildModel(replay, undefined, [
-      { timestamp: 1_040_000, player: 'Alice Aa', x: 5, z: -7 },
+      { timestamp: 1_040_000, player: 'Alice Aa', x: 2, z: 47 },
+      { timestamp: 1_075_000, player: 'Alice Aa', x: -3, z: 52 },
     ]);
-    expect(m.kits).toEqual([
-      {
-        x: 5,
-        y: -7,
-        pickups: [{ t: 40_000, name: 'Alice Aa', color: expect.any(String) }],
-      },
+    expect(m.kits).toHaveLength(4);
+    expect(m.kits?.map((k) => k.pickups.map((p) => p.t))).toEqual([
+      [],
+      [],
+      [40_000, 75_000],
+      [],
     ]);
+    expect(m.kits?.[2]).toMatchObject({ x: 0, y: 50 });
     expect(buildModel(replay).kits).toBeUndefined();
+  });
+
+  it('never adds a kit for a known arena, however far the pickups spread', () => {
+    const kits = buildKits(
+      [pick(40_000, 4, 46), pick(75_000, -5, 55), pick(110_000, 8, 50)],
+      1138,
+    );
+    expect(kits).toHaveLength(4);
+    expect(kits[2].pickups).toHaveLength(3);
+  });
+
+  it('leaves out a pickup far from every kit', () => {
+    const kits = assignKits([[0, 0]], [pick(40_000, 40, 0)]);
+    expect(kits).toEqual([{ x: 0, y: 0, pickups: [] }]);
+  });
+
+  it('sends a pickup to a neighbour in reach when the nearest is still away', () => {
+    const kits = assignKits(
+      [
+        [0, 0],
+        [20, 0],
+      ],
+      [pick(40_000, 8, 0), pick(45_000, 9, 0)],
+    );
+    expect(kits.map((k) => k.pickups.length)).toEqual([1, 1]);
+  });
+
+  it('draws no kits for a custom match where nobody took one', () => {
+    const custom: PvpStatsMatch = { ...match, matchType: 'Custom' };
+    expect(buildModel(replay, custom, []).kits).toEqual([]);
   });
 });
