@@ -6,7 +6,13 @@ import React, { useEffect, useRef } from 'react';
 import { ImButton } from '../imgui';
 import {
   ActorState,
+  BOMB_FUSE_MS,
+  CAST_NAMES,
+  FEATHER_MS,
+  HEAT_WAVE_MS,
   KIT_RESPAWN_MS,
+  SANDPITS,
+  markerPosition,
   KIT_SPAWN_MS,
   firstEventAt,
   kitCooldown,
@@ -147,6 +153,128 @@ const Replay2D = (props: ViewProps) => {
         ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
+      }
+
+      /* ---------- arena events ---------- */
+      if (options.arena ?? true) {
+        const small = Math.min(9, Math.max(5, v.zoom * 0.8));
+        const big = Math.min(13, Math.max(8, v.zoom * 1.2));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const label = (x: number, y: number, text: string) => {
+          ctx.font = 'bold 10px "Segoe UI", Tahoma, sans-serif';
+          ctx.fillStyle = '#000000';
+          ctx.fillText(text, x + 1, y + 1.5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(text, x, y + 0.5);
+        };
+        const dot = (x: number, y: number, r: number, fill: string) => {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#000000';
+          ctx.stroke();
+        };
+        // Heat wave: geysers at both sandpits.
+        (model.heatWaves ?? []).forEach((start) => {
+          const left = start + HEAT_WAVE_MS - t;
+          if (t < start || left <= 0) return;
+          SANDPITS.forEach(([gx, gy]) => {
+            ctx.beginPath();
+            ctx.arc(sx(gx), sy(gy), v.zoom * 10, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 200, 64, 0.19)';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(255, 200, 64, 0.75)';
+            ctx.stroke();
+            label(sx(gx), sy(gy), `Geyser ${Math.ceil(left / 1000)}s`);
+          });
+        });
+        (model.markers ?? []).forEach((m) => {
+          if (t < m.start) return;
+          if (m.kind === 'Cast') {
+            // A ring that fills until it lands.
+            if (t > m.end) return;
+            const x = sx(m.x);
+            const y = sy(m.y);
+            const done = (t - m.start) / Math.max(1, m.end - m.start);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.beginPath();
+            ctx.arc(x, y, big + 6, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#e0453c';
+            ctx.beginPath();
+            ctx.arc(
+              x,
+              y,
+              big + 6,
+              -Math.PI / 2,
+              -Math.PI / 2 + Math.PI * 2 * Math.min(1, Math.max(0, done)),
+            );
+            ctx.stroke();
+            const name = CAST_NAMES[m.id] ?? '';
+            label(
+              x,
+              y + big + 16,
+              `${name} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`,
+            );
+            return;
+          }
+          if (t > m.end + 300) return;
+          const [px, py] = markerPosition(m, t);
+          const x = sx(px);
+          const y = sy(py);
+          switch (m.kind) {
+            case 'Bomb': {
+              const fuse = m.start + BOMB_FUSE_MS - t;
+              if (fuse > 0) {
+                dot(x, y, big, '#c02020');
+                label(x, y, String(Math.ceil(fuse / 1000)));
+              } else if (fuse > -600) {
+                ctx.beginPath();
+                ctx.arc(x, y, big * 2.5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 160, 48, 0.5)';
+                ctx.fill();
+              }
+              break;
+            }
+            case 'BombOrb':
+              dot(x, y, small, '#ffa030');
+              break;
+            case 'Feather': {
+              const launch = m.start + FEATHER_MS - t;
+              dot(x, y, big, '#303030');
+              label(x, y, launch > 0 ? String(Math.ceil(launch / 1000)) : 'F');
+              break;
+            }
+            case 'Tornado':
+              dot(x, y, big, 'rgba(192, 192, 192, 0.75)');
+              break;
+            case 'SwiftOrb':
+              dot(x, y, small, '#50d050');
+              break;
+            case 'Gold':
+              dot(x, y, small, '#f0d830');
+              break;
+            default: {
+              // These wait off the field until their event.
+              if (Math.hypot(px - m.x, py - m.y) < 3) break;
+              const text: Record<string, string> = {
+                Yojimbo: 'Yo',
+                Onmyoji: 'On',
+                Antlion: 'An',
+                Sabotender: 'Sa',
+                Acutender: 'Ac',
+              };
+              dot(x, y, big, '#804080');
+              label(x, y, text[m.kind] ?? '?');
+            }
+          }
+        });
       }
 
       /* ---------- medicine kits ---------- */

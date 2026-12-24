@@ -8,6 +8,7 @@ import {
   CCLogDeath,
   CCLogShieldStat,
   PvpStatsActionSummary,
+  PvpStatsArenaEvent,
   PvpStatsKill,
   PvpStatsLimitBreak,
   PvpStatsPickup,
@@ -114,6 +115,21 @@ import {
 const TEAMS: TeamName[] = ['Astra', 'Umbra'];
 /** Medicine kits are drawn with the Standard-issue Elixir's icon. */
 const KIT_ICON_ACTION = 29055;
+
+/** Arena event kinds, for the timeline's search box. */
+const ARENA_LABELS: Record<string, string> = {
+  Eruption: 'Eruption',
+  BombCore: 'Bomb Core',
+  Feathers: 'Black Chocobo Feathers',
+  Turbulence: 'Turbulence',
+  PneumaticParade: 'Pneumatic Parade',
+  Tsujigiri: 'Clockwork Yojimbo',
+  Onmyojutsu: 'Clockwork Onmyoji',
+  HeatWave: 'Heat Wave',
+  Antlion: 'Red Sands Antlion',
+  Sabotender: 'Sabotender',
+  Acutender: 'Acutender',
+};
 
 const KEY_ACTIONS: [
   number,
@@ -1053,6 +1069,8 @@ const CCMatchDetail = ({
     guardCrack: true,
     vulnerability: false,
     kits: true,
+    arena: true,
+    bombCores: false,
   });
   const [search, setSearch] = useState('');
   const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
@@ -1219,6 +1237,104 @@ const CCMatchDetail = ({
     );
   };
 
+  /** An arena event, worded as the plugin words it. */
+  const describeArena = (a: PvpStatsArenaEvent): ReactNode => {
+    const [first, ...rest] = a.players;
+    const players = first && (
+      <>
+        {playerTag(first)}
+        {rest.length > 0 && (
+          <Hover
+            className="im-disabled"
+            tip={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {rest.map((n) => playerTag(n))}
+              </div>
+            }
+          >
+            +{rest.length}
+          </Hover>
+        )}
+      </>
+    );
+    const line = (before: string, after: string, nobody: string) => (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 4,
+        }}
+      >
+        {players ? (
+          <>
+            {before && <span>{before}</span>}
+            {players}
+            {after && <span>{after}</span>}
+          </>
+        ) : (
+          <span>{nobody}</span>
+        )}
+      </span>
+    );
+    switch (a.kind) {
+      case 'Eruption':
+        return <span>The volcano erupts: bomb cores are falling.</span>;
+      case 'BombCore':
+        return line(
+          '',
+          `picked up a bomb core (Hardcore x${a.value}).`,
+          'A bomb core was picked up.',
+        );
+      case 'Feathers':
+        return <span>Black chocobo feathers appear: turbulence in 20s.</span>;
+      case 'Turbulence':
+        return line(
+          'Turbulence:',
+          'caught a feather.',
+          'Turbulence: nobody caught a feather.',
+        );
+      case 'PneumaticParade':
+        return <span>The pneumatic parade begins.</span>;
+      case 'Tsujigiri':
+        return line(
+          'The clockwork yojimbo cut',
+          '.',
+          'The clockwork yojimbo struck.',
+        );
+      case 'Onmyojutsu':
+        return line(
+          'The clockwork onmyoji shrank',
+          '.',
+          'The clockwork onmyoji gazed.',
+        );
+      case 'HeatWave':
+        return (
+          <span>A heat wave begins: geysers at the sandpits for 40s.</span>
+        );
+      case 'Antlion':
+        return line(
+          'An antlion devoured',
+          '.',
+          'An antlion rose from the sandpit and caught nobody.',
+        );
+      case 'Sabotender':
+        return line(
+          "A sabotender's 100,000 Needles hit",
+          a.value > 0 ? `for ${a.value.toLocaleString()} each.` : '.',
+          "A sabotender's 100,000 Needles hit nobody.",
+        );
+      case 'Acutender':
+        return line(
+          'An acutender shielded',
+          '.',
+          'An acutender shielded nobody.',
+        );
+      default:
+        return <span>{a.kind}</span>;
+    }
+  };
+
   type Ev =
     | {
         kind: 'map';
@@ -1229,7 +1345,8 @@ const CCMatchDetail = ({
     | { kind: 'ko'; t: number; k: PvpStatsKill }
     | { kind: 'lb'; t: number; lb: PvpStatsLimitBreak }
     | { kind: 'ka'; t: number; a: KeyAction }
-    | { kind: 'kit'; t: number; p: PvpStatsPickup };
+    | { kind: 'kit'; t: number; p: PvpStatsPickup }
+    | { kind: 'arena'; t: number; a: PvpStatsArenaEvent };
 
   const events = useMemo<Ev[]>(() => {
     if (!timeline) return [];
@@ -1265,6 +1382,11 @@ const CCMatchDetail = ({
     (timeline.pickups ?? []).forEach((p) =>
       evs.push({ kind: 'kit', t: p.timestamp, p }),
     );
+    // Arena events, from the plugin.
+    (timeline.arenaEvents ?? []).forEach((a) => {
+      if (match.matchStart && a.timestamp < match.matchStart) return;
+      evs.push({ kind: 'arena', t: a.timestamp, a });
+    });
     return evs.sort((a, b) => a.t - b.t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeline, match, timing, keyActions]);
@@ -1329,6 +1451,17 @@ const CCMatchDetail = ({
             has(actionName(e.a.actionId), f),
         );
       }
+      if (e.kind === 'arena') {
+        const on =
+          e.a.kind === 'BombCore' ? evFilter.bombCores : evFilter.arena;
+        if (!on) return false;
+        return frags.some(
+          (f) =>
+            (e.a.players.length === 0 && f.length === 0) ||
+            e.a.players.some((p) => has(p, f)) ||
+            has(ARENA_LABELS[e.a.kind] ?? '', f),
+        );
+      }
       if (e.kind === 'kit') {
         if (!evFilter.kits) return false;
         return frags.some(
@@ -1353,6 +1486,7 @@ const CCMatchDetail = ({
     if (e.kind === 'ko') return describeKill(e.k);
     if (e.kind === 'lb') return describeLb(e.lb);
     if (e.kind === 'ka') return describeKa(e.a);
+    if (e.kind === 'arena') return describeArena(e.a);
     if (e.kind === 'kit') {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -1544,6 +1678,26 @@ const CCMatchDetail = ({
                   label="Guard Cracks"
                 />
               </Hover>
+              {timeline?.arenaEvents && (
+                <>
+                  <Hover tip="The arena's own events: eruptions on the Volcanic Heart, turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, and heat waves and sandpit creatures on the Red Sands. From the plugin.">
+                    <ImCheckbox
+                      checked={evFilter.arena}
+                      onChange={(v) => setEvFilter((f) => ({ ...f, arena: v }))}
+                      label="Arena Events"
+                    />
+                  </Hover>
+                  <Hover tip="Each bomb core picked up on the Volcanic Heart, with the Hardcore stacks it brought the player to.">
+                    <ImCheckbox
+                      checked={evFilter.bombCores}
+                      onChange={(v) =>
+                        setEvFilter((f) => ({ ...f, bombCores: v }))
+                      }
+                      label="Bomb Cores"
+                    />
+                  </Hover>
+                </>
+              )}
               {timeline?.pickups && (
                 <Hover tip="A medicine kit picked up off the ground. From the plugin, for matches played since it started keeping these.">
                   <ImCheckbox

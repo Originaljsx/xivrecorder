@@ -4,6 +4,7 @@ import {
   buildKits,
   buildModel,
   kitCooldown,
+  markerPosition,
   buildTerrain,
   firstEventAt,
   heightAt,
@@ -291,5 +292,71 @@ describe('medicine kits', () => {
   it('draws no kits for a custom match where nobody took one', () => {
     const custom: PvpStatsMatch = { ...match, matchType: 'Custom' };
     expect(buildModel(replay, custom, []).kits).toEqual([]);
+  });
+});
+
+describe('arena markers', () => {
+  it('puts markers and heat waves from the plugin on the replay clock', () => {
+    const m = buildModel(replay, undefined, undefined, {
+      markers: [
+        {
+          kind: 'Bomb',
+          id: 0,
+          start: 1_020_000,
+          end: 1_029_000,
+          x: 15,
+          z: -20,
+        },
+        {
+          kind: 'Tornado',
+          id: 0,
+          start: 1_030_000,
+          end: 1_060_000,
+          x: 0,
+          z: 17,
+          path: [1_030_000, 0, 17, 1_031_000, 2, 17],
+        },
+        // The bombs' own casts are left out: the fuse shows them.
+        {
+          kind: 'Cast',
+          id: 28726,
+          start: 1_024_000,
+          end: 1_027_000,
+          x: 15,
+          z: -20,
+        },
+        {
+          kind: 'Cast',
+          id: 32365,
+          start: 1_040_000,
+          end: 1_042_700,
+          x: 7,
+          z: 3,
+        },
+      ],
+      events: [
+        { timestamp: 1_045_000, kind: 'HeatWave', players: [], value: 0 },
+        { timestamp: 1_046_000, kind: 'Antlion', players: [], value: 0 },
+      ],
+    });
+    expect(m.markers?.map((x) => [x.kind, x.start, x.y])).toEqual([
+      ['Bomb', 20_000, -20],
+      ['Tornado', 30_000, 17],
+      ['Cast', 40_000, 3],
+    ]);
+    expect(m.markers?.[1].path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
+    expect(m.heatWaves).toEqual([45_000]);
+  });
+
+  it('moves along a path, and jumps a teleport or a long wait', () => {
+    const base = { kind: 'Yojimbo', id: 0, start: 0, end: 99_000, x: 2, y: 55 };
+    const walk = { ...base, path: [0, 0, 0, 1000, 4, 0] };
+    expect(markerPosition(walk, 500)).toEqual([2, 0]);
+    expect(markerPosition(walk, 5000)).toEqual([4, 0]);
+    const jump = { ...base, path: [0, 2, 55, 1000, 7, 3] };
+    expect(markerPosition(jump, 500)).toEqual([2, 55]);
+    const wait = { ...base, path: [0, 2, 55, 60_000, 4, 55] };
+    expect(markerPosition(wait, 30_000)).toEqual([2, 55]);
+    expect(markerPosition({ ...base }, 500)).toEqual([2, 55]);
   });
 });

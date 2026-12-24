@@ -7,6 +7,8 @@ import {
   CCReplay,
   CCReplayActor,
   CCReplayEvent,
+  PvpStatsArenaEvent,
+  PvpStatsMarker,
   PvpStatsMatch,
   PvpStatsPickup,
 } from 'main/types';
@@ -255,6 +257,68 @@ export const kitCooldown = (kit: Kit, t: number) => {
   return Math.max(0, (last + KIT_RESPAWN_MS - t) / 1000);
 };
 
+/** Something an arena event put on the map; times are ms since t0. */
+export type Marker = {
+  kind: string;
+  id: number;
+  start: number;
+  end: number;
+  x: number;
+  y: number;
+  /** For things that move: t, x, y repeated. */
+  path?: number[];
+};
+
+/** A bomb explodes this long after it appears. */
+export const BOMB_FUSE_MS = 8800;
+/** Everyone is launched this long after the feathers appear. */
+export const FEATHER_MS = 20_000;
+/** A heat wave, and its geysers at the two sandpits, last this long. */
+export const HEAT_WAVE_MS = 40_000;
+/** The Red Sands sandpits, where the geysers and creatures come up. */
+export const SANDPITS: [number, number][] = [
+  [52, 8],
+  [-52, -8],
+];
+/** The bombs' own casts: the fuse already shows these. */
+const BOMB_CASTS = new Set([28725, 28726]);
+/** Names of the casts worth a label. */
+export const CAST_NAMES: Record<number, string> = {
+  32365: 'Tsujigiri',
+  32366: 'Onmyojutsu',
+  35751: 'Devour',
+  35752: '100,000 Needles',
+  35753: 'Therapeutic Needles',
+  35754: 'Landslip',
+};
+
+/** Where something that moves is at `t`, going by its kept path. */
+export const markerPosition = (m: Marker, t: number): [number, number] => {
+  const p = m.path;
+  if (!p || p.length < 3) return [m.x, m.y];
+  let last = p.length - 3;
+  for (let i = 0; i + 3 < p.length; i += 3) {
+    if (t < p[i + 3]) {
+      last = i;
+      break;
+    }
+  }
+  if (last + 3 >= p.length) return [p[last + 1], p[last + 2]];
+  const span = p[last + 3] - p[last];
+  const far = Math.hypot(p[last + 4] - p[last + 1], p[last + 5] - p[last + 2]);
+  // A long gap is waiting, and a long step is a teleport.
+  if (span > 3000 || far > 30) {
+    return t >= p[last + 3]
+      ? [p[last + 4], p[last + 5]]
+      : [p[last + 1], p[last + 2]];
+  }
+  const k = Math.min(1, Math.max(0, (t - p[last]) / Math.max(1, span)));
+  return [
+    p[last + 1] + (p[last + 4] - p[last + 1]) * k,
+    p[last + 2] + (p[last + 5] - p[last + 2]) * k,
+  ];
+};
+
 export type ReplayModel = {
   replay: CCReplay;
   actors: ActorInfo[];
@@ -273,6 +337,10 @@ export type ReplayModel = {
   clockOffset: number;
   /** Medicine kits picked up; undefined when the plugin did not record them. */
   kits?: Kit[];
+  /** Arena objects and casts, from the plugin's replay. */
+  markers?: Marker[];
+  /** When each heat wave begins, ms since t0. */
+  heatWaves?: number[];
 };
 
 export type ActorState = {
@@ -408,6 +476,7 @@ export const buildModel = (
   replay: CCReplay,
   match?: PvpStatsMatch,
   pickups?: PvpStatsPickup[],
+  arena?: { markers?: PvpStatsMarker[]; events?: PvpStatsArenaEvent[] },
 ): ReplayModel => {
   const roster = match ? matchPlayers(match) : [];
   const local = match?.localTeam;
@@ -537,6 +606,22 @@ export const buildModel = (
     start,
     end,
     clockOffset,
+    markers: arena?.markers
+      ?.filter((m) => !(m.kind === 'Cast' && BOMB_CASTS.has(m.id)))
+      .map((m) => ({
+        kind: m.kind,
+        id: m.id,
+        start: m.start + clockOffset - replay.t0,
+        end: m.end + clockOffset - replay.t0,
+        x: m.x,
+        y: m.z,
+        path: m.path?.map((v, i) =>
+          i % 3 === 0 ? v + clockOffset - replay.t0 : v,
+        ),
+      })),
+    heatWaves: arena?.events
+      ?.filter((e) => e.kind === 'HeatWave')
+      .map((e) => e.timestamp + clockOffset - replay.t0),
     kits: pickups
       ? buildKits(
           pickups.map((p) => ({

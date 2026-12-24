@@ -233,6 +233,39 @@ type PvpStatsPickup = {
   z: number;
 };
 
+/**
+ * An arena event from the plugin: an eruption, turbulence, the pneumatic
+ * parade, a heat wave or a sandpit creature. `kind` is the plugin's
+ * ArenaEventKind name.
+ */
+type PvpStatsArenaEvent = {
+  /** Epoch ms on the plugin's clock. */
+  timestamp: number;
+  kind: string;
+  /** Character names it affected, if it singles any out. */
+  players: string[];
+  /** Hardcore stacks for a bomb core, damage each for the Sabotender. */
+  value: number;
+};
+
+/**
+ * Something an arena event put on the map, from the plugin's replay. `kind`
+ * is the plugin's ReplayMarkerKind name.
+ */
+type PvpStatsMarker = {
+  kind: string;
+  /** The action, for a cast. */
+  id: number;
+  /** Epoch ms first and last seen; for a cast, when it starts and lands. */
+  start: number;
+  end: number;
+  /** Game coordinates (x east, z south). */
+  x: number;
+  z: number;
+  /** For things that move: epoch ms, x, z, repeated. */
+  path?: number[];
+};
+
 type PvpStatsMapEvent = {
   timestamp: number;
   type: string;
@@ -439,6 +472,8 @@ type PvpStatsTimeline = {
   actions: Record<string, PvpStatsActionSummary[]>;
   /** Missing for matches recorded before the plugin kept these. */
   pickups?: PvpStatsPickup[];
+  arenaEvents?: PvpStatsArenaEvent[];
+  markers?: PvpStatsMarker[];
 };
 
 /**
@@ -851,6 +886,8 @@ export {
   CCReplayActor,
   CCReplayEvent,
   PvpStatsMapEvent,
+  PvpStatsArenaEvent,
+  PvpStatsMarker,
   PvpStatsPickup,
   PvpStatsProgressPoint,
   PvpStatsKeyCasts,

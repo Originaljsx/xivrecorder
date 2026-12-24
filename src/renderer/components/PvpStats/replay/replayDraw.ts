@@ -14,6 +14,8 @@ export type ViewOptions = {
   follow: boolean;
   /** Medicine kits and their cooldowns. */
   kits?: boolean;
+  /** Arena events: bombs, feathers, tornadoes, creatures and so on. */
+  arena?: boolean;
 };
 
 export type ViewProps = {

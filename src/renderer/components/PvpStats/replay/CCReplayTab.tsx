@@ -134,7 +134,11 @@ const ReplayPlayer = ({
 }: Props & { replay: CCReplay }) => {
   const place = useMemo(() => places.get(match.id), [match.id]);
   const model: ReplayModel = useMemo(
-    () => buildModel(replay, match, timeline?.pickups),
+    () =>
+      buildModel(replay, match, timeline?.pickups, {
+        markers: timeline?.markers,
+        events: timeline?.arenaEvents,
+      }),
     [replay, match, timeline],
   );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
@@ -420,6 +424,15 @@ const ReplayPlayer = ({
           onChange={setOption('effects')}
           label="Actions"
         />
+        {Boolean(model.markers?.length || model.heatWaves?.length) && (
+          <Hover tip="The arena's events (2D view): bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.">
+            <ImCheckbox
+              checked={options.arena ?? true}
+              onChange={setOption('arena')}
+              label="Arena"
+            />
+          </Hover>
+        )}
         {model.kits && (
           <Hover tip="Medicine kits (2D view). One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox

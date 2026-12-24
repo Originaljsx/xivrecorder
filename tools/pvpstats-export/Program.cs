@@ -693,6 +693,85 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         ["keyCasts"] = keyCastsObj,
         ["actions"] = actionsObj,
     };
+    // Arena events (eruption, turbulence, pneumatic parade, heat wave,
+    // sandpit creatures) for the timeline.
+    string[] arenaKinds = { "Eruption", "BombCore", "Feathers", "Turbulence", "PneumaticParade", "Tsujigiri", "Onmyojutsu", "HeatWave", "Antlion", "Sabotender", "Acutender" };
+    string[] markerKinds = { "Bomb", "BombOrb", "Feather", "Tornado", "SwiftOrb", "Yojimbo", "Onmyoji", "Gold", "Antlion", "Sabotender", "Acutender", "Cast" };
+    static string? KindName(BsonValue v, string[] names) =>
+        v.IsString ? v.AsString : v.IsNumber && v.AsInt32 >= 0 && v.AsInt32 < names.Length ? names[v.AsInt32] : null;
+    if (tdoc["ArenaEvents"].IsArray)
+    {
+        var arenaArray = new JsonArray();
+        foreach (var item in tdoc["ArenaEvents"].AsArray)
+        {
+            if (!item.IsDocument) continue;
+            var d = item.AsDocument;
+            var ts = Ms(d["Timestamp"]);
+            var kind = KindName(d["Kind"], arenaKinds);
+            if (ts == null || kind == null) continue;
+            var players = new JsonArray();
+            if (d["Players"].IsArray)
+            {
+                foreach (var p in d["Players"].AsArray)
+                {
+                    // "First Last World"
+                    if (p.IsString) players.Add((JsonNode)string.Join(' ', p.AsString.Split(' ').Take(2)));
+                }
+            }
+            arenaArray.Add((JsonNode)new JsonObject
+            {
+                ["timestamp"] = ts.Value,
+                ["kind"] = kind,
+                ["players"] = players,
+                ["value"] = d["Value"].IsNumber ? d["Value"].AsInt64 : 0,
+            });
+        }
+        result["arenaEvents"] = arenaArray;
+    }
+
+    // What the arena events put on the map, kept with the plugin's replay.
+    if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["Markers"].IsArray)
+    {
+        var replay = tdoc["Replay"].AsDocument;
+        var replayStart = Ms(replay["Start"]);
+        var markersArray = new JsonArray();
+        if (replayStart != null)
+        {
+            long At(BsonValue seconds) => replayStart.Value + (long)Math.Round((seconds.IsNumber ? seconds.AsDouble : 0) * 1000);
+            foreach (var item in replay["Markers"].AsArray)
+            {
+                if (!item.IsDocument) continue;
+                var d = item.AsDocument;
+                var kind = KindName(d["Kind"], markerKinds);
+                if (kind == null) continue;
+                var marker = new JsonObject
+                {
+                    ["kind"] = kind,
+                    ["id"] = d["Id"].IsNumber ? d["Id"].AsInt64 : 0,
+                    ["start"] = At(d["Start"]),
+                    ["end"] = At(d["End"]),
+                    ["x"] = d["X"].IsNumber ? d["X"].AsDouble : 0,
+                    ["z"] = d["Z"].IsNumber ? d["Z"].AsDouble : 0,
+                };
+                if (d["Path"].IsArray)
+                {
+                    // time, x, z repeated; times become epoch ms.
+                    var path = new JsonArray();
+                    var raw = d["Path"].AsArray;
+                    for (int i = 0; i + 2 < raw.Count; i += 3)
+                    {
+                        path.Add((JsonNode)At(raw[i]));
+                        path.Add((JsonNode)(raw[i + 1].IsNumber ? raw[i + 1].AsDouble : 0));
+                        path.Add((JsonNode)(raw[i + 2].IsNumber ? raw[i + 2].AsDouble : 0));
+                    }
+                    marker["path"] = path;
+                }
+                markersArray.Add((JsonNode)marker);
+            }
+        }
+        result["markers"] = markersArray;
+    }
+
     // Left out for matches recorded before the plugin kept pickups.
     if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["Pickups"].IsArray)
     {
