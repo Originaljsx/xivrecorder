@@ -425,7 +425,7 @@ const ReplayPlayer = ({
           label="Actions"
         />
         {Boolean(model.markers?.length || model.heatWaves?.length) && (
-          <Hover tip="The arena's events (2D view): bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.">
+          <Hover tip="The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.">
             <ImCheckbox
               checked={options.arena ?? true}
               onChange={setOption('arena')}
@@ -434,7 +434,7 @@ const ReplayPlayer = ({
           </Hover>
         )}
         {model.kits && (
-          <Hover tip="Medicine kits (2D view). One shows while it is on the ground, and counts down 30s after someone takes it.">
+          <Hover tip="Medicine kits. One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox
               checked={options.kits ?? true}
               onChange={setOption('kits')}

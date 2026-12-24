@@ -10,8 +10,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ImButton } from '../imgui';
 import {
   ActorState,
+  BOMB_FUSE_MS,
+  CAST_NAMES,
+  FEATHER_MS,
+  HEAT_WAVE_MS,
+  KIT_SPAWN_MS,
+  SANDPITS,
   firstEventAt,
   heightAt,
+  kitCooldown,
+  markerPosition,
   newActorState,
   sampleActor,
   samplePosition,
@@ -28,6 +36,7 @@ import {
   ViewProps,
   isGuard,
   jobIconImage,
+  kitIconImage,
   shortName,
 } from './replayDraw';
 
@@ -285,6 +294,166 @@ const Replay3D = (props: ViewProps) => {
     crystalGroup.add(crystal, crystalRing, crystalLight);
     crystalGroup.visible = false;
     scene.add(crystalGroup);
+
+    /* ---------- medicine kits and arena events ---------- */
+    type Mark = {
+      group: THREE.Group;
+      mat: THREE.MeshStandardMaterial;
+      label?: {
+        canvas: HTMLCanvasElement;
+        tex: THREE.CanvasTexture;
+        key: string;
+      };
+    };
+    const markGeo = own(new THREE.SphereGeometry(1, 18, 12));
+    const discGeo = own(new THREE.CircleGeometry(1, 40));
+    const castRingGeo = own(new THREE.RingGeometry(0.85, 1, 48));
+    /** A coloured shape on the ground at a spot, with an optional label. */
+    const makeMark = (
+      color: number,
+      shape: 'ball' | 'disc' | 'ring' | 'pillar',
+      size: number,
+      labelled: boolean,
+      labelSize = 1,
+    ): Mark => {
+      const flat = shape === 'disc' || shape === 'ring';
+      const mat = own(
+        new THREE.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: 0.55,
+          roughness: 0.5,
+          transparent: true,
+          opacity: shape === 'disc' ? 0.3 : 1,
+          side: flat ? THREE.DoubleSide : THREE.FrontSide,
+          depthWrite: !flat,
+        }),
+      );
+      let geo: THREE.BufferGeometry = markGeo;
+      if (shape === 'disc') geo = discGeo;
+      if (shape === 'ring') geo = castRingGeo;
+      const mesh = new THREE.Mesh(geo, mat);
+      if (flat) {
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.scale.setScalar(size);
+        mesh.position.y = 0.2;
+      } else if (shape === 'pillar') {
+        // A tornado: tall and thin.
+        mesh.scale.set(size, size * 3, size);
+        mesh.position.y = size * 3;
+      } else {
+        mesh.scale.setScalar(size);
+        mesh.position.y = size + 0.4;
+      }
+      const group = new THREE.Group();
+      group.add(mesh);
+      group.visible = false;
+      const mark: Mark = { group, mat };
+      if (labelled) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const tex = own(new THREE.CanvasTexture(c));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const sprite = new THREE.Sprite(
+          own(
+            new THREE.SpriteMaterial({
+              map: tex,
+              sizeAttenuation: false,
+              transparent: true,
+              depthTest: false,
+            }),
+          ),
+        );
+        sprite.center.set(0.5, 0);
+        sprite.scale.set(0.11 * labelSize, 0.0275 * labelSize, 1);
+        sprite.position.y = flat
+          ? 1.2
+          : size * (shape === 'pillar' ? 6 : 2) + 1;
+        sprite.renderOrder = 11;
+        group.add(sprite);
+        mark.label = { canvas: c, tex, key: '\u0000' };
+      }
+      scene.add(group);
+      return mark;
+    };
+    /** `icon` is drawn in the middle, under the text, dimmed if `dim`. */
+    const setLabel = (
+      mark: Mark,
+      text: string,
+      icon?: HTMLImageElement,
+      dim = false,
+    ) => {
+      const l = mark.label;
+      const key = `${text}|${icon ? 1 : 0}|${dim ? 1 : 0}`;
+      if (!l || l.key === key) return;
+      l.key = key;
+      const ctx = l.canvas.getContext('2d')!;
+      ctx.clearRect(0, 0, l.canvas.width, l.canvas.height);
+      if (icon) {
+        const d = l.canvas.height;
+        ctx.globalAlpha = dim ? 0.4 : 1;
+        ctx.drawImage(icon, (l.canvas.width - d) / 2, 0, d, d);
+        ctx.globalAlpha = 1;
+      }
+      if (text) {
+        ctx.font = 'bold 34px "Segoe UI", Tahoma, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#000000';
+        ctx.strokeText(text, l.canvas.width / 2, l.canvas.height / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, l.canvas.width / 2, l.canvas.height / 2);
+      }
+      l.tex.needsUpdate = true;
+    };
+    const place = (mark: Mark, x: number, y: number) => {
+      mark.group.position.set(x, heightAt(terrain, x, y), y);
+    };
+
+    const kitMarks = (model.kits ?? []).map((kit) => {
+      const mark = makeMark(0x46a03f, 'ball', 0.9, true, 1.6);
+      place(mark, kit.x, kit.y);
+      return { kit, mark };
+    });
+    const MARK_STYLE: Record<
+      string,
+      [number, 'ball' | 'disc' | 'ring' | 'pillar', number, boolean]
+    > = {
+      Bomb: [0xc02020, 'ball', 1.2, true],
+      BombOrb: [0xffa030, 'ball', 0.5, false],
+      Feather: [0x303030, 'ball', 1.0, true],
+      Tornado: [0xc0c0c0, 'pillar', 1.2, false],
+      SwiftOrb: [0x50d050, 'ball', 0.5, false],
+      Gold: [0xf0d830, 'ball', 0.5, false],
+      Cast: [0xe0453c, 'ring', 5, true],
+    };
+    const NPC_TEXT: Record<string, string> = {
+      Yojimbo: 'Yojimbo',
+      Onmyoji: 'Onmyoji',
+      Antlion: 'Antlion',
+      Sabotender: 'Sabotender',
+      Acutender: 'Acutender',
+    };
+    const arenaMarks = (model.markers ?? []).map((m) => {
+      const [color, shape, size, labelled] = MARK_STYLE[m.kind] ?? [
+        0x804080,
+        'ball',
+        1.3,
+        true,
+      ];
+      const mark = makeMark(color, shape, size, labelled);
+      place(mark, m.x, m.y);
+      return { m, mark };
+    });
+    const geyserMarks = (model.heatWaves ?? []).flatMap((start) =>
+      SANDPITS.map(([gx, gy]) => {
+        const mark = makeMark(0xffc840, 'disc', 10, true);
+        place(mark, gx, gy);
+        return { start, mark };
+      }),
+    );
 
     /* ---------- players ---------- */
     const bodyGeo = own(new THREE.CapsuleGeometry(0.5, 0.9, 4, 12));
@@ -637,6 +806,79 @@ const Replay3D = (props: ViewProps) => {
         }
       }
       segGeo.setDrawRange(0, seg * 2);
+      /* medicine kits: green while on the ground, a countdown while away */
+      const showKits =
+        (options.kits ?? true) && t >= model.start + KIT_SPAWN_MS;
+      kitMarks.forEach(({ kit, mark }) => {
+        mark.group.visible = showKits;
+        if (!showKits) return;
+        const left = kitCooldown(kit, t);
+        mark.mat.color.setHex(left > 0 ? 0x505050 : 0x46a03f);
+        mark.mat.emissive.setHex(left > 0 ? 0x202020 : 0x46a03f);
+        mark.mat.opacity = left > 0 ? 0.45 : 1;
+        // The elixir icon, with the seconds left over it while the kit is away.
+        const icon = kitIconImage();
+        setLabel(
+          mark,
+          left > 0 ? String(Math.ceil(left)) : icon ? '' : 'Kit',
+          icon,
+          left > 0,
+        );
+      });
+
+      /* arena events */
+      const showArena = options.arena ?? true;
+      geyserMarks.forEach(({ start, mark }) => {
+        const left = start + HEAT_WAVE_MS - t;
+        mark.group.visible = showArena && t >= start && left > 0;
+        if (mark.group.visible) {
+          setLabel(mark, `Geyser ${Math.ceil(left / 1000)}s`);
+        }
+      });
+      arenaMarks.forEach(({ m, mark }) => {
+        if (!showArena || t < m.start) {
+          mark.group.visible = false;
+          return;
+        }
+        if (m.kind === 'Cast') {
+          mark.group.visible = t <= m.end;
+          if (mark.group.visible) {
+            setLabel(
+              mark,
+              `${CAST_NAMES[m.id] ?? ''} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`,
+            );
+          }
+          return;
+        }
+        if (t > m.end + 300) {
+          mark.group.visible = false;
+          return;
+        }
+        mark.group.visible = true;
+        if (m.path) {
+          const [px, py] = markerPosition(m, t);
+          // The automata and creatures wait off the field until their event.
+          if (NPC_TEXT[m.kind] && Math.hypot(px - m.x, py - m.y) < 3) {
+            mark.group.visible = false;
+            return;
+          }
+          place(mark, px, py);
+        }
+        if (m.kind === 'Bomb') {
+          const fuse = m.start + BOMB_FUSE_MS - t;
+          mark.group.visible = fuse > -600;
+          setLabel(mark, fuse > 0 ? String(Math.ceil(fuse / 1000)) : 'Boom');
+        } else if (m.kind === 'Feather') {
+          const launch = m.start + FEATHER_MS - t;
+          setLabel(
+            mark,
+            launch > 0 ? `Feather ${Math.ceil(launch / 1000)}` : 'Feather',
+          );
+        } else if (NPC_TEXT[m.kind]) {
+          setLabel(mark, NPC_TEXT[m.kind]);
+        }
+      });
+
       segGeo.getAttribute('position').needsUpdate = true;
       segGeo.getAttribute('color').needsUpdate = true;
 
