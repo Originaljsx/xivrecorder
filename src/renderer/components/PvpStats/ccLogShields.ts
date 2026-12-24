@@ -105,6 +105,11 @@ const amplificationFlag = flag('ccStats.damageCountsAmplification', false);
 export const setDamageCountsAmplification = amplificationFlag.set;
 export const useDamageCountsAmplification = amplificationFlag.use;
 
+/** The Healing Reduced column is off unless ticked. */
+const healingReducedFlag = flag('ccStats.showHealingReduced', false);
+export const setShowHealingReduced = healingReducedFlag.set;
+export const useShowHealingReduced = healingReducedFlag.use;
+
 export const AMPLIFICATION_NOTE =
   "Tick to add to each player's Damage Dealt the extra damage other " +
   "players dealt because of that player's damage amplifications: a " +
