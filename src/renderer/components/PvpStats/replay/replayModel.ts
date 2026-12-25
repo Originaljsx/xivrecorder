@@ -267,6 +267,8 @@ export type Marker = {
   y: number;
   /** For things that move: t, x, y repeated. */
   path?: number[];
+  /** For a cast: what it is called. */
+  label?: string;
 };
 
 /** A bomb explodes this long after it appears. */
@@ -280,17 +282,66 @@ export const SANDPITS: [number, number][] = [
   [52, 8],
   [-52, -8],
 ];
-/** The bombs' own casts: the fuse already shows these. */
-const BOMB_CASTS = new Set([28725, 28726]);
-/** Names of the casts worth a label. */
-export const CAST_NAMES: Record<number, string> = {
-  32365: 'Tsujigiri',
-  32366: 'Onmyojutsu',
-  35751: 'Devour',
-  35752: '100,000 Needles',
-  35753: 'Therapeutic Needles',
-  35754: 'Landslip',
+/**
+ * A bomb lands first, hitting a small circle around itself this long after
+ * it appears.
+ */
+export const BOMB_IMPACT_MS = 3700;
+export const BOMB_IMPACT_RADIUS = 5;
+/**
+ * The explosion is a cross: one line east-west and one north-south through
+ * the bomb, right across the arena and through walls. Players hit stood
+ * within about this far (yalms) of a line's middle.
+ */
+export const BOMB_LINE_HALF_WIDTH = 5;
+/** How long before each the game shows where it will hit: their cast time. */
+export const BOMB_TELEGRAPH_MS = 3000;
+
+/**
+ * What a cast is called, by who is casting: the game does not say which
+ * action it is. The antlion casts two at once, told apart by their length.
+ */
+export const castName = (caster: string, ms: number) => {
+  switch (caster) {
+    case 'Yojimbo':
+      return 'Tsujigiri';
+    case 'Onmyoji':
+      return 'Onmyojutsu';
+    case 'Sabotender':
+      return '100,000 Needles';
+    case 'Acutender':
+      return 'Therapeutic Needles';
+    case 'Antlion':
+      return ms > 5500 ? 'Devour' : 'Landslip';
+    default:
+      return '';
+  }
 };
+
+/**
+ * Names each cast after whoever was standing there casting, and leaves out
+ * the bombs' own casts: their fuse already counts them down.
+ */
+export const nameCasts = (markers: Marker[]): Marker[] =>
+  markers.flatMap((m) => {
+    if (m.kind !== 'Cast') return [m];
+    let caster: Marker | undefined;
+    let nearest = 2;
+    markers.forEach((o) => {
+      if (o.kind === 'Cast') return;
+      if (o.start > m.start + 500 || o.end < m.start - 500) return;
+      const [x, y] = markerPosition(o, m.start);
+      const d = Math.hypot(x - m.x, y - m.y);
+      if (d < nearest) {
+        nearest = d;
+        caster = o;
+      }
+    });
+    if (caster?.kind === 'Bomb') return [];
+    return [
+      { ...m, label: caster ? castName(caster.kind, m.end - m.start) : '' },
+    ];
+  });
 
 /** Where something that moves is at `t`, going by its kept path. */
 export const markerPosition = (m: Marker, t: number): [number, number] => {
@@ -606,19 +657,21 @@ export const buildModel = (
     start,
     end,
     clockOffset,
-    markers: arena?.markers
-      ?.filter((m) => !(m.kind === 'Cast' && BOMB_CASTS.has(m.id)))
-      .map((m) => ({
-        kind: m.kind,
-        id: m.id,
-        start: m.start + clockOffset - replay.t0,
-        end: m.end + clockOffset - replay.t0,
-        x: m.x,
-        y: m.z,
-        path: m.path?.map((v, i) =>
-          i % 3 === 0 ? v + clockOffset - replay.t0 : v,
-        ),
-      })),
+    markers:
+      arena?.markers &&
+      nameCasts(
+        arena.markers.map((m) => ({
+          kind: m.kind,
+          id: m.id,
+          start: m.start + clockOffset - replay.t0,
+          end: m.end + clockOffset - replay.t0,
+          x: m.x,
+          y: m.z,
+          path: m.path?.map((v, i) =>
+            i % 3 === 0 ? v + clockOffset - replay.t0 : v,
+          ),
+        })),
+      ),
     heatWaves: arena?.events
       ?.filter((e) => e.kind === 'HeatWave')
       .map((e) => e.timestamp + clockOffset - replay.t0),

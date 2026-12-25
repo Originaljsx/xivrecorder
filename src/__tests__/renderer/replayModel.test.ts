@@ -3,6 +3,7 @@ import {
   assignKits,
   buildKits,
   buildModel,
+  castName,
   kitCooldown,
   markerPosition,
   buildTerrain,
@@ -316,33 +317,37 @@ describe('arena markers', () => {
           z: 17,
           path: [1_030_000, 0, 17, 1_031_000, 2, 17],
         },
-        // The bombs' own casts are left out: the fuse shows them.
+        // The game gives no action for a cast. The bombs' own are left out:
+        // the fuse shows them. Others are named after whoever is casting.
         {
           kind: 'Cast',
-          id: 28726,
+          id: 0,
           start: 1_024_000,
           end: 1_027_000,
           x: 15,
           z: -20,
         },
         {
-          kind: 'Cast',
-          id: 32365,
-          start: 1_040_000,
-          end: 1_042_700,
-          x: 7,
-          z: 3,
+          kind: 'Sabotender',
+          id: 0,
+          start: 1_000_000,
+          end: 1_060_000,
+          x: -4,
+          z: 41,
+          path: [1_000_000, -4, 41, 1_039_000, 52, 8],
         },
+        { kind: 'Cast', id: 0, start: 1_040_000, end: 1_044_700, x: 52, z: 8 },
       ],
       events: [
         { timestamp: 1_045_000, kind: 'HeatWave', players: [], value: 0 },
         { timestamp: 1_046_000, kind: 'Antlion', players: [], value: 0 },
       ],
     });
-    expect(m.markers?.map((x) => [x.kind, x.start, x.y])).toEqual([
-      ['Bomb', 20_000, -20],
-      ['Tornado', 30_000, 17],
-      ['Cast', 40_000, 3],
+    expect(m.markers?.map((x) => [x.kind, x.start, x.label])).toEqual([
+      ['Bomb', 20_000, undefined],
+      ['Tornado', 30_000, undefined],
+      ['Sabotender', 0, undefined],
+      ['Cast', 40_000, '100,000 Needles'],
     ]);
     expect(m.markers?.[1].path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
     expect(m.heatWaves).toEqual([45_000]);
@@ -358,5 +363,11 @@ describe('arena markers', () => {
     const wait = { ...base, path: [0, 2, 55, 60_000, 4, 55] };
     expect(markerPosition(wait, 30_000)).toEqual([2, 55]);
     expect(markerPosition({ ...base }, 500)).toEqual([2, 55]);
+  });
+
+  it("tells the antlion's two casts apart by their length", () => {
+    expect(castName('Antlion', 4700)).toBe('Landslip');
+    expect(castName('Antlion', 6700)).toBe('Devour');
+    expect(castName('Yojimbo', 2700)).toBe('Tsujigiri');
   });
 });

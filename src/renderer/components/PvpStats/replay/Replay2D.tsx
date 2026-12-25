@@ -7,7 +7,10 @@ import { ImButton } from '../imgui';
 import {
   ActorState,
   BOMB_FUSE_MS,
-  CAST_NAMES,
+  BOMB_IMPACT_MS,
+  BOMB_IMPACT_RADIUS,
+  BOMB_LINE_HALF_WIDTH,
+  BOMB_TELEGRAPH_MS,
   FEATHER_MS,
   HEAT_WAVE_MS,
   KIT_RESPAWN_MS,
@@ -216,7 +219,7 @@ const Replay2D = (props: ViewProps) => {
               -Math.PI / 2 + Math.PI * 2 * Math.min(1, Math.max(0, done)),
             );
             ctx.stroke();
-            const name = CAST_NAMES[m.id] ?? '';
+            const name = m.label ?? '';
             label(
               x,
               y + big + 16,
@@ -231,14 +234,33 @@ const Replay2D = (props: ViewProps) => {
           switch (m.kind) {
             case 'Bomb': {
               const fuse = m.start + BOMB_FUSE_MS - t;
+              const impact = m.start + BOMB_IMPACT_MS - t;
+              // The circle is on the ground from the start: the bomb lands in it.
+              if (impact > -400) {
+                ctx.beginPath();
+                ctx.arc(x, y, v.zoom * BOMB_IMPACT_RADIUS, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 160, 48, ${impact > 0 ? 0.25 : 0.65})`;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = 'rgba(255, 160, 48, 0.75)';
+                ctx.stroke();
+              }
+              // Then it explodes in a line east-west and a line north-south,
+              // right across the arena and through walls. Shown faintly from
+              // the start, as where it will go, and stronger once the game
+              // shows it.
+              if (fuse > -600) {
+                const half = v.zoom * BOMB_LINE_HALF_WIDTH;
+                let alpha = 0.7;
+                if (fuse > BOMB_TELEGRAPH_MS) alpha = 0.12;
+                else if (fuse > 0) alpha = 0.3;
+                ctx.fillStyle = `rgba(255, 160, 48, ${alpha})`;
+                ctx.fillRect(0, y - half, W, half * 2);
+                ctx.fillRect(x - half, 0, half * 2, H);
+              }
               if (fuse > 0) {
                 dot(x, y, big, '#c02020');
                 label(x, y, String(Math.ceil(fuse / 1000)));
-              } else if (fuse > -600) {
-                ctx.beginPath();
-                ctx.arc(x, y, big * 2.5, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(255, 160, 48, 0.5)';
-                ctx.fill();
               }
               break;
             }

@@ -11,7 +11,10 @@ import { ImButton } from '../imgui';
 import {
   ActorState,
   BOMB_FUSE_MS,
-  CAST_NAMES,
+  BOMB_IMPACT_MS,
+  BOMB_IMPACT_RADIUS,
+  BOMB_LINE_HALF_WIDTH,
+  BOMB_TELEGRAPH_MS,
   FEATHER_MS,
   HEAT_WAVE_MS,
   KIT_SPAWN_MS,
@@ -436,6 +439,40 @@ const Replay3D = (props: ViewProps) => {
       Sabotender: 'Sabotender',
       Acutender: 'Acutender',
     };
+    // A bomb's explosion: a line east-west and one north-south, right across
+    // the arena, and the small circle it lands on first.
+    const lineGeo = own(new THREE.PlaneGeometry(1, 1));
+    const makeBlast = (x: number, y: number) => {
+      const mat = own(
+        new THREE.MeshBasicMaterial({
+          color: 0xffa030,
+          transparent: true,
+          opacity: 0.25,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      const h = heightAt(terrain, x, y) + 0.25;
+      const eastWest = new THREE.Mesh(lineGeo, mat);
+      eastWest.rotation.x = -Math.PI / 2;
+      eastWest.scale.set(800, BOMB_LINE_HALF_WIDTH * 2, 1);
+      eastWest.position.set(x, h, y);
+      const northSouth = new THREE.Mesh(lineGeo, mat);
+      northSouth.rotation.x = -Math.PI / 2;
+      northSouth.scale.set(BOMB_LINE_HALF_WIDTH * 2, 800, 1);
+      northSouth.position.set(x, h + 0.02, y);
+      const lines = new THREE.Group();
+      lines.add(eastWest, northSouth);
+      const circleMat = own(mat.clone());
+      const circle = new THREE.Mesh(discGeo, circleMat);
+      circle.rotation.x = -Math.PI / 2;
+      circle.scale.setScalar(BOMB_IMPACT_RADIUS);
+      circle.position.set(x, h + 0.04, y);
+      lines.visible = false;
+      circle.visible = false;
+      scene.add(lines, circle);
+      return { lines, mat, circle, circleMat };
+    };
     const arenaMarks = (model.markers ?? []).map((m) => {
       const [color, shape, size, labelled] = MARK_STYLE[m.kind] ?? [
         0x804080,
@@ -445,7 +482,7 @@ const Replay3D = (props: ViewProps) => {
       ];
       const mark = makeMark(color, shape, size, labelled);
       place(mark, m.x, m.y);
-      return { m, mark };
+      return { m, mark, blast: m.kind === 'Bomb' ? makeBlast(m.x, m.y) : null };
     });
     const geyserMarks = (model.heatWaves ?? []).flatMap((start) =>
       SANDPITS.map(([gx, gy]) => {
@@ -835,7 +872,19 @@ const Replay3D = (props: ViewProps) => {
           setLabel(mark, `Geyser ${Math.ceil(left / 1000)}s`);
         }
       });
-      arenaMarks.forEach(({ m, mark }) => {
+      arenaMarks.forEach(({ m, mark, blast }) => {
+        if (blast) {
+          const fuse = m.start + BOMB_FUSE_MS - t;
+          const impact = m.start + BOMB_IMPACT_MS - t;
+          const on = showArena && t >= m.start;
+          // The circle is on the ground from the start; the lines are shown
+          // faintly from the start and stronger once the game shows them.
+          blast.lines.visible = on && fuse > -600;
+          if (fuse > BOMB_TELEGRAPH_MS) blast.mat.opacity = 0.12;
+          else blast.mat.opacity = fuse > 0 ? 0.3 : 0.7;
+          blast.circle.visible = on && impact > -400;
+          blast.circleMat.opacity = impact > 0 ? 0.3 : 0.65;
+        }
         if (!showArena || t < m.start) {
           mark.group.visible = false;
           return;
@@ -845,7 +894,7 @@ const Replay3D = (props: ViewProps) => {
           if (mark.group.visible) {
             setLabel(
               mark,
-              `${CAST_NAMES[m.id] ?? ''} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`,
+              `${m.label ?? ''} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`.trim(),
             );
           }
           return;
@@ -866,8 +915,8 @@ const Replay3D = (props: ViewProps) => {
         }
         if (m.kind === 'Bomb') {
           const fuse = m.start + BOMB_FUSE_MS - t;
-          mark.group.visible = fuse > -600;
-          setLabel(mark, fuse > 0 ? String(Math.ceil(fuse / 1000)) : 'Boom');
+          mark.group.visible = fuse > 0;
+          setLabel(mark, String(Math.ceil(fuse / 1000)));
         } else if (m.kind === 'Feather') {
           const launch = m.start + FEATHER_MS - t;
           setLabel(
