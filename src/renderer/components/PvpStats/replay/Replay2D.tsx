@@ -19,6 +19,7 @@ import {
   KIT_SPAWN_MS,
   firstEventAt,
   kitCooldown,
+  limitGaugeAt,
   newActorState,
   sampleActor,
   samplePosition,
@@ -36,6 +37,7 @@ import {
   isGuard,
   jobIconImage,
   kitIconImage,
+  limitGaugeColor,
   shortName,
   shortNumber,
 } from './replayDraw';
@@ -510,11 +512,17 @@ const Replay2D = (props: ViewProps) => {
             ctx.lineWidth = 2.5;
             ctx.stroke();
           }
-          // HP and MP.
+          // HP, MP and limit gauge.
+          const gauge = limitGaugeAt(model, i, t);
+          const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
-          const by = y - R - 11;
+          const by = y - R - 11 - extra;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-          ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8);
+          ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8 + extra);
+          if (gauge !== undefined) {
+            ctx.fillStyle = limitGaugeColor(gauge);
+            ctx.fillRect(x - bw / 2, by + 7, bw * gauge, 1.5);
+          }
           const k = s.maxHp ? Math.min(1, s.hp / s.maxHp) : 0;
           ctx.fillStyle = a.barColor;
           ctx.fillRect(x - bw / 2, by, bw * k, 4);

@@ -392,6 +392,11 @@ export type ReplayModel = {
   markers?: Marker[];
   /** When each heat wave begins, ms since t0. */
   heatWaves?: number[];
+  /**
+   * Per actor index: ms since t0 and percent, repeated. Only for players
+   * whose limit gauge the plugin recorded.
+   */
+  limitGauges: (number[] | undefined)[];
 };
 
 export type ActorState = {
@@ -507,6 +512,14 @@ export const sampleActor = (
   return out;
 };
 
+/** How full a player's limit gauge is, 0 to 1; undefined if not recorded. */
+export const limitGaugeAt = (model: ReplayModel, index: number, t: number) => {
+  const track = model.limitGauges[index];
+  if (!track) return undefined;
+  const i = sampleIndex(track, 2, t);
+  return i < 0 ? undefined : track[i * 2 + 1] / 100;
+};
+
 /** Index of the first event at or after `t` (events are time ordered). */
 export const firstEventAt = (events: { t: number }[], t: number) => {
   let lo = 0;
@@ -528,6 +541,7 @@ export const buildModel = (
   match?: PvpStatsMatch,
   pickups?: PvpStatsPickup[],
   arena?: { markers?: PvpStatsMarker[]; events?: PvpStatsArenaEvent[] },
+  limitGauge?: Record<string, number[]>,
 ): ReplayModel => {
   const roster = match ? matchPlayers(match) : [];
   const local = match?.localTeam;
@@ -657,6 +671,13 @@ export const buildModel = (
     start,
     end,
     clockOffset,
+    limitGauges: actors.map((a) =>
+      a.actor.kind === 'player'
+        ? limitGauge?.[a.name]?.map((v, i) =>
+            i % 2 === 0 ? v + clockOffset - replay.t0 : v,
+          )
+        : undefined,
+    ),
     markers:
       arena?.markers &&
       nameCasts(

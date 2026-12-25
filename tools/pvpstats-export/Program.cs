@@ -772,6 +772,33 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         result["markers"] = markersArray;
     }
 
+    // Everyone's limit gauge: epoch ms and percent, repeated. Players whose
+    // gauge the plugin could not read are missing.
+    if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["LimitGauge"].IsDocument)
+    {
+        var replay = tdoc["Replay"].AsDocument;
+        var replayStart = Ms(replay["Start"]);
+        if (replayStart != null)
+        {
+            var gauges = new JsonObject();
+            foreach (var (alias, packed) in replay["LimitGauge"].AsDocument)
+            {
+                if (!packed.IsBinary) continue;
+                // 3 bytes a sample: tenths of a second, then percent.
+                var bytes = packed.AsBinary;
+                var samples = new JsonArray();
+                for (int i = 0; i + 2 < bytes.Length; i += 3)
+                {
+                    samples.Add((JsonNode)(replayStart.Value + (bytes[i] | bytes[i + 1] << 8) * 100L));
+                    samples.Add((JsonNode)(int)bytes[i + 2]);
+                }
+                // "First Last World"
+                gauges[string.Join(' ', alias.Split(' ').Take(2))] = samples;
+            }
+            result["limitGauge"] = gauges;
+        }
+    }
+
     // Left out for matches recorded before the plugin kept pickups.
     if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["Pickups"].IsArray)
     {

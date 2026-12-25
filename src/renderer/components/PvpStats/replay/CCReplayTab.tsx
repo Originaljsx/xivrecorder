@@ -21,6 +21,7 @@ import {
   buildModel,
   buildTerrain,
   firstEventAt,
+  limitGaugeAt,
   matchClock,
   newActorState,
   sampleActor,
@@ -32,6 +33,7 @@ import {
   MP,
   SELECT,
   ViewOptions,
+  limitGaugeColor,
   shortNumber,
 } from './replayDraw';
 import Replay2D from './Replay2D';
@@ -135,10 +137,13 @@ const ReplayPlayer = ({
   const place = useMemo(() => places.get(match.id), [match.id]);
   const model: ReplayModel = useMemo(
     () =>
-      buildModel(replay, match, timeline?.pickups, {
-        markers: timeline?.markers,
-        events: timeline?.arenaEvents,
-      }),
+      buildModel(
+        replay,
+        match,
+        timeline?.pickups,
+        { markers: timeline?.markers, events: timeline?.arenaEvents },
+        timeline?.limitGauge,
+      ),
     [replay, match, timeline],
   );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
@@ -324,6 +329,9 @@ const ReplayPlayer = ({
     selected !== null
       ? spansAt(model.statuses[selected], uiTime).filter((s) => s.name)
       : [];
+
+  const selectedGauge =
+    selected !== null ? limitGaugeAt(model, selected, uiTime) : undefined;
 
   /* ---------- scrubber ---------- */
   const trackRef = useRef<HTMLDivElement>(null);
@@ -553,6 +561,7 @@ const ReplayPlayer = ({
               const a = model.actors[i];
               const s = states.get(i)!;
               const hp = s.maxHp ? s.hp / s.maxHp : 0;
+              const gauge = limitGaugeAt(model, i, uiTime);
               return (
                 // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
                 <div
@@ -604,6 +613,13 @@ const ReplayPlayer = ({
                     </div>
                     <Bar value={hp} color={a.barColor} height={5} />
                     <Bar value={s.mp / 10000} color={MP} height={2} />
+                    {gauge !== undefined && (
+                      <Bar
+                        value={gauge}
+                        color={limitGaugeColor(gauge)}
+                        height={2}
+                      />
+                    )}
                   </div>
                 </div>
               );
@@ -615,6 +631,8 @@ const ReplayPlayer = ({
               <span style={{ color: CC.header }}>{selectedInfo.name}</span>
               {' · MP '}
               {states.get(selectedInfo.index)?.mp ?? 0}
+              {selectedGauge !== undefined &&
+                ` · Limit gauge ${Math.round(selectedGauge * 100)}%`}
               <div style={{ color: CC.grey }}>
                 {selectedStatuses.length
                   ? selectedStatuses

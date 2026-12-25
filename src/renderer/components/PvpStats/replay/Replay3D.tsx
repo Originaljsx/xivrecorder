@@ -22,6 +22,7 @@ import {
   firstEventAt,
   heightAt,
   kitCooldown,
+  limitGaugeAt,
   markerPosition,
   newActorState,
   sampleActor,
@@ -40,6 +41,7 @@ import {
   isGuard,
   jobIconImage,
   kitIconImage,
+  limitGaugeColor,
   shortName,
 } from './replayDraw';
 
@@ -605,6 +607,11 @@ const Replay3D = (props: ViewProps) => {
     ) => {
       const info = model.actors[p.index];
       const hp = s.maxHp ? Math.min(1, s.hp / s.maxHp) : 0;
+      const gauge = limitGaugeAt(
+        model,
+        p.index,
+        propsRef.current.timeRef.current,
+      );
       const icon = jobIconImage(info.job, () => {
         // eslint-disable-next-line no-param-reassign
         p.labelKey = '';
@@ -612,6 +619,7 @@ const Replay3D = (props: ViewProps) => {
       const key = [
         Math.round(hp * 50),
         Math.round(s.mp / 500),
+        gauge === undefined ? '' : Math.round(gauge * 100),
         s.dead,
         cast?.name ?? '',
         cast ? Math.round(cast.k * 20) : 0,
@@ -683,11 +691,15 @@ const Replay3D = (props: ViewProps) => {
         const bw = 170;
         const bx = (LABEL_W - bw) / 2;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-        ctx.fillRect(bx - 2, 74, bw + 4, 22);
+        ctx.fillRect(bx - 2, 74, bw + 4, gauge === undefined ? 22 : 28);
         ctx.fillStyle = info.barColor;
         ctx.fillRect(bx, 76, bw * hp, 12);
         ctx.fillStyle = MP;
         ctx.fillRect(bx, 90, bw * Math.min(1, s.mp / 10000), 4);
+        if (gauge !== undefined) {
+          ctx.fillStyle = limitGaugeColor(gauge);
+          ctx.fillRect(bx, 96, bw * gauge, 4);
+        }
       }
       ctx.globalAlpha = 1;
       // eslint-disable-next-line no-param-reassign

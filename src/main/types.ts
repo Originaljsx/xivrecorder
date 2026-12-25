@@ -474,6 +474,8 @@ type PvpStatsTimeline = {
   pickups?: PvpStatsPickup[];
   arenaEvents?: PvpStatsArenaEvent[];
   markers?: PvpStatsMarker[];
+  /** Player name -> epoch ms and percent, repeated. */
+  limitGauge?: Record<string, number[]>;
 };
 
 /**

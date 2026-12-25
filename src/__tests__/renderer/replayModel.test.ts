@@ -9,6 +9,7 @@ import {
   buildTerrain,
   firstEventAt,
   heightAt,
+  limitGaugeAt,
   matchClock,
   newActorState,
   sampleActor,
@@ -293,6 +294,24 @@ describe('medicine kits', () => {
   it('draws no kits for a custom match where nobody took one', () => {
     const custom: PvpStatsMatch = { ...match, matchType: 'Custom' };
     expect(buildModel(replay, custom, []).kits).toEqual([]);
+  });
+});
+
+describe('limit gauge', () => {
+  it('puts the gauge on the replay clock, and leaves out who has none', () => {
+    const m = buildModel(replay, undefined, undefined, undefined, {
+      'Alice Aa': [1_010_000, 0, 1_013_000, 50, 1_016_000, 100, 1_018_000, 0],
+    });
+    const at = (t: number) => limitGaugeAt(m, 0, t);
+    expect([9_000, 10_000, 14_000, 16_000, 19_000].map(at)).toEqual([
+      undefined,
+      0,
+      0.5,
+      1,
+      0,
+    ]);
+    expect(limitGaugeAt(m, 1, 14_000)).toBeUndefined();
+    expect(limitGaugeAt(buildModel(replay), 0, 14_000)).toBeUndefined();
   });
 });
 

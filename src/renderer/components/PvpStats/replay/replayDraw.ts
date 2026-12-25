@@ -38,6 +38,9 @@ export const EFFECT_MS = 900;
 export const TRAIL_MS = 4000;
 export const DAMAGE = '#ff5a4d';
 export const HEAL = '#5dff7a';
+/** Limit gauge: brighter once the limit break is ready. */
+export const limitGaugeColor = (gauge: number) =>
+  gauge >= 1 ? '#ffe34f' : '#dc8c1e';
 export const SELECT = '#ffff66';
 export const CRYSTAL = '#7fe9ff';
 /** MP bars are teal for both teams, apart from the blue and red HP bars. */
