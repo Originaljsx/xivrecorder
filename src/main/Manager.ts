@@ -85,6 +85,13 @@ export default class Manager {
    */
   private manualHotKeyDisabled = false;
 
+  /**
+   * The key code of the manual hotkey while it is held down. Windows repeats
+   * keydown events for a held key, which would otherwise start and stop the
+   * recording over and over.
+   */
+  private manualHotKeyHeld: number | undefined;
+
   constructor() {
     console.info('[Manager] Creating manager');
     this.setupListeners();
@@ -481,6 +488,9 @@ export default class Manager {
 
       if (!isManualRecordHotKey(event)) return;
 
+      if (this.manualHotKeyHeld === event.keycode) return;
+      this.manualHotKeyHeld = event.keycode;
+
       if (!this.poller.isFFXIVRunning()) {
         console.warn('[Manager] FFXIV not running when manual hotkey pressed');
         return;
@@ -492,6 +502,12 @@ export default class Manager {
       }
 
       LogHandler.handleManualRecordingHotKey();
+    });
+
+    uIOhook.on('keyup', (event: UiohookKeyboardEvent) => {
+      if (event.keycode === this.manualHotKeyHeld) {
+        this.manualHotKeyHeld = undefined;
+      }
     });
 
     // Sleep/wake handlers.

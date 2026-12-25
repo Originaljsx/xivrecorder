@@ -43,6 +43,14 @@ export default class LogHandler {
   }
 
   /**
+   * Check if the activity in progress is a manual recording. Only the user
+   * (or the game closing) ends those, never log events.
+   */
+  public static isManualActivity(): boolean {
+    return LogHandler.activity?.category === VideoCategory.Manual;
+  }
+
+  /**
    * Start recording for the given activity.
    */
   public static async startActivity(activity: Activity) {
@@ -200,12 +208,31 @@ export default class LogHandler {
   public static async handleManualRecordingHotKey() {
     const sounds = ConfigService.getInstance().get('manualRecordSoundAlert');
 
+    if (LogHandler.overrunning) {
+      // The previous recording is still capturing its last few seconds, and
+      // its pending stop would cut this one short.
+      console.warn('[LogHandler] Overrunning, not starting manual recording');
+      if (sounds) playSoundAlert(SoundAlerts.MANUAL_RECORDING_ERROR);
+      return;
+    }
+
     if (!LogHandler.activity) {
       console.info('[LogHandler] Starting manual recording');
       const startDate = new Date();
       const activity = new Manual(startDate);
       await LogHandler.startActivity(activity);
-      if (sounds) playSoundAlert(SoundAlerts.MANUAL_RECORDING_START);
+
+      // The activity gets cleared if the recorder failed to start.
+      const started = LogHandler.activity === activity;
+
+      if (sounds) {
+        playSoundAlert(
+          started
+            ? SoundAlerts.MANUAL_RECORDING_START
+            : SoundAlerts.MANUAL_RECORDING_ERROR,
+        );
+      }
+
       return;
     }
 

@@ -5,6 +5,7 @@ XIV Recorder is a desktop screen recorder for Final Fantasy XIV. It watches IINA
 It currently supports recording:
 - **Crystalline Conflict** (CC) PvP matches
 - **Savage & Ultimate** raid boss pulls (each pull is a separate recording)
+- **Anything else**, with [manual recording](#manual-recording)
 
 ## Important
 
@@ -127,6 +128,19 @@ compare settings.
 ### 4. Testing It Works
 
 With FFXIV running and XIV Recorder configured, you can test recording by clicking the test icon. This runs a short test of the recording function.
+
+### Manual recording
+
+To record something XIV Recorder doesn't detect by itself (dungeons, trials, duels, ...):
+
+1. Go to **Settings → Game → Manual Settings** and turn on **Manual Recording**.
+2. Optionally set a **Start/Stop Hotkey** and turn on **Sound Alert** to hear when it starts and stops.
+3. With FFXIV running, press the hotkey, or the play button next to **Manual** in the side menu.
+   Press it again to stop. The video appears under **Manual**.
+
+A manual recording runs until you stop it or close the game. A CC match or raid pull that happens
+during it is part of that video and doesn't get a recording of its own. You can't start a manual
+recording while an automatic one is running.
 
 ### 5. Viewing a CC recording's stats
 

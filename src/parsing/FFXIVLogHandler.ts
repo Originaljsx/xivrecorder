@@ -178,7 +178,8 @@ export default class FFXIVLogHandler extends EventEmitter {
 
     // Timeout — force stop if no activity for a long time
     this.watcher.on('timeout', () => {
-      if (LogHandler.isActivityInProgress()) {
+      // A quiet log says nothing about a manual recording, so leave it be.
+      if (LogHandler.isActivityInProgress() && !LogHandler.isManualActivity()) {
         console.warn('[FFXIVLogHandler] Log timeout, forcing activity end');
         LogHandler.forceEndActivity();
         this.resetMatchState();
@@ -737,6 +738,13 @@ export default class FFXIVLogHandler extends EventEmitter {
       return;
     }
 
+    if (LogHandler.isManualActivity()) {
+      // The user stops manual recordings, not the log.
+      console.info('[FFXIVLogHandler] Pull ended during a manual recording');
+      this.raidResult = undefined;
+      return;
+    }
+
     const result = this.raidResult ?? false;
     LogHandler.activity.end(timestamp, result);
 
@@ -834,6 +842,13 @@ export default class FFXIVLogHandler extends EventEmitter {
     this.enemyPush = 0;
     this.crystalSamples = 0;
 
+    if (LogHandler.isManualActivity()) {
+      // Starting the match would replace the manual recording. It already
+      // covers the match, so let it run.
+      console.info('[FFXIVLogHandler] Match started during a manual recording');
+      return;
+    }
+
     await LogHandler.startActivity(match);
     this.emit('activity-start', match);
   }
@@ -844,6 +859,13 @@ export default class FFXIVLogHandler extends EventEmitter {
   private async endCCMatch(timestamp: Date, normal: boolean) {
     if (!LogHandler.activity) {
       console.warn('[FFXIVLogHandler] endCCMatch called with no active activity');
+      return;
+    }
+
+    if (LogHandler.isManualActivity()) {
+      // The user stops manual recordings, not the log.
+      console.info('[FFXIVLogHandler] Match ended during a manual recording');
+      this.matchStarted = false;
       return;
     }
 
