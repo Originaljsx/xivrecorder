@@ -131,6 +131,7 @@ const ARENA_LABELS: Record<string, string> = {
   Antlion: 'Red Sands Antlion',
   Sabotender: 'Sabotender',
   Acutender: 'Acutender',
+  TatamiTwist: 'Trick Floor',
 };
 
 const KEY_ACTIONS: [
@@ -1342,6 +1343,12 @@ const CCMatchDetail = ({
           'An acutender shielded',
           '.',
           'An acutender shielded nobody.',
+        );
+      case 'TatamiTwist':
+        return line(
+          'A trick floor flipped under',
+          '.',
+          'A trick floor flipped.',
         );
       default:
         return <span>{a.kind}</span>;

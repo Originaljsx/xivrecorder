@@ -275,6 +275,14 @@ export type Marker = {
 export const BOMB_FUSE_MS = 8800;
 /** Everyone is launched this long after the feathers appear. */
 export const FEATHER_MS = 20_000;
+/**
+ * Clockwork Castletown's trick floors: square mats this far (yalms) from
+ * middle to edge. One flips about 5s after someone steps on it, but the
+ * game tells the plugin nothing of the wait, so only the flip is shown: a
+ * `Flip` marker starts at the flip and lasts as long as it is drawn.
+ */
+export const TRICK_FLOOR_HALF = 5;
+
 /** A heat wave, and its geysers at the two sandpits, last this long. */
 export const HEAT_WAVE_MS = 40_000;
 /** The Red Sands sandpits, where the geysers and creatures come up. */

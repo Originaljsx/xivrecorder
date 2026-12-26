@@ -437,7 +437,7 @@ const ReplayPlayer = ({
             <ImCheckbox
               checked={options.arena ?? true}
               onChange={setOption('arena')}
-              label="Arena"
+              label="Events"
             />
           </Hover>
         )}

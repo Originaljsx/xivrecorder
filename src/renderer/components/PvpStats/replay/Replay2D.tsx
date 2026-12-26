@@ -15,6 +15,7 @@ import {
   HEAT_WAVE_MS,
   KIT_RESPAWN_MS,
   SANDPITS,
+  TRICK_FLOOR_HALF,
   markerPosition,
   KIT_SPAWN_MS,
   firstEventAt,
@@ -264,6 +265,28 @@ const Replay2D = (props: ViewProps) => {
                 dot(x, y, big, '#c02020');
                 label(x, y, String(Math.ceil(fuse / 1000)));
               }
+              break;
+            }
+            case 'TrickFloor': {
+              // A square mat: it flips 5s after someone steps on it.
+              const half = v.zoom * TRICK_FLOOR_HALF;
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = 'rgba(232, 224, 200, 0.45)';
+              ctx.strokeRect(x - half, y - half, half * 2, half * 2);
+              break;
+            }
+            case 'Flip': {
+              // The mat flipping: red, fading out.
+              const half = v.zoom * TRICK_FLOOR_HALF;
+              const fade = Math.min(
+                1,
+                Math.max(0, (m.end - t) / Math.max(1, m.end - m.start)),
+              );
+              ctx.fillStyle = `rgba(224, 32, 32, ${0.15 + 0.7 * fade})`;
+              ctx.fillRect(x - half, y - half, half * 2, half * 2);
+              ctx.lineWidth = 2;
+              ctx.strokeStyle = '#ffffff';
+              ctx.strokeRect(x - half, y - half, half * 2, half * 2);
               break;
             }
             case 'BombOrb':

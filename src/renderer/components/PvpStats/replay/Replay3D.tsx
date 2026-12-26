@@ -19,6 +19,7 @@ import {
   HEAT_WAVE_MS,
   KIT_SPAWN_MS,
   SANDPITS,
+  TRICK_FLOOR_HALF,
   firstEventAt,
   heightAt,
   kitCooldown,
@@ -313,15 +314,16 @@ const Replay3D = (props: ViewProps) => {
     const markGeo = own(new THREE.SphereGeometry(1, 18, 12));
     const discGeo = own(new THREE.CircleGeometry(1, 40));
     const castRingGeo = own(new THREE.RingGeometry(0.85, 1, 48));
+    const squareGeo = own(new THREE.PlaneGeometry(2, 2));
     /** A coloured shape on the ground at a spot, with an optional label. */
     const makeMark = (
       color: number,
-      shape: 'ball' | 'disc' | 'ring' | 'pillar',
+      shape: 'ball' | 'disc' | 'ring' | 'pillar' | 'square',
       size: number,
       labelled: boolean,
       labelSize = 1,
     ): Mark => {
-      const flat = shape === 'disc' || shape === 'ring';
+      const flat = shape === 'disc' || shape === 'ring' || shape === 'square';
       const mat = own(
         new THREE.MeshStandardMaterial({
           color,
@@ -329,7 +331,7 @@ const Replay3D = (props: ViewProps) => {
           emissiveIntensity: 0.55,
           roughness: 0.5,
           transparent: true,
-          opacity: shape === 'disc' ? 0.3 : 1,
+          opacity: shape === 'disc' || shape === 'square' ? 0.3 : 1,
           side: flat ? THREE.DoubleSide : THREE.FrontSide,
           depthWrite: !flat,
         }),
@@ -337,6 +339,7 @@ const Replay3D = (props: ViewProps) => {
       let geo: THREE.BufferGeometry = markGeo;
       if (shape === 'disc') geo = discGeo;
       if (shape === 'ring') geo = castRingGeo;
+      if (shape === 'square') geo = squareGeo;
       const mesh = new THREE.Mesh(geo, mat);
       if (flat) {
         mesh.rotation.x = -Math.PI / 2;
@@ -424,7 +427,7 @@ const Replay3D = (props: ViewProps) => {
     });
     const MARK_STYLE: Record<
       string,
-      [number, 'ball' | 'disc' | 'ring' | 'pillar', number, boolean]
+      [number, 'ball' | 'disc' | 'ring' | 'pillar' | 'square', number, boolean]
     > = {
       Bomb: [0xc02020, 'ball', 1.2, true],
       BombOrb: [0xffa030, 'ball', 0.5, false],
@@ -433,6 +436,9 @@ const Replay3D = (props: ViewProps) => {
       SwiftOrb: [0x50d050, 'ball', 0.5, false],
       Gold: [0xf0d830, 'ball', 0.5, false],
       Cast: [0xe0453c, 'ring', 5, true],
+      // A square mat, and one flip of it.
+      TrickFloor: [0xe8e0c8, 'square', TRICK_FLOOR_HALF, false],
+      Flip: [0xe02020, 'square', TRICK_FLOOR_HALF, false],
     };
     const NPC_TEXT: Record<string, string> = {
       Yojimbo: 'Yojimbo',
@@ -899,6 +905,23 @@ const Replay3D = (props: ViewProps) => {
         }
         if (!showArena || t < m.start) {
           mark.group.visible = false;
+          return;
+        }
+        if (m.kind === 'TrickFloor') {
+          mark.group.visible = t <= m.end + 300;
+          mark.mat.opacity = 0.12;
+          return;
+        }
+        if (m.kind === 'Flip') {
+          // The mat flipping: red, fading out.
+          mark.group.visible = t <= m.end + 300;
+          const fade = Math.min(
+            1,
+            Math.max(0, (m.end - t) / Math.max(1, m.end - m.start)),
+          );
+          mark.mat.opacity = 0.15 + 0.75 * fade;
+          // Just above the mat it belongs to.
+          mark.group.position.y = heightAt(terrain, m.x, m.y) + 0.05;
           return;
         }
         if (m.kind === 'Cast') {
