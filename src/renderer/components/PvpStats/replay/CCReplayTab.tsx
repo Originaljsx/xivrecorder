@@ -531,6 +531,7 @@ const ReplayPlayer = ({
             match={match}
             timeline={timeline}
             time={uiTime}
+            arena={options.arena ?? true}
           />
           {mode === '3D' && gameArena && scenery === undefined && (
             <div

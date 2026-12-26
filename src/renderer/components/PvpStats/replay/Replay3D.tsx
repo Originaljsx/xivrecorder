@@ -16,11 +16,14 @@ import {
   BOMB_LINE_HALF_WIDTH,
   BOMB_TELEGRAPH_MS,
   FEATHER_MS,
-  HEAT_WAVE_MS,
+  GEYSER_FLASH_MS,
+  GEYSER_HEAL_MS,
+  GEYSER_RADIUS,
   KIT_SPAWN_MS,
   SANDPITS,
   TRICK_FLOOR_HALF,
   firstEventAt,
+  heatWaveAt,
   heightAt,
   kitCooldown,
   limitGaugeAt,
@@ -309,8 +312,11 @@ const Replay3D = (props: ViewProps) => {
         canvas: HTMLCanvasElement;
         tex: THREE.CanvasTexture;
         key: string;
+        sprite: THREE.Sprite;
       };
     };
+    /** Where the label of someone 1.3 yalms in size sits. */
+    const NPC_LABEL_Y = 3.6;
     const markGeo = own(new THREE.SphereGeometry(1, 18, 12));
     const discGeo = own(new THREE.CircleGeometry(1, 40));
     const castRingGeo = own(new THREE.RingGeometry(0.85, 1, 48));
@@ -380,7 +386,7 @@ const Replay3D = (props: ViewProps) => {
           : size * (shape === 'pillar' ? 6 : 2) + 1;
         sprite.renderOrder = 11;
         group.add(sprite);
-        mark.label = { canvas: c, tex, key: '\u0000' };
+        mark.label = { canvas: c, tex, key: '\u0000', sprite };
       }
       scene.add(group);
       return mark;
@@ -443,9 +449,6 @@ const Replay3D = (props: ViewProps) => {
     const NPC_TEXT: Record<string, string> = {
       Yojimbo: 'Yojimbo',
       Onmyoji: 'Onmyoji',
-      Antlion: 'Antlion',
-      Sabotender: 'Sabotender',
-      Acutender: 'Acutender',
     };
     // A bomb's explosion: a line east-west and one north-south, right across
     // the arena, and the small circle it lands on first.
@@ -481,7 +484,8 @@ const Replay3D = (props: ViewProps) => {
       scene.add(lines, circle);
       return { lines, mat, circle, circleMat };
     };
-    const arenaMarks = (model.markers ?? []).map((m) => {
+    const arenaMarks = (model.markers ?? []).flatMap((m) => {
+      if (m.kind === 'GeyserCircle') return [];
       const [color, shape, size, labelled] = MARK_STYLE[m.kind] ?? [
         0x804080,
         'ball',
@@ -490,15 +494,103 @@ const Replay3D = (props: ViewProps) => {
       ];
       const mark = makeMark(color, shape, size, labelled);
       place(mark, m.x, m.y);
-      return { m, mark, blast: m.kind === 'Bomb' ? makeBlast(m.x, m.y) : null };
+      // Labels are stacked over whoever is casting: their name, then the cast,
+      // then the antlion's second one.
+      if (m.kind === 'Cast' && m.by && mark.label) {
+        mark.label.sprite.position.y = NPC_LABEL_Y;
+        mark.label.sprite.center.y = m.label === 'Devour' ? -2 : -1;
+      }
+      return [
+        { m, mark, blast: m.kind === 'Bomb' ? makeBlast(m.x, m.y) : null },
+      ];
     });
-    const geyserMarks = (model.heatWaves ?? []).flatMap((start) =>
-      SANDPITS.map(([gx, gy]) => {
-        const mark = makeMark(0xffc840, 'disc', 10, true);
-        place(mark, gx, gy);
-        return { start, mark };
-      }),
-    );
+    /** A flat ring that follows the ground, so ramps do not swallow it. */
+    const drape = (x: number, y: number, inner: number, outer: number) => {
+      const geo = own(
+        new THREE.RingGeometry(
+          inner,
+          outer,
+          64,
+          Math.max(1, Math.round((outer - inner) / 2)),
+        ),
+      );
+      geo.rotateX(-Math.PI / 2);
+      const p = geo.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        p.setXYZ(
+          i,
+          p.getX(i) + x,
+          heightAt(terrain, p.getX(i) + x, p.getZ(i) + y) + 0.3,
+          p.getZ(i) + y,
+        );
+      }
+      return geo;
+    };
+    const flatMat = (color: number, opacity: number) =>
+      own(
+        new THREE.MeshBasicMaterial({
+          color,
+          opacity,
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+    // What each cast will hit.
+    const ranges = (model.markers ?? [])
+      .filter((m) => m.kind === 'Cast' && m.radius)
+      .map((m) => {
+        const color = m.by === 'Acutender' ? 0x50d050 : 0xe0453c;
+        const r = m.radius!;
+        const group = new THREE.Group();
+        group.add(
+          new THREE.Mesh(drape(m.x, m.y, 0, r - 0.35), flatMat(color, 0.18)),
+          new THREE.Mesh(drape(m.x, m.y, r - 0.35, r), flatMat(color, 0.8)),
+        );
+        group.visible = false;
+        scene.add(group);
+        return { m, group };
+      });
+    const creatureMarks = (model.creatures ?? []).map((c) => {
+      const mark = makeMark(0x804080, 'ball', 1.3, true);
+      place(mark, c.x, c.y);
+      return { c, mark };
+    });
+    // A geyser in the middle of both sandpits, and its healing circles.
+    const geysers = new THREE.Group();
+    if (model.heatWaves?.length) {
+      const [fill, edge] = [flatMat(0xe0453c, 0.5), flatMat(0xe0453c, 1)];
+      SANDPITS.forEach(([gx, gy]) => {
+        geysers.add(
+          new THREE.Mesh(drape(gx, gy, 0, GEYSER_RADIUS), fill),
+          new THREE.Mesh(
+            drape(gx, gy, GEYSER_RADIUS - 0.2, GEYSER_RADIUS),
+            edge,
+          ),
+        );
+      });
+    }
+    geysers.visible = false;
+    scene.add(geysers);
+    const circleEdgeGeo = own(new THREE.RingGeometry(0.9, 1, 40));
+    const circleFill = flatMat(0x40c0ff, 0.4);
+    const circleEdge = flatMat(0x40c0ff, 1);
+    const circleFlash = flatMat(0xa0e0ff, 0.8);
+    const circles = (model.markers ?? [])
+      .filter((m) => m.kind === 'GeyserCircle')
+      .map((m) => {
+        const group = new THREE.Group();
+        const fill = new THREE.Mesh(discGeo, circleFill);
+        const edge = new THREE.Mesh(circleEdgeGeo, circleEdge);
+        edge.scale.setScalar(GEYSER_RADIUS);
+        edge.position.z = 0.02;
+        group.add(fill, edge);
+        group.rotation.x = -Math.PI / 2;
+        group.position.set(m.x, heightAt(terrain, m.x, m.y) + 0.35, m.y);
+        group.visible = false;
+        scene.add(group);
+        return { m, group, fill };
+      });
 
     /* ---------- players ---------- */
     const bodyGeo = own(new THREE.CapsuleGeometry(0.5, 0.9, 4, 12));
@@ -693,6 +785,16 @@ const Replay3D = (props: ViewProps) => {
         ctx.strokeText('KO', LABEL_W / 2, 86);
         ctx.fillStyle = '#ff5a4d';
         ctx.fillText('KO', LABEL_W / 2, 86);
+        // The limit gauge is kept through a knockout.
+        if (gauge !== undefined) {
+          const bw = 170;
+          const bx = (LABEL_W - bw) / 2;
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+          ctx.fillRect(bx - 2, 96, bw + 4, 8);
+          ctx.fillStyle = limitGaugeColor(gauge);
+          ctx.fillRect(bx, 98, bw * gauge, 4);
+        }
       } else {
         const bw = 170;
         const bx = (LABEL_W - bw) / 2;
@@ -883,12 +985,23 @@ const Replay3D = (props: ViewProps) => {
 
       /* arena events */
       const showArena = options.arena ?? true;
-      geyserMarks.forEach(({ start, mark }) => {
-        const left = start + HEAT_WAVE_MS - t;
-        mark.group.visible = showArena && t >= start && left > 0;
-        if (mark.group.visible) {
-          setLabel(mark, `Geyser ${Math.ceil(left / 1000)}s`);
-        }
+      geysers.visible = showArena && heatWaveAt(model, t) !== undefined;
+      circles.forEach(({ m, group, fill }) => {
+        // Fills from the middle, then flashes as it heals.
+        const heals = m.end + GEYSER_HEAL_MS;
+        group.visible =
+          showArena && t >= m.start && t <= heals + GEYSER_FLASH_MS;
+        if (!group.visible) return;
+        const k = Math.min(1, (t - m.start) / Math.max(1, heals - m.start));
+        fill.scale.setScalar(Math.max(0.01, GEYSER_RADIUS * k));
+        fill.material = k < 1 ? circleFill : circleFlash;
+      });
+      creatureMarks.forEach(({ c, mark }) => {
+        mark.group.visible = showArena && t >= c.start && t <= c.end;
+        if (mark.group.visible) setLabel(mark, c.kind);
+      });
+      ranges.forEach(({ m, group }) => {
+        group.visible = showArena && t >= m.start && t <= m.end;
       });
       arenaMarks.forEach(({ m, mark, blast }) => {
         if (blast) {
@@ -941,7 +1054,7 @@ const Replay3D = (props: ViewProps) => {
         mark.group.visible = true;
         if (m.path) {
           const [px, py] = markerPosition(m, t);
-          // The automata and creatures wait off the field until their event.
+          // The automata wait off the field until their event.
           if (NPC_TEXT[m.kind] && Math.hypot(px - m.x, py - m.y) < 3) {
             mark.group.visible = false;
             return;

@@ -267,8 +267,10 @@ export type Marker = {
   y: number;
   /** For things that move: t, x, y repeated. */
   path?: number[];
-  /** For a cast: what it is called. */
+  /** For a cast: what it is called, who casts it and its reach in yalms. */
   label?: string;
+  by?: string;
+  radius?: number;
 };
 
 /** A bomb explodes this long after it appears. */
@@ -286,6 +288,12 @@ export const TRICK_FLOOR_HALF = 5;
 /** A heat wave, and its geysers at the two sandpits, last this long. */
 export const HEAT_WAVE_MS = 40_000;
 /** The Red Sands sandpits, where the geysers and creatures come up. */
+/** Yalms: the geyser itself, and each healing circle around it. */
+export const GEYSER_RADIUS = 2;
+/** A healing circle heals this long after the game takes it away. */
+export const GEYSER_HEAL_MS = 300;
+/** How long a healing circle flashes once it heals. */
+export const GEYSER_FLASH_MS = 500;
 export const SANDPITS: [number, number][] = [
   [52, 8],
   [-52, -8],
@@ -305,51 +313,126 @@ export const BOMB_LINE_HALF_WIDTH = 5;
 /** How long before each the game shows where it will hit: their cast time. */
 export const BOMB_TELEGRAPH_MS = 3000;
 
-/**
- * What a cast is called, by who is casting: the game does not say which
- * action it is. The antlion casts two at once, told apart by their length.
- */
-export const castName = (caster: string, ms: number) => {
-  switch (caster) {
-    case 'Yojimbo':
-      return 'Tsujigiri';
-    case 'Onmyoji':
-      return 'Onmyojutsu';
-    case 'Sabotender':
-      return '100,000 Needles';
-    case 'Acutender':
-      return 'Therapeutic Needles';
-    case 'Antlion':
-      return ms > 5500 ? 'Devour' : 'Landslip';
-    default:
-      return '';
-  }
+type CastInfo = { by: string; name: string; radius: number };
+/** The arena's casts by action: who casts it and how far it reaches. */
+const CASTS: Record<number, CastInfo> = {
+  32365: { by: 'Yojimbo', name: 'Tsujigiri', radius: 15 },
+  32366: { by: 'Onmyoji', name: 'Onmyojutsu', radius: 0 },
+  35751: { by: 'Antlion', name: 'Devour', radius: 6 },
+  35752: { by: 'Sabotender', name: '100,000 Needles', radius: 22 },
+  35753: { by: 'Acutender', name: 'Therapeutic Needles', radius: 22 },
+  35754: { by: 'Antlion', name: 'Landslip', radius: 22 },
 };
 
 /**
- * Names each cast after whoever was standing there casting, and leaves out
- * the bombs' own casts: their fuse already counts them down.
+ * A cast whose action is not known, by who is casting. The antlion casts two
+ * at once, told apart by their length.
+ */
+export const castBy = (caster: string, ms: number): CastInfo | undefined =>
+  Object.values(CASTS).find(
+    (c) =>
+      c.by === caster &&
+      (caster !== 'Antlion' || (c.name === 'Devour') === ms > 5500),
+  );
+
+/**
+ * Names each cast and says how far it reaches, and leaves out the bombs' own
+ * casts: their fuse already counts them down.
  */
 export const nameCasts = (markers: Marker[]): Marker[] =>
   markers.flatMap((m) => {
     if (m.kind !== 'Cast') return [m];
-    let caster: Marker | undefined;
-    let nearest = 2;
-    markers.forEach((o) => {
-      if (o.kind === 'Cast') return;
-      if (o.start > m.start + 500 || o.end < m.start - 500) return;
-      const [x, y] = markerPosition(o, m.start);
-      const d = Math.hypot(x - m.x, y - m.y);
-      if (d < nearest) {
-        nearest = d;
-        caster = o;
-      }
-    });
-    if (caster?.kind === 'Bomb') return [];
+    let info: CastInfo | undefined;
+    if (m.id) {
+      info = CASTS[m.id];
+      if (!info) return [];
+    } else {
+      // The creatures stay in the sandpit after their event, so the last of
+      // them to arrive is the one casting.
+      let caster: Marker | undefined;
+      let arrived = -Infinity;
+      markers.forEach((o) => {
+        if (['Cast', 'TrickFloor', 'Flip', 'GeyserCircle'].includes(o.kind)) {
+          return;
+        }
+        if (o.start > m.start + 500 || o.end < m.start - 500) return;
+        const [x, y] = markerPosition(o, m.start);
+        if (Math.hypot(x - m.x, y - m.y) >= 2) return;
+        let since = o.start;
+        for (let i = 0; i < (o.path?.length ?? 0); i += 3) {
+          if (o.path![i] <= m.start) since = o.path![i];
+        }
+        if (since > arrived) {
+          arrived = since;
+          caster = o;
+        }
+      });
+      if (caster?.kind === 'Bomb') return [];
+      info = caster && castBy(caster.kind, m.end - m.start);
+    }
     return [
-      { ...m, label: caster ? castName(caster.kind, m.end - m.start) : '' },
+      { ...m, label: info?.name ?? '', by: info?.by, radius: info?.radius },
     ];
   });
+
+const CREATURES = ['Antlion', 'Sabotender', 'Acutender'];
+/** The creatures are shown from this long before they cast until this long after. */
+const CREATURE_BEFORE_MS = 2000;
+const CREATURE_AFTER_MS = 4000;
+
+/** A sandpit creature, while it is part of the match. */
+export type Creature = {
+  kind: string;
+  x: number;
+  y: number;
+  start: number;
+  end: number;
+};
+
+/** The sandpit creatures, going by their casts: they wait around otherwise. */
+export const creaturesOf = (markers: Marker[]): Creature[] => {
+  const found: Creature[] = [];
+  markers.forEach((m) => {
+    if (m.kind !== 'Cast' || !m.by || !CREATURES.includes(m.by)) return;
+    const start = m.start - CREATURE_BEFORE_MS;
+    const end = m.end + CREATURE_AFTER_MS;
+    // The antlion casts twice at once.
+    const same = found.find(
+      (c) =>
+        c.kind === m.by &&
+        Math.hypot(c.x - m.x, c.y - m.y) < 2 &&
+        start <= c.end &&
+        end >= c.start,
+    );
+    if (same) {
+      same.start = Math.min(same.start, start);
+      same.end = Math.max(same.end, end);
+    } else {
+      found.push({ kind: m.by, x: m.x, y: m.y, start, end });
+    }
+  });
+  return found;
+};
+
+/** When heat waves began, for a replay that only has their healing circles. */
+const heatFrom = (markers: Marker[]) => {
+  const found: number[] = [];
+  markers
+    .filter((m) => m.kind === 'GeyserCircle')
+    .map((m) => m.start)
+    .sort((a, b) => a - b)
+    .forEach((start) => {
+      const last = found[found.length - 1];
+      if (last === undefined || start > last + HEAT_WAVE_MS + 5000) {
+        found.push(start);
+      }
+    });
+  return found;
+};
+
+/** When the heat wave going on at `t` began, if there is one. */
+export const heatWaveAt = (model: ReplayModel, t: number) =>
+  model.heatWaves?.find((start) => t >= start && t < start + HEAT_WAVE_MS);
 
 /** Where something that moves is at `t`, going by its kept path. */
 export const markerPosition = (m: Marker, t: number): [number, number] => {
@@ -398,6 +481,8 @@ export type ReplayModel = {
   kits?: Kit[];
   /** Arena objects and casts, from the plugin's replay. */
   markers?: Marker[];
+  /** Sandpit creatures, only around their casts. */
+  creatures?: Creature[];
   /** When each heat wave begins, ms since t0. */
   heatWaves?: number[];
   /**
@@ -667,6 +752,25 @@ export const buildModel = (
       ? replay.t0 + replay.start - match.matchStart
       : 0;
 
+  const markers =
+    arena?.markers &&
+    nameCasts(
+      arena.markers.map((m) => ({
+        kind: m.kind,
+        id: m.id,
+        start: m.start + clockOffset - replay.t0,
+        end: m.end + clockOffset - replay.t0,
+        x: m.x,
+        y: m.z,
+        path: m.path?.map((v, i) =>
+          i % 3 === 0 ? v + clockOffset - replay.t0 : v,
+        ),
+      })),
+    );
+  const heatWaves = arena?.events
+    ?.filter((e) => e.kind === 'HeatWave')
+    .map((e) => e.timestamp + clockOffset - replay.t0);
+
   return {
     replay,
     actors,
@@ -686,24 +790,10 @@ export const buildModel = (
           )
         : undefined,
     ),
-    markers:
-      arena?.markers &&
-      nameCasts(
-        arena.markers.map((m) => ({
-          kind: m.kind,
-          id: m.id,
-          start: m.start + clockOffset - replay.t0,
-          end: m.end + clockOffset - replay.t0,
-          x: m.x,
-          y: m.z,
-          path: m.path?.map((v, i) =>
-            i % 3 === 0 ? v + clockOffset - replay.t0 : v,
-          ),
-        })),
-      ),
-    heatWaves: arena?.events
-      ?.filter((e) => e.kind === 'HeatWave')
-      .map((e) => e.timestamp + clockOffset - replay.t0),
+    // The creatures are drawn from their casts instead.
+    markers: markers?.filter((m) => !CREATURES.includes(m.kind)),
+    creatures: markers && creaturesOf(markers),
+    heatWaves: heatWaves?.length ? heatWaves : markers && heatFrom(markers),
     kits: pickups
       ? buildKits(
           pickups.map((p) => ({

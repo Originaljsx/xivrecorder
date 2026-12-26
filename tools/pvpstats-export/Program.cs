@@ -696,7 +696,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
     // Arena events (eruption, turbulence, pneumatic parade, heat wave,
     // sandpit creatures) for the timeline.
     string[] arenaKinds = { "Eruption", "BombCore", "Feathers", "Turbulence", "PneumaticParade", "Tsujigiri", "Onmyojutsu", "HeatWave", "Antlion", "Sabotender", "Acutender" };
-    string[] markerKinds = { "Bomb", "BombOrb", "Feather", "Tornado", "SwiftOrb", "Yojimbo", "Onmyoji", "Gold", "Antlion", "Sabotender", "Acutender", "Cast" };
+    string[] markerKinds = { "Bomb", "BombOrb", "Feather", "Tornado", "SwiftOrb", "Yojimbo", "Onmyoji", "Gold", "Antlion", "Sabotender", "Acutender", "Cast", "TrickFloor", "Flip", "GeyserCircle" };
     static string? KindName(BsonValue v, string[] names) =>
         v.IsString ? v.AsString : v.IsNumber && v.AsInt32 >= 0 && v.AsInt32 < names.Length ? names[v.AsInt32] : null;
     if (tdoc["ArenaEvents"].IsArray)
@@ -747,7 +747,8 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 var marker = new JsonObject
                 {
                     ["kind"] = kind,
-                    ["id"] = d["Id"].IsNumber ? d["Id"].AsInt64 : 0,
+                    // LiteDB keeps a property called Id as _id.
+                    ["id"] = d["_id"].IsNumber ? d["_id"].AsInt64 : 0,
                     ["start"] = At(d["Start"]),
                     ["end"] = At(d["End"]),
                     ["x"] = d["X"].IsNumber ? d["X"].AsDouble : 0,

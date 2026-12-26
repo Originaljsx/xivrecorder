@@ -3,11 +3,12 @@ import {
   assignKits,
   buildKits,
   buildModel,
-  castName,
+  castBy,
   kitCooldown,
   markerPosition,
   buildTerrain,
   firstEventAt,
+  heatWaveAt,
   heightAt,
   limitGaugeAt,
   matchClock,
@@ -336,7 +337,7 @@ describe('arena markers', () => {
           z: 17,
           path: [1_030_000, 0, 17, 1_031_000, 2, 17],
         },
-        // The game gives no action for a cast. The bombs' own are left out:
+        // Older data has no action for a cast. The bombs' own are left out:
         // the fuse shows them. Others are named after whoever is casting.
         {
           kind: 'Cast',
@@ -365,11 +366,70 @@ describe('arena markers', () => {
     expect(m.markers?.map((x) => [x.kind, x.start, x.label])).toEqual([
       ['Bomb', 20_000, undefined],
       ['Tornado', 30_000, undefined],
-      ['Sabotender', 0, undefined],
       ['Cast', 40_000, '100,000 Needles'],
     ]);
     expect(m.markers?.[1].path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
     expect(m.heatWaves).toEqual([45_000]);
+    // Only there around its cast.
+    expect(m.creatures).toEqual([
+      { kind: 'Sabotender', x: 52, y: 8, start: 38_000, end: 48_700 },
+    ]);
+  });
+
+  const at = { id: 0, x: -52, z: -8 };
+  const pit = (kind: string, arrives: number) => ({
+    kind,
+    id: 0,
+    start: 1_000_000,
+    end: 1_300_000,
+    x: -4,
+    z: 40,
+    path: [1_000_000, -4, 40, arrives, -52, -8],
+  });
+
+  it('is not fooled by a creature still in the sandpit', () => {
+    const cast = { ...at, kind: 'Cast', start: 1_100_000, end: 1_104_700 };
+    const lingering = [
+      pit('Acutender', 1_099_000),
+      pit('Sabotender', 1_050_000),
+    ];
+    const old = buildModel(replay, undefined, undefined, {
+      markers: [...lingering, cast],
+    });
+    expect(old.markers?.map((x) => x.label)).toEqual(['Therapeutic Needles']);
+    const known = buildModel(replay, undefined, undefined, {
+      markers: [...lingering, { ...cast, id: 35752 }, { ...cast, id: 28725 }],
+    });
+    expect(known.markers?.map((x) => [x.label, x.by, x.radius])).toEqual([
+      ['100,000 Needles', 'Sabotender', 22],
+    ]);
+  });
+
+  it("joins the antlion's two casts into one visit", () => {
+    const m = buildModel(replay, undefined, undefined, {
+      markers: [
+        { ...at, kind: 'Cast', id: 35751, start: 1_100_000, end: 1_106_700 },
+        { ...at, kind: 'Cast', id: 35754, start: 1_100_000, end: 1_104_700 },
+      ],
+    });
+    expect(m.creatures).toEqual([
+      { kind: 'Antlion', x: -52, y: -8, start: 98_000, end: 110_700 },
+    ]);
+  });
+
+  it('finds the heat wave from its healing circles', () => {
+    const circle = (s: number) => ({
+      ...at,
+      kind: 'GeyserCircle',
+      start: 1_000_000 + s * 1000,
+      end: 1_003_000 + s * 1000,
+    });
+    const m = buildModel(replay, undefined, undefined, {
+      markers: [circle(12), circle(10), circle(45), circle(120)],
+    });
+    expect(m.heatWaves).toEqual([10_000, 120_000]);
+    expect(heatWaveAt(m, 49_999)).toBe(10_000);
+    expect(heatWaveAt(m, 50_000)).toBeUndefined();
   });
 
   it('moves along a path, and jumps a teleport or a long wait', () => {
@@ -385,8 +445,8 @@ describe('arena markers', () => {
   });
 
   it("tells the antlion's two casts apart by their length", () => {
-    expect(castName('Antlion', 4700)).toBe('Landslip');
-    expect(castName('Antlion', 6700)).toBe('Devour');
-    expect(castName('Yojimbo', 2700)).toBe('Tsujigiri');
+    expect(castBy('Antlion', 4700)?.name).toBe('Landslip');
+    expect(castBy('Antlion', 6700)?.name).toBe('Devour');
+    expect(castBy('Yojimbo', 2700)?.name).toBe('Tsujigiri');
   });
 });

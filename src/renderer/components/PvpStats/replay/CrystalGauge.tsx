@@ -14,13 +14,17 @@ import {
   PvpStatsTimeline,
 } from 'main/types';
 import { TeamName } from '../ccData';
-import { ReplayModel } from './replayModel';
+import { iconUrl } from '../xivGameData';
+import { HEAT_WAVE_MS, ReplayModel, heatWaveAt } from './replayModel';
 
 const ATLAS =
   'https://v2.xivapi.com/api/asset?path=ui/uld/PvPMKSGauge_hr1.tex&format=png';
 /** Where the pieces sit in the texture: x, y, width, height. */
 const FRAME_BOX = [0, 0, 427, 60] as const;
 const PLATE_BOX = [427, 0, 412, 60] as const;
+
+/** The Heat Wave status. */
+const HEAT_WAVE_ICON = 214990;
 
 const BLUE = '#3f8fe8';
 const RED = '#e0453c';
@@ -139,9 +143,17 @@ type Props = {
   timeline?: PvpStatsTimeline | null;
   /** Replay time in ms since t0. */
   time: number;
+  /** Whether arena events are shown. */
+  arena?: boolean;
 };
 
-const CrystalGauge = ({ model, match, timeline, time }: Props) => {
+const CrystalGauge = ({
+  model,
+  match,
+  timeline,
+  time,
+  arena = true,
+}: Props) => {
   const [art, setArt] = useState<Sprites | null>(null);
   useEffect(() => {
     let live = true;
@@ -174,6 +186,8 @@ const CrystalGauge = ({ model, match, timeline, time }: Props) => {
   const clock = overtime
     ? 'OVERTIME'
     : `${Math.floor(remaining / 60)} : ${String(remaining % 60).padStart(2, '0')}`;
+
+  const heat = arena ? heatWaveAt(model, time) : undefined;
 
   const band = (color: string, side: 'left' | 'right') => ({
     flex: 1,
@@ -336,6 +350,36 @@ const CrystalGauge = ({ model, match, timeline, time }: Props) => {
         >
           <span>{checkpoint(leftProgress, leftMid).replace(' · ', '')}</span>
           <span>{checkpoint(rightProgress, rightMid).replace(' · ', '')}</span>
+        </div>
+      )}
+      {/* Heat Wave, with the seconds it has left. */}
+      {heat !== undefined && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '100%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            textAlign: 'center',
+          }}
+        >
+          <img
+            src={iconUrl(HEAT_WAVE_ICON)}
+            alt="Heat Wave"
+            width={27}
+            height={36}
+            style={{ display: 'block', margin: '2px auto 0' }}
+          />
+          <span
+            style={{
+              fontSize: 13,
+              fontWeight: 700,
+              color: '#fff',
+              textShadow: outline,
+            }}
+          >
+            {Math.ceil((heat + HEAT_WAVE_MS - time) / 1000)}s
+          </span>
         </div>
       )}
     </div>

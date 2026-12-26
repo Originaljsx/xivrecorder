@@ -12,13 +12,16 @@ import {
   BOMB_LINE_HALF_WIDTH,
   BOMB_TELEGRAPH_MS,
   FEATHER_MS,
-  HEAT_WAVE_MS,
+  GEYSER_FLASH_MS,
+  GEYSER_HEAL_MS,
+  GEYSER_RADIUS,
   KIT_RESPAWN_MS,
   SANDPITS,
   TRICK_FLOOR_HALF,
   markerPosition,
   KIT_SPAWN_MS,
   firstEventAt,
+  heatWaveAt,
   kitCooldown,
   limitGaugeAt,
   newActorState,
@@ -183,20 +186,29 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#000000';
           ctx.stroke();
         };
-        // Heat wave: geysers at both sandpits.
-        (model.heatWaves ?? []).forEach((start) => {
-          const left = start + HEAT_WAVE_MS - t;
-          if (t < start || left <= 0) return;
+        // Heat wave: a geyser in the middle of both sandpits. Its healing
+        // circles are markers of their own.
+        if (heatWaveAt(model, t) !== undefined) {
           SANDPITS.forEach(([gx, gy]) => {
             ctx.beginPath();
-            ctx.arc(sx(gx), sy(gy), v.zoom * 10, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255, 200, 64, 0.19)';
+            ctx.arc(
+              sx(gx),
+              sy(gy),
+              Math.max(v.zoom * GEYSER_RADIUS, small),
+              0,
+              Math.PI * 2,
+            );
+            ctx.fillStyle = 'rgba(224, 69, 60, 0.5)';
             ctx.fill();
             ctx.lineWidth = 1.5;
-            ctx.strokeStyle = 'rgba(255, 200, 64, 0.75)';
+            ctx.strokeStyle = '#e0453c';
             ctx.stroke();
-            label(sx(gx), sy(gy), `Geyser ${Math.ceil(left / 1000)}s`);
           });
+        }
+        (model.creatures ?? []).forEach((c) => {
+          if (t < c.start || t > c.end) return;
+          dot(sx(c.x), sy(c.y), big, '#804080');
+          label(sx(c.x), sy(c.y), c.kind.slice(0, 2));
         });
         (model.markers ?? []).forEach((m) => {
           if (t < m.start) return;
@@ -206,6 +218,17 @@ const Replay2D = (props: ViewProps) => {
             const x = sx(m.x);
             const y = sy(m.y);
             const done = (t - m.start) / Math.max(1, m.end - m.start);
+            // What it will hit.
+            if (m.radius) {
+              const rgb = m.by === 'Acutender' ? '80, 208, 80' : '224, 69, 60';
+              ctx.beginPath();
+              ctx.arc(x, y, v.zoom * m.radius, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(${rgb}, 0.16)`;
+              ctx.fill();
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = `rgba(${rgb}, 0.75)`;
+              ctx.stroke();
+            }
             ctx.lineWidth = 2;
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
             ctx.beginPath();
@@ -225,9 +248,28 @@ const Replay2D = (props: ViewProps) => {
             const name = m.label ?? '';
             label(
               x,
-              y + big + 16,
+              // The antlion's two casts are in the same place.
+              y + big + 16 + (name === 'Devour' ? 13 : 0),
               `${name} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`,
             );
+            return;
+          }
+          if (m.kind === 'GeyserCircle') {
+            // Fills from the middle, then flashes as it heals.
+            const heals = m.end + GEYSER_HEAL_MS;
+            if (t > heals + GEYSER_FLASH_MS) return;
+            const r = v.zoom * GEYSER_RADIUS;
+            const k = Math.min(1, (t - m.start) / Math.max(1, heals - m.start));
+            ctx.beginPath();
+            ctx.arc(sx(m.x), sy(m.y), r * k, 0, Math.PI * 2);
+            ctx.fillStyle =
+              k < 1 ? 'rgba(64, 192, 255, 0.38)' : 'rgba(160, 224, 255, 0.75)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(sx(m.x), sy(m.y), r, 0, Math.PI * 2);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#40c0ff';
+            ctx.stroke();
             return;
           }
           if (t > m.end + 300) return;
@@ -313,9 +355,6 @@ const Replay2D = (props: ViewProps) => {
               const text: Record<string, string> = {
                 Yojimbo: 'Yo',
                 Onmyoji: 'On',
-                Antlion: 'An',
-                Sabotender: 'Sa',
-                Acutender: 'Ac',
               };
               dot(x, y, big, '#804080');
               label(x, y, text[m.kind] ?? '?');
@@ -518,6 +557,7 @@ const Replay2D = (props: ViewProps) => {
         ctx.strokeStyle = i === selected || a.isLocal ? SELECT : '#0b0b0b';
         ctx.stroke();
 
+        const gauge = limitGaugeAt(model, i, t);
         if (s.dead) {
           ctx.beginPath();
           ctx.moveTo(x - R * 0.6, y - R * 0.6);
@@ -527,6 +567,14 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#ff5a4d';
           ctx.lineWidth = 2;
           ctx.stroke();
+          // The limit gauge is kept through a knockout.
+          if (gauge !== undefined) {
+            const bw = R * 2.6;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(x - bw / 2 - 1, y - R - 7, bw + 2, 4);
+            ctx.fillStyle = limitGaugeColor(gauge);
+            ctx.fillRect(x - bw / 2, y - R - 6, bw * gauge, 2);
+          }
         } else {
           if (spansAt(model.statuses[i], t).some((st) => isGuard(st.name))) {
             ctx.beginPath();
@@ -536,7 +584,6 @@ const Replay2D = (props: ViewProps) => {
             ctx.stroke();
           }
           // HP, MP and limit gauge.
-          const gauge = limitGaugeAt(model, i, t);
           const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
           const by = y - R - 11 - extra;
