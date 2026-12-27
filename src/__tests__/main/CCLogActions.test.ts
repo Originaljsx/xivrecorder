@@ -250,6 +250,17 @@ describe('ActionTracker timeline', () => {
     ]);
   });
 
+  it('lists Doton once, though it is seen used and again landing', () => {
+    const t = tracker();
+    t.add(action(A, A, 29514, []), S + 1000);
+    t.add(action(A, A, 29514, applies(4304)), S + 2300);
+    t.add(action(A, B, 29508, applies(3189)), S + 9000);
+    expect(events(t).map((e) => [e.action, e.kind, e.targets])).toEqual([
+      [29514, KeyActionKind.Defensive, []],
+      [29508, KeyActionKind.Defensive, ['Bob Bb']],
+    ]);
+  });
+
   it('finds crowd control by the status it lands', () => {
     const t = tracker();
     // Some action nobody listed, stunning two players.

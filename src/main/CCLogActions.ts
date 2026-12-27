@@ -184,11 +184,14 @@ const DEFENSIVES: ReadonlySet<number> = new Set([
   29482, // Riddle of Earth
   29496, // Horrid Roar
   29512, // Huton
+  29514, // Doton
+  29508, // Meisui
   29533, // Hissatsu: Chiten
   29536, // Meikyo Shisui
   29552, // Arcane Crest
   39185, // Snake Scales
   29400, // the Warden's Paean
+  29428, // Fan Dance
   29429, // Curing Waltz
   41478, // Wreath of Ice
   29670, // Radiant Aegis
