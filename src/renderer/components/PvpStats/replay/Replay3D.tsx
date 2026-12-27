@@ -21,6 +21,7 @@ import {
   GEYSER_RADIUS,
   KIT_SPAWN_MS,
   SANDPITS,
+  PURPLE_MS,
   TRICK_FLOOR_HALF,
   featherLoop,
   firstEventAt,
@@ -1055,7 +1056,8 @@ const Replay3D = (props: ViewProps) => {
           blast.circle.visible = on && impact > -400;
           blast.circleMat.opacity = impact > 0 ? 0.3 : 0.65;
         }
-        if (!showArena || t < m.start) {
+        const lead = m.kind === 'Flip' ? PURPLE_MS : 0;
+        if (!showArena || t < m.start - lead) {
           mark.group.visible = false;
           return;
         }
@@ -1065,13 +1067,14 @@ const Replay3D = (props: ViewProps) => {
           return;
         }
         if (m.kind === 'Flip') {
-          // The mat flipping: red, fading out.
+          // Purple before it flips, then red, fading out.
           mark.group.visible = t <= m.end + 300;
+          mark.mat.color.setHex(t < m.start ? 0xa030e0 : 0xe02020);
           const fade = Math.min(
             1,
             Math.max(0, (m.end - t) / Math.max(1, m.end - m.start)),
           );
-          mark.mat.opacity = 0.15 + 0.75 * fade;
+          mark.mat.opacity = t < m.start ? 0.7 : 0.15 + 0.75 * fade;
           // Just above the mat it belongs to.
           mark.group.position.y = heightAt(terrain, m.x, m.y) + 0.05;
           return;

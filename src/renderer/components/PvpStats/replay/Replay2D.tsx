@@ -17,6 +17,7 @@ import {
   GEYSER_RADIUS,
   KIT_RESPAWN_MS,
   SANDPITS,
+  PURPLE_MS,
   TRICK_FLOOR_HALF,
   markerPosition,
   KIT_SPAWN_MS,
@@ -217,6 +218,11 @@ const Replay2D = (props: ViewProps) => {
           label(sx(c.x), sy(c.y), c.kind.slice(0, 2));
         });
         (model.markers ?? []).forEach((m) => {
+          if (m.kind === 'Flip' && t < m.start && t >= m.start - PURPLE_MS) {
+            const half = v.zoom * TRICK_FLOOR_HALF;
+            ctx.fillStyle = 'rgba(160, 48, 224, 0.69)';
+            ctx.fillRect(sx(m.x) - half, sy(m.y) - half, half * 2, half * 2);
+          }
           if (t < m.start) return;
           if (m.kind === 'Cast') {
             // A ring that fills until it lands.

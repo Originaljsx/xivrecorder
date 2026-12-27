@@ -307,6 +307,8 @@ const TAKEN_MS = 3100;
  * `Flip` marker starts at the flip and lasts as long as it is drawn.
  */
 export const TRICK_FLOOR_HALF = 5;
+/** A trick floor is purple this long before it flips. */
+export const PURPLE_MS = 3000;
 
 /** A heat wave, and its geysers at the two sandpits, last this long. */
 export const HEAT_WAVE_MS = 40_000;
