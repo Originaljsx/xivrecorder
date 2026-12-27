@@ -23,7 +23,6 @@ import {
   SANDPITS,
   PURPLE_MS,
   TRICK_FLOOR_HALF,
-  featherLoop,
   firstEventAt,
   heatWaveAt,
   heightAt,
@@ -558,40 +557,6 @@ const Replay3D = (props: ViewProps) => {
         scene.add(group);
         return { m, group };
       });
-    // The loop each feather goes round until the launch.
-    const loopMat = own(
-      new THREE.LineBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.5,
-      }),
-    );
-    const loops = (model.markers ?? [])
-      .filter((m) => m.kind === 'Feather')
-      .map((m) => {
-        const [x0, y0, x1, y1] = featherLoop(m);
-        const corners = [
-          [x0, y0],
-          [x1, y0],
-          [x1, y1],
-          [x0, y1],
-        ];
-        const points = corners.flatMap(([ax, ay], i) => {
-          const [bx, by] = corners[(i + 1) % 4];
-          return Array.from({ length: 12 }, (_, k) => {
-            const x = ax + ((bx - ax) * k) / 12;
-            const y = ay + ((by - ay) * k) / 12;
-            return new THREE.Vector3(x, heightAt(terrain, x, y) + 0.4, y);
-          });
-        });
-        const line = new THREE.LineLoop(
-          own(new THREE.BufferGeometry().setFromPoints(points)),
-          loopMat,
-        );
-        line.visible = false;
-        scene.add(line);
-        return { m, line };
-      });
     const creatureMarks = (model.creatures ?? []).map((c) => {
       const mark = makeMark(0x804080, 'ball', 1.3, true);
       place(mark, c.x, c.y);
@@ -1045,9 +1010,6 @@ const Replay3D = (props: ViewProps) => {
       creatureMarks.forEach(({ c, mark }) => {
         mark.group.visible = showArena && t >= c.start && t <= c.end;
         if (mark.group.visible) setLabel(mark, c.kind);
-      });
-      loops.forEach(({ m, line }) => {
-        line.visible = showArena && t >= m.start && t < m.start + FEATHER_MS;
       });
       ranges.forEach(({ m, group }) => {
         group.visible = showArena && t >= m.start && t <= m.end;

@@ -21,7 +21,6 @@ import {
   TRICK_FLOOR_HALF,
   markerPosition,
   KIT_SPAWN_MS,
-  featherLoop,
   firstEventAt,
   heatWaveAt,
   hoverSpots,
@@ -352,17 +351,6 @@ const Replay2D = (props: ViewProps) => {
               break;
             case 'Feather': {
               const launch = m.start + FEATHER_MS - t;
-              if (launch > 0) {
-                const [x0, y0, x1, y1] = featherLoop(m);
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-                ctx.strokeRect(
-                  sx(x0),
-                  sy(y0),
-                  (x1 - x0) * v.zoom,
-                  (y1 - y0) * v.zoom,
-                );
-              }
               // Older recordings only have where it first was.
               if (!m.path) break;
               if (launch <= 0 && m.holder) {

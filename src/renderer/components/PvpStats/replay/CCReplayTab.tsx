@@ -49,6 +49,8 @@ type Props = {
   getVideoEpoch?: () => number | undefined;
   /** Gets the window out of the way so the recording can be watched. */
   onShowVideo?: () => void;
+  /** Where to open it, on the plugin's clock, instead of where it was left. */
+  openAt?: number;
   /** The window is hidden: stop playing. */
   paused?: boolean;
 };
@@ -149,8 +151,10 @@ const ReplayPlayer = ({
   onSeekToEpoch,
   getVideoEpoch,
   onShowVideo,
+  openAt,
   paused,
 }: Props & { replay: CCReplay }) => {
+  const jump = useRef(openAt);
   const place = useMemo(() => places.get(match.id), [match.id]);
   const model: ReplayModel = useMemo(
     () =>
@@ -203,7 +207,12 @@ const ReplayPlayer = ({
   );
 
   useEffect(() => {
-    seek(places.get(match.id)?.t ?? minT);
+    if (jump.current !== undefined) {
+      seek(jump.current - replay.t0 + model.clockOffset);
+      jump.current = undefined;
+    } else {
+      seek(places.get(match.id)?.t ?? minT);
+    }
     setPlaying(false);
     // match.id changes with the model.
     // eslint-disable-next-line react-hooks/exhaustive-deps

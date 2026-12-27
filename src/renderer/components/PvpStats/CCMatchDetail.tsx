@@ -360,7 +360,10 @@ const CCMatchDetail = ({
   const [tab, setTabState] = useState<Tab>(
     () => (lastTab.get(match.id) as Tab | undefined) ?? 'Scoreboard',
   );
+  /** The moment clicked in the timeline, until another tab is picked. */
+  const [replayAt, setReplayAt] = useState<number>();
   const setTab = (t: Tab) => {
+    setReplayAt(undefined);
     lastTab.set(match.id, t);
     setTabState(t);
   };
@@ -1855,7 +1858,23 @@ const CCMatchDetail = ({
                       onSeekToEpoch ? () => onSeekToEpoch(e.t) : undefined
                     }
                   >
-                    <td className="im-num">
+                    <td
+                      className="im-num"
+                      style={logList ? { cursor: 'pointer' } : undefined}
+                      title={
+                        logList ? 'Show this moment in the replay' : undefined
+                      }
+                      onClick={
+                        logList
+                          ? (click) => {
+                              click.stopPropagation();
+                              setTab('Replay');
+                              setReplayAt(e.t);
+                              onWantWide?.();
+                            }
+                          : undefined
+                      }
+                    >
                       {timeSpan((e.t - start) / 1000)} :
                     </td>
                     <td className="im-num" style={{ color: astraC }}>
@@ -2243,6 +2262,7 @@ const CCMatchDetail = ({
                 onSeekToEpoch={onSeekToEpoch}
                 getVideoEpoch={getVideoEpoch}
                 onShowVideo={onShowVideo}
+                openAt={replayAt}
                 paused={collapsed}
               />
             )}

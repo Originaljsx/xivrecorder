@@ -283,21 +283,6 @@ export const FEATHER_MS = 20_000;
 export const TORNADO_MS = 36_000;
 /** A feather someone caught is gone 23s after it appears, any other after 25s. */
 const FEATHER_CAUGHT_MS = 24_000;
-/**
- * Until the launch each feather goes round one of these loops, either way:
- * left, top, right, bottom.
- */
-const FEATHER_LOOPS = [
-  [-78.7, 8.7, -60.1, 30],
-  [-28, 0, 0, 17.1],
-  [0, -17.1, 28, 0],
-  [60.1, -30, 78.7, -8.7],
-];
-export const featherLoop = (m: Marker) => {
-  const far = ([x0, y0, x1, y1]: number[]) =>
-    Math.hypot((x0 + x1) / 2 - m.x, (y0 + y1) / 2 - m.y);
-  return FEATHER_LOOPS.reduce((a, b) => (far(b) < far(a) ? b : a));
-};
 /** The game keeps an orb or a pile of gold this long after someone takes it. */
 const TAKEN_MS = 3100;
 /**
