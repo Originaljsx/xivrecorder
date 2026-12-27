@@ -202,6 +202,18 @@ type PvpStatsRank = {
   credit: number;
 };
 
+/** How a player was at a moment, as the plugin kept it. */
+type PvpStatsSnapshot = {
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  /** Percent of max HP. */
+  shield: number;
+  /** [status id, stacks] */
+  statuses: [number, number][];
+};
+
 type PvpStatsLimitBreak = {
   actionId: number;
   /** Epoch ms of cast. */
@@ -212,6 +224,9 @@ type PvpStatsLimitBreak = {
   actorWorld: string;
   targets: string[];
   ghosted: boolean;
+  /** By player name: when it was cast, and when it landed. */
+  castSnapshots?: Record<string, PvpStatsSnapshot>;
+  effectSnapshots?: Record<string, PvpStatsSnapshot>;
 };
 
 type PvpStatsKill = {
@@ -220,6 +235,8 @@ type PvpStatsKill = {
   victimWorld?: string;
   killer?: string;
   killerWorld?: string;
+  victimSnapshot?: PvpStatsSnapshot;
+  killerSnapshot?: PvpStatsSnapshot;
 };
 
 /** A medicine kit picked up off the ground, from the plugin's replay. */
@@ -292,6 +309,8 @@ type PvpStatsActionSummary = {
   id: number;
   isStatus?: boolean;
   isMedkit?: boolean;
+  /** Several related actions put together: which of ACTION_SETS. */
+  set?: number;
   casts: number;
   targets: number;
   impacts: number;
@@ -394,6 +413,8 @@ type CCReplayActor = {
   pos: number[];
   /** [t, hp, maxHp, mp] per sample. */
   vit: number[];
+  /** [t, percent of max HP] per change of the shield. */
+  shield?: number[];
   /** [t, actorIndex] per target change; -1 for no / unknown target. */
   tgt: number[];
 };
@@ -880,6 +901,7 @@ export {
   PvpStatsRank,
   PvpStatsTimeline,
   PvpStatsLimitBreak,
+  PvpStatsSnapshot,
   PvpStatsKill,
   CCLogDeath,
   CCLogShieldStat,

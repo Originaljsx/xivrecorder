@@ -14,6 +14,7 @@ import {
   PvpStatsPickup,
   PvpStatsMatch,
   PvpStatsPlayer,
+  PvpStatsSnapshot,
   PvpStatsTimeline,
 } from 'main/types';
 import {
@@ -53,7 +54,9 @@ import {
   JobIcon,
   MedkitIcon,
 } from './imgui';
-import { getAction, getStatus, useGameData } from './xivGameData';
+import { getAction, getStatus, iconUrl, useGameData } from './xivGameData';
+import PlayerSnapshot from './PlayerSnapshot';
+import { ACTION_SETS, combineActions, setParts } from './ccActionSets';
 import {
   getLimitBreakName,
   getSpecialEventLabel,
@@ -61,7 +64,11 @@ import {
 import CCProgressGraph from './CCProgressGraph';
 import CCReplayTab from './replay/CCReplayTab';
 import {
-  MITIGATION_NOTE,
+  COLUMN_TIPS,
+  setAdvancedScoreboard,
+  setShowKnockoutResources,
+  useAdvancedScoreboard,
+  useShowKnockoutResources,
   MITIGATION_GUARD_NOTE,
   EFFECTIVE_HEALING_NOTE,
   HEALING_REDUCED_NOTE,
@@ -71,7 +78,6 @@ import {
   useDamageCountsAmplification,
   healingReducedByOf,
   healingReducedOf,
-  HEALING_NOTE,
   HEALING_RECUPERATE_NOTE,
   effectiveHealingByOf,
   effectiveHealingOf,
@@ -79,7 +85,6 @@ import {
   recuperateOff,
   setHealingCountsRecuperate,
   useHealingCountsRecuperate,
-  SHIELD_NOTE,
   mitigatedByOf,
   mitigatedOf,
   setMitigationCountsGuard,
@@ -184,11 +189,13 @@ const useTimeline = (match: PvpStatsMatch) => {
   useEffect(() => {
     let live = true;
     setTl(match.timeline);
-    if (!match.timeline && match.timelineId) {
+    // One kept with a video from before players' HP and statuses were.
+    const old = match.timeline?.kills.some((k) => !k.victimSnapshot);
+    if ((!match.timeline || old) && match.timelineId) {
       window.electron.ipcRenderer
         .getPvpStatsTimeline(match.timelineId)
-        .then((t) => live && setTl(t))
-        .catch(() => live && setTl(null));
+        .then((t) => live && setTl(t ?? match.timeline ?? null))
+        .catch(() => live && setTl(match.timeline ?? null));
     }
     return () => {
       live = false;
@@ -365,7 +372,10 @@ const CCMatchDetail = ({
   const logDeaths = useLogDeaths(useMemo(() => [match], [match]));
   const logShields = useLogShields(useMemo(() => [match], [match]));
   /** Per character name; undefined when no IINACT log covers the match. */
-  const shields = logShields?.[match.id] ?? undefined;
+  const allShields = logShields?.[match.id] ?? undefined;
+  const advanced = useAdvancedScoreboard();
+  const shields = advanced ? allShields : undefined;
+  const showResources = useShowKnockoutResources();
   const mitGuard = useMitigationCountsGuard();
   const healRecup = useHealingCountsRecuperate();
   const dmgAmp = useDamageCountsAmplification();
@@ -413,6 +423,9 @@ const CCMatchDetail = ({
       list.forEach((a) => !a.isStatus && !a.isMedkit && ids.add(a.id)),
     );
     keyActions.forEach((a) => ids.add(a.actionId));
+    ACTION_SETS.forEach((_, i) =>
+      setParts(i).forEach((p) => !p.isStatus && ids.add(p.id)),
+    );
     return [...ids].sort((a, b) => a - b);
   }, [timeline, keyActions]);
   const statusIds = useMemo(() => {
@@ -421,6 +434,19 @@ const CCMatchDetail = ({
       list.forEach((a) => a.isStatus && ids.add(a.id)),
     );
     keyActions.forEach((a) => a.status && ids.add(a.status));
+    ACTION_SETS.forEach((_, i) =>
+      setParts(i).forEach((p) => p.isStatus && ids.add(p.id)),
+    );
+    [
+      ...(timeline?.kills ?? []).flatMap((k) => [
+        k.victimSnapshot,
+        k.killerSnapshot,
+      ]),
+      ...(timeline?.limitBreaks ?? []).flatMap((lb) => [
+        ...Object.values(lb.castSnapshots ?? {}),
+        ...Object.values(lb.effectSnapshots ?? {}),
+      ]),
+    ].forEach((s) => s?.statuses.forEach(([id]) => ids.add(id)));
     return [...ids].sort((a, b) => a - b);
   }, [timeline, keyActions]);
   useGameData(actionIds, statusIds);
@@ -429,13 +455,20 @@ const CCMatchDetail = ({
     getAction(id)?.name ?? getLimitBreakName(id);
 
   /* ---------- player rendering (DrawPlayer) ---------- */
-  const playerTag = (name?: string, highlightLocal = false) => {
+  /** `snapshot` is how they were then, shown when pointed at, or below if `open`. */
+  const playerTag = (
+    name?: string,
+    highlightLocal = false,
+    snapshot?: PvpStatsSnapshot,
+    open = false,
+  ) => {
     const p = findPlayer(match, name);
     let color = teamColor(local, p?.team);
     if (highlightLocal && isLocal(p)) color = CC.localPlayer;
-    return (
-      <span
+    const tag = (
+      <Hover
         key={name}
+        tip={!open && snapshot && <PlayerSnapshot snapshot={snapshot} />}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -445,7 +478,14 @@ const CCMatchDetail = ({
       >
         {p && <JobIcon job={p.job} size={20} />}
         <span style={{ color }}>{p?.name ?? name}</span>
-      </span>
+      </Hover>
+    );
+    if (!open || !snapshot) return tag;
+    return (
+      <div key={name}>
+        {tag}
+        <PlayerSnapshot snapshot={snapshot} />
+      </div>
     );
   };
 
@@ -461,11 +501,18 @@ const CCMatchDetail = ({
       match.teams.Umbra?.progress ?? ''
     },\n\n\n\n`;
     csv +=
-      'Name,HomeWorld,Job,Team,Kills,Deaths,Assists,Damage Dealt,Damage Taken,HP Restored,Time on Crystal,\n';
+      'Name,HomeWorld,Job,Team,Kills,Deaths,Assists,Damage Dealt,Damage Taken,HP Restored,';
+    if (shields) csv += 'Total Shielding,Effective Shielding,';
+    csv += 'Time on Crystal,\n';
     matchPlayers(match).forEach((p) => {
       csv += `${p.name},${p.world},${p.job},${p.team},${p.kills ?? ''},${p.deaths ?? ''},${
         p.assists ?? ''
-      },${p.damageDealt ?? ''},${p.damageTaken ?? ''},${p.hpRestored ?? ''},${timeSpan(p.timeOnCrystal)},\n`;
+      },${p.damageDealt ?? ''},${p.damageTaken ?? ''},${p.hpRestored ?? ''},`;
+      if (shields) {
+        const s = shields[p.name] ?? NO_SHIELDS;
+        csv += `${Math.round(s.given)},${Math.round(s.effective)},`;
+      }
+      csv += `${timeSpan(p.timeOnCrystal)},\n`;
     });
     navigator.clipboard?.writeText(csv);
   };
@@ -611,6 +658,7 @@ const CCMatchDetail = ({
   ): ImColumn<SbRow> => ({
     id: `shield.${id}`,
     header,
+    tip: COLUMN_TIPS[id],
     width,
     defaultHide,
     sort: (r) => {
@@ -723,6 +771,7 @@ const CCMatchDetail = ({
   const effHpCol: ImColumn<SbRow> = {
     id: 'shield.hpEffective',
     header: 'Effective HP\nRestored',
+    tip: EFFECTIVE_HEALING_NOTE,
     width: 90,
     sort: (r) => {
       if (!r.sh) return -1;
@@ -756,6 +805,7 @@ const CCMatchDetail = ({
   const mitigatedCol: ImColumn<SbRow> = {
     id: 'shield.mitigated',
     header: 'Damage\nMitigated',
+    tip: COLUMN_TIPS.mitigated,
     width: 75,
     sort: (r) => {
       if (!r.sh) return -1;
@@ -806,6 +856,7 @@ const CCMatchDetail = ({
   const reducedCol: ImColumn<SbRow> = {
     id: 'shield.healingReduced',
     header: 'Healing\nReduced',
+    tip: HEALING_REDUCED_NOTE,
     width: 70,
     sort: (r) => {
       if (!r.sh) return -1;
@@ -897,35 +948,39 @@ const CCMatchDetail = ({
     dmgCol,
     statCol('damageTaken', 'Damage\nTaken', 65),
     hpCol,
-    effHpCol,
-    shieldCol(
-      'given',
-      'Total\nShielding',
-      70,
-      'All shield this player cast, on anyone, whether or not it absorbed anything.',
-    ),
-    shieldCol(
-      'effective',
-      'Effective\nShielding',
-      75,
-      'Damage absorbed by shields this player cast, on anyone.',
-    ),
-    shieldCol(
-      'absorbed',
-      'Absorbed\nby Shields',
-      70,
-      'Damage that shields (from anyone) absorbed for this player.',
-      true,
-    ),
-    shieldCol(
-      'blocked',
-      'Damage into\nShields',
-      75,
-      'Damage this player dealt that enemy shields absorbed.',
-      true,
-    ),
-    mitigatedCol,
-    ...(shields ? [reducedCol] : []),
+    ...(shields
+      ? [
+          effHpCol,
+          shieldCol(
+            'given',
+            'Total\nShielding',
+            70,
+            'All shield this player cast, on anyone, whether or not it absorbed anything.',
+          ),
+          shieldCol(
+            'effective',
+            'Effective\nShielding',
+            75,
+            'Damage absorbed by shields this player cast, on anyone.',
+          ),
+          shieldCol(
+            'absorbed',
+            'Absorbed\nby Shields',
+            70,
+            'Damage that shields (from anyone) absorbed for this player.',
+            true,
+          ),
+          shieldCol(
+            'blocked',
+            'Damage into\nShields',
+            75,
+            'Damage this player dealt that enemy shields absorbed.',
+            true,
+          ),
+          mitigatedCol,
+          reducedCol,
+        ]
+      : []),
     statCol('timeOnCrystal', 'Time on\nCrystal', 60, true),
     derivedCol('damagePerKA', 'Damage Dealt\nper Kill/Assist', 100),
     derivedCol('damagePerLife', 'Damage Dealt\nper Life', 100),
@@ -935,6 +990,7 @@ const CCMatchDetail = ({
     {
       id: 'mpOnDeath',
       header: 'Avg. MP\non Death',
+      tip: LOG_NOTE,
       width: 70,
       sort: (r) => (r.da ? avgMp(r.da) || 0 : -1),
       render: (r) =>
@@ -976,9 +1032,7 @@ const CCMatchDetail = ({
           flexWrap: 'wrap',
         }}
       >
-        <HelpMarker
-          text={`Right-click table header to show and hide columns including extra metrics.\n\n${LOG_NOTE}\n\n${HEALING_NOTE}\n\n${EFFECTIVE_HEALING_NOTE}\n\n${HEALING_REDUCED_NOTE}\n\n${SHIELD_NOTE}\n\n${MITIGATION_NOTE}`}
-        />
+        <HelpMarker text="Right-click table header to show and hide columns including extra metrics." />
         <ImToggle
           checked={showPct}
           onChange={setShowPct}
@@ -1016,7 +1070,9 @@ const CCMatchDetail = ({
               onChange={setHealingCountsRecuperate}
               label="Recuperate in HP Restored"
             />
-            <HelpMarker text={HEALING_RECUPERATE_NOTE} />
+            <HelpMarker
+              text={`${HEALING_RECUPERATE_NOTE}\n\nHover HP Restored for a breakdown.`}
+            />
           </span>
         )}
         <span style={{ display: 'inline-flex', gap: 10 }}>
@@ -1029,6 +1085,16 @@ const CCMatchDetail = ({
             />
           ))}
         </span>
+        {allShields && (
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <ImCheckbox
+              checked={advanced}
+              onChange={setAdvancedScoreboard}
+              label="Advanced"
+            />
+            <HelpMarker text="Adds shielding, effective HP restored, damage mitigated and healing reduced, with extra options. From your IINACT log." />
+          </span>
+        )}
       </div>
       <ImTable
         tableId="cc-scoreboard"
@@ -1133,13 +1199,21 @@ const CCMatchDetail = ({
       }}
     >
       {k.killer ? (
-        playerTag(k.killerWorld ? `${k.killer} ${k.killerWorld}` : k.killer)
+        playerTag(
+          k.killerWorld ? `${k.killer} ${k.killerWorld}` : k.killer,
+          false,
+          k.killerSnapshot,
+        )
       ) : (
         <span>A gentle breeze somehow</span>
       )}
       <span>knocked out</span>
-      {playerTag(k.victimWorld ? `${k.victim} ${k.victimWorld}` : k.victim)}
-      {koLog.has(k) && koDetail(koLog.get(k)!)}
+      {playerTag(
+        k.victimWorld ? `${k.victim} ${k.victimWorld}` : k.victim,
+        false,
+        k.victimSnapshot,
+      )}
+      {showResources && koLog.has(k) && koDetail(koLog.get(k)!)}
     </span>
   );
 
@@ -1150,6 +1224,8 @@ const CCMatchDetail = ({
         ? 'used'
         : 'cast';
     const [first, ...rest] = lb.targets;
+    const snapshots =
+      timing === 'On Impact' ? lb.effectSnapshots : lb.castSnapshots;
     return (
       <span
         style={{
@@ -1159,14 +1235,18 @@ const CCMatchDetail = ({
           gap: 4,
         }}
       >
-        {playerTag(`${lb.actor} ${lb.actorWorld}`)}
+        {playerTag(
+          `${lb.actor} ${lb.actorWorld}`,
+          false,
+          snapshots?.[lb.actor],
+        )}
         <span>{verb}</span>
         <ActionIcon id={lb.actionId} size={20} />
         <span>{actionName(lb.actionId)}</span>
         {first && (
           <>
             <span>on</span>
-            {playerTag(first)}
+            {playerTag(first, false, snapshots?.[first])}
           </>
         )}
         {rest.length > 0 && (
@@ -1174,7 +1254,7 @@ const CCMatchDetail = ({
             className="im-disabled"
             tip={
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {rest.map((n) => playerTag(n))}
+                {rest.map((n) => playerTag(n, false, snapshots?.[n], true))}
               </div>
             }
           >
@@ -1583,7 +1663,15 @@ const CCMatchDetail = ({
             width={120}
           />
           <span>Action timing</span>
-          <HelpMarker text="Affects the ordering of action events." />
+          <HelpMarker text="Affects the ordering of action events and which character snapshots are shown on hover." />
+          <ImCheckbox
+            checked={showResources}
+            onChange={setShowKnockoutResources}
+            label="MP and Guard"
+          />
+          <HelpMarker
+            text={`Show each player's MP and Guard availability when they were knocked out.\n\n${LOG_NOTE}`}
+          />
           <span className="im-disabled" style={{ marginLeft: 'auto' }}>
             {logDeaths === undefined
               ? 'Reading IINACT log...'
@@ -1591,7 +1679,6 @@ const CCMatchDetail = ({
                 ? ''
                 : 'No IINACT log for this match'}
           </span>
-          <HelpMarker text={LOG_NOTE} />
         </div>
         {filtersOpen && (
           <ImPopup
@@ -1842,6 +1929,7 @@ const CCMatchDetail = ({
   /* Actions                                                          */
   /* ================================================================ */
   const [source, setSource] = useState('ALL');
+  const [combine, setCombine] = useState(true);
   const allPlayers = useMemo(
     () => [...sortedTeam('Astra'), ...sortedTeam('Umbra')],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1898,6 +1986,33 @@ const CCMatchDetail = ({
       render: (a) => {
         let name: string;
         let icon: ReactNode;
+        if (a.set !== undefined) {
+          const [label, setIcon] = ACTION_SETS[a.set];
+          return (
+            <Hover
+              tip={setParts(a.set).map((p) => (
+                <div
+                  key={`${p.isStatus}${p.id}`}
+                  style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                >
+                  <ActionIcon id={p.id} status={p.isStatus} />
+                  {p.isStatus
+                    ? (getStatus(p.id)?.name ?? `Status ${p.id}`)
+                    : actionName(p.id)}
+                </div>
+              ))}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                color: CC.header,
+              }}
+            >
+              <img src={iconUrl(setIcon)} alt="" width={24} height={24} />
+              {label}
+            </Hover>
+          );
+        }
         if (a.isMedkit) {
           name = 'Medicine Kits';
           icon = <MedkitIcon />;
@@ -1952,9 +2067,9 @@ const CCMatchDetail = ({
       id: 'avgDamage',
       header: 'Average\nDamage',
       width: 65,
-      sort: (a) => (a.impacts ? a.damage / a.impacts : 0),
+      sort: (a) => (a.casts ? a.damage / a.casts : 0),
       render: (a) =>
-        a.isMedkit || !a.impacts ? '' : Math.round(a.damage / a.impacts),
+        a.isMedkit || !a.casts ? '' : Math.round(a.damage / a.casts),
     },
     {
       id: 'heal',
@@ -1967,8 +2082,8 @@ const CCMatchDetail = ({
       id: 'avgHeal',
       header: 'Average\nHeal',
       width: 65,
-      sort: (a) => (a.impacts ? a.heal / a.impacts : 0),
-      render: (a) => (a.impacts ? Math.round(a.heal / a.impacts) : ''),
+      sort: (a) => (a.casts ? a.heal / a.casts : 0),
+      render: (a) => (a.casts ? Math.round(a.heal / a.casts) : ''),
     },
     {
       id: 'statusHits',
@@ -2000,7 +2115,8 @@ const CCMatchDetail = ({
         label: playerAlias(p),
       })),
     ];
-    const list = source === 'ALL' ? null : (timeline?.actions?.[source] ?? []);
+    const own = source === 'ALL' ? null : (timeline?.actions?.[source] ?? []);
+    const list = own && combine ? combineActions(own) : own;
     return (
       <div
         style={{
@@ -2025,6 +2141,11 @@ const CCMatchDetail = ({
             width="25%"
           />
           <span>Source</span>
+          <ImCheckbox
+            checked={combine}
+            onChange={setCombine}
+            label="Combine related actions"
+          />
         </div>
         <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
           {list === null && renderKeyCasts()}
@@ -2037,7 +2158,7 @@ const CCMatchDetail = ({
               columns={actionCols}
               rows={list}
               rowKey={(a) =>
-                `${a.isStatus ? 's' : a.isMedkit ? 'm' : 'a'}${a.id}`
+                `${a.set !== undefined ? 'set' : a.isStatus ? 's' : a.isMedkit ? 'm' : 'a'}${a.id}`
               }
               borders
               defaultSort={{ id: 'casts', asc: false }}

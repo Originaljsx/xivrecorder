@@ -24,6 +24,25 @@ const clampToViewport = (x: number, y: number, w = 300, h = 120) => ({
   top: Math.min(y, window.innerHeight - h - 8),
 });
 
+/** An ImGui tooltip next to the mouse. */
+export const Tooltip = ({
+  x,
+  y,
+  children,
+}: {
+  x: number;
+  y: number;
+  children: ReactNode;
+}) =>
+  createPortal(
+    <div className="im-root">
+      <div className="im-tooltip" style={clampToViewport(x + 14, y + 16)}>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+
 /** Wraps children; shows an ImGui tooltip next to the mouse on hover. */
 export const Hover = ({
   tip,
@@ -51,19 +70,15 @@ export const Hover = ({
     <Tag
       className={className}
       style={style}
-      onMouseMove={(e) => setPos({ x: e.clientX + 14, y: e.clientY + 16 })}
+      onMouseMove={(e) => setPos({ x: e.clientX, y: e.clientY })}
       onMouseLeave={() => setPos(null)}
     >
       {children}
-      {pos &&
-        createPortal(
-          <div className="im-root">
-            <div className="im-tooltip" style={clampToViewport(pos.x, pos.y)}>
-              {tip}
-            </div>
-          </div>,
-          document.body,
-        )}
+      {pos && (
+        <Tooltip x={pos.x} y={pos.y}>
+          {tip}
+        </Tooltip>
+      )}
     </Tag>
   );
 };
@@ -474,6 +489,8 @@ export type ImColumn<T> = {
   id: string;
   /** Header text; `\n` breaks lines like PvpStats headers. */
   header: string;
+  /** Shown when the header is pointed at. */
+  tip?: string;
   /** Name in the right-click column menu. */
   name?: string;
   align?: 'left' | 'center' | 'right';
@@ -607,18 +624,20 @@ export function ImTable<T>({
                 }}
                 onClick={() => clickHeader(c)}
               >
-                {c.header.split('\n').map((line, i) => (
-                  // eslint-disable-next-line react/no-array-index-key
-                  <div key={i}>
-                    {line}
-                    {i === c.header.split('\n').length - 1 &&
-                      sort?.id === c.id && (
-                        <span className="im-sort-arrow">
-                          {sort.asc ? '▲' : '▼'}
-                        </span>
-                      )}
-                  </div>
-                ))}
+                <Hover tip={c.tip} block>
+                  {c.header.split('\n').map((line, i) => (
+                    // eslint-disable-next-line react/no-array-index-key
+                    <div key={i}>
+                      {line}
+                      {i === c.header.split('\n').length - 1 &&
+                        sort?.id === c.id && (
+                          <span className="im-sort-arrow">
+                            {sort.asc ? '▲' : '▼'}
+                          </span>
+                        )}
+                    </div>
+                  ))}
+                </Hover>
               </th>
             ))}
           </tr>

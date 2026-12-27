@@ -17,7 +17,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 1;
+const VERSION = 2;
 /** The log's clock can differ from the PC's, and zone-in is ~35s earlier. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -219,6 +219,17 @@ export class ReplayBuilder {
     v.push(rt, nhp, nmax, nmp);
   }
 
+  /** Only the result (37) and status list (38) lines have the shield. */
+  private shield(l: Live, t: number, percent: string) {
+    if (l.actor.kind !== 'player' || !percent) return;
+    const n = Number(percent);
+    if (!Number.isFinite(n)) return;
+    l.actor.shield ??= [];
+    const s = l.actor.shield;
+    if ((s.length ? s[s.length - 1] : 0) === n) return;
+    s.push(this.rel(t), n);
+  }
+
   private memory(f: string[], t: number) {
     if (f[2] === 'Remove') return;
     const fields: Record<string, string> = {};
@@ -400,6 +411,7 @@ export class ReplayBuilder {
         if (!l) break;
         this.pos(l, t, f[11], f[12], f[13], f[14]);
         this.vit(l, t, f[5], f[6], f[7]);
+        this.shield(l, t, f[9]);
         break;
       }
       case '39': {
@@ -506,16 +518,19 @@ export default class CCReplays {
     const run = async (): Promise<CCReplay | null> => {
       const dir = ConfigService.getInstance().get<string>('iinactLogPath');
       const file = CCReplays.cacheFile(req.id);
+      // From an older version: still shown if its log is gone.
+      let old: CCReplay | null = null;
       try {
         const packed = new Uint8Array(await fs.promises.readFile(file));
         const raw = JSON.parse(
           zlib.gunzipSync(packed).toString('utf-8'),
         ) as CCReplay;
         if (raw.v === VERSION) return raw;
+        old = raw;
       } catch {
         /* not cached */
       }
-      if (!dir || !fs.existsSync(dir)) return null;
+      if (!dir || !fs.existsSync(dir)) return old;
 
       const started = Date.now();
       const replay = await CCReplays.read(await listLogFiles(dir), req);
@@ -533,7 +548,7 @@ export default class CCReplays {
           console.warn('[CCReplay] Failed to cache replay:', String(e));
         }
       }
-      return replay;
+      return replay ?? old;
     };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});

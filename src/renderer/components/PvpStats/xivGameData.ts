@@ -11,7 +11,13 @@ import { useEffect, useState } from 'react';
 const API = 'https://v2.xivapi.com/api';
 const CACHE_KEY = 'xivr.ccstats.gamedata.v1';
 
-export type GameRow = { name: string; icon: number };
+export type GameRow = {
+  name: string;
+  icon: number;
+  /** Statuses only: 1 is a buff and 2 a debuff. */
+  category?: number;
+  maxStacks?: number;
+};
 
 type Cache = {
   action: Record<string, GameRow | null>;
@@ -52,7 +58,13 @@ export const iconUrl = (iconId: number) => {
 const fetchRows = async (sheet: 'Action' | 'Status', ids: number[]) => {
   const key = sheet === 'Action' ? 'action' : 'status';
   const todo = ids.filter(
-    (id) => !(String(id) in cache[key]) && !inflight.has(`${key}:${id}`),
+    (id) =>
+      !inflight.has(`${key}:${id}`) &&
+      (!(String(id) in cache[key]) ||
+        // Kept before categories were asked for.
+        (key === 'status' &&
+          cache.status[id]?.category === undefined &&
+          cache.status[id] !== null)),
   );
   if (todo.length === 0) return;
   todo.forEach((id) => inflight.add(`${key}:${id}`));
@@ -62,7 +74,7 @@ const fetchRows = async (sheet: 'Action' | 'Status', ids: number[]) => {
       const chunk = todo.slice(i, i + 100);
       // eslint-disable-next-line no-await-in-loop
       const res = await fetch(
-        `${API}/sheet/${sheet}?rows=${chunk.join(',')}&fields=Name,Icon`,
+        `${API}/sheet/${sheet}?rows=${chunk.join(',')}&fields=${key === 'status' ? 'Name,Icon,StatusCategory,MaxStacks' : 'Name,Icon'}`,
       );
       if (!res.ok) throw new Error(`XIVAPI ${res.status}`);
       // eslint-disable-next-line no-await-in-loop
@@ -72,7 +84,17 @@ const fetchRows = async (sheet: 'Action' | 'Status', ids: number[]) => {
         seen.add(row.row_id);
         const name = row.fields?.Name;
         const icon = row.fields?.Icon?.id;
-        cache[key][String(row.row_id)] = name && icon ? { name, icon } : null;
+        cache[key][String(row.row_id)] =
+          name && icon
+            ? {
+                name,
+                icon,
+                ...(key === 'status' && {
+                  category: row.fields.StatusCategory ?? 0,
+                  maxStacks: row.fields.MaxStacks ?? 0,
+                }),
+              }
+            : null;
       }
       chunk.forEach((id) => {
         if (!seen.has(id)) cache[key][String(id)] = null;

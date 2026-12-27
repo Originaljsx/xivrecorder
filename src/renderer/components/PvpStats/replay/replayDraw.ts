@@ -43,6 +43,8 @@ export const limitGaugeColor = (gauge: number) =>
   gauge >= 1 ? '#ffe34f' : '#dc8c1e';
 export const SELECT = '#ffff66';
 export const CRYSTAL = '#7fe9ff';
+/** Shields are drawn over the top of the HP bar. */
+export const SHIELD = '#ffe97f';
 /** MP bars are teal for both teams, apart from the blue and red HP bars. */
 export const MP = '#22d3c5';
 

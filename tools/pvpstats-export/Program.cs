@@ -328,6 +328,47 @@ static JsonArray ConvertProgressArray(BsonValue arrVal, double divisor)
     return arr;
 }
 
+// How a player was at a moment: HP, MP, shield and statuses.
+static JsonObject? Snapshot(BsonValue v)
+{
+    if (!v.IsDocument) return null;
+    var d = v.AsDocument;
+    long Num(string key) => d[key].IsNumber ? d[key].AsInt64 : 0;
+    var statuses = new JsonArray();
+    if (d["Statuses"].IsArray)
+    {
+        foreach (var s in d["Statuses"].AsArray)
+        {
+            if (!s.IsDocument || !s.AsDocument["StatusId"].IsNumber) continue;
+            var id = s.AsDocument["StatusId"].AsInt64;
+            // The plugin leaves these out too: food, world and queue statuses.
+            if (id is (>= 360 and <= 368) or 48 or 902 or 1078 or 1411 or 3190 or (>= 4086 and <= 4089)) continue;
+            var stacks = s.AsDocument["Param"].IsNumber ? s.AsDocument["Param"].AsInt64 : 0;
+            statuses.Add((JsonNode)new JsonArray(id, stacks));
+        }
+    }
+    return new JsonObject
+    {
+        ["hp"] = Num("CurrentHP"),
+        ["maxHp"] = Num("MaxHP"),
+        ["mp"] = Num("CurrentMP"),
+        ["maxMp"] = Num("MaxMP"),
+        ["shield"] = Num("ShieldPercents"),
+        ["statuses"] = statuses,
+    };
+}
+
+// By player name, without the world. Whoever is in `into` already stays.
+static void AddSnapshots(JsonObject into, BsonValue v)
+{
+    if (!v.IsDocument) return;
+    foreach (var (alias, value) in v.AsDocument)
+    {
+        var name = string.Join(' ', alias.Split(' ').Take(2));
+        if (!into.ContainsKey(name) && Snapshot(value) is { } snapshot) into[name] = snapshot;
+    }
+}
+
 static JsonObject ConvertTimeline(BsonDocument tdoc)
 {
     // Secondary LB action IDs that PvpStats folds into the primary cast.
@@ -340,7 +381,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
     const long EverlastingFlight = 29680;
 
     // 1. Limit Breaks (combining casts + matched impact effects)
-    var lbEffects = new List<(long ActionId, string ActorAlias, long Ts, List<string> TargetNames)>();
+    var lbEffects = new List<(long ActionId, string ActorAlias, long Ts, List<string> TargetNames, BsonValue Snapshots)>();
     if (tdoc["LimitBreakEffects"].IsArray)
     {
         foreach (var item in tdoc["LimitBreakEffects"].AsArray)
@@ -360,7 +401,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                     if (!string.IsNullOrEmpty(tn)) targets.Add(tn);
                 }
             }
-            lbEffects.Add((actionId, actorAlias, ts.Value, targets));
+            lbEffects.Add((actionId, actorAlias, ts.Value, targets, d["Snapshots"]));
         }
     }
 
@@ -402,6 +443,9 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
 
             // Find matching impact effect within 8s after cast.
             long? effectTs = null;
+            var castSnapshots = new JsonObject();
+            var effectSnapshots = new JsonObject();
+            AddSnapshots(castSnapshots, d["Snapshots"]);
             foreach (var ef in lbEffects)
             {
                 if (ef.ActionId == actionId && ef.ActorAlias == actorAlias &&
@@ -409,6 +453,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 {
                     effectTs = ef.Ts;
                     foreach (var tn in ef.TargetNames) AddTarget(tn);
+                    AddSnapshots(effectSnapshots, ef.Snapshots);
                     break;
                 }
             }
@@ -423,6 +468,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                         ef.Ts >= ts.Value && (ef.Ts - ts.Value) <= 8000)
                     {
                         foreach (var tn in ef.TargetNames) AddTarget(tn);
+                        AddSnapshots(effectSnapshots, ef.Snapshots);
                         break;
                     }
                 }
@@ -444,6 +490,8 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 ["actorWorld"] = actorWorld,
                 ["targets"] = targetJson,
                 ["ghosted"] = effectTs == null,
+                ["castSnapshots"] = castSnapshots,
+                ["effectSnapshots"] = effectSnapshots,
             };
             if (effectTs != null) lbObj["effectTimestamp"] = effectTs.Value;
             lbArray.Add((JsonNode)lbObj);
@@ -473,6 +521,8 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 ko["killer"] = kName;
                 ko["killerWorld"] = kWorld;
             }
+            if (Snapshot(d["VictimSnapshot"]) is { } victim) ko["victimSnapshot"] = victim;
+            if (Snapshot(d["CreditedKillerSnapshot"]) is { } killer) ko["killerSnapshot"] = killer;
             killsArray.Add((JsonNode)ko);
         }
     }
@@ -695,7 +745,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
     };
     // Arena events (eruption, turbulence, pneumatic parade, heat wave,
     // sandpit creatures) for the timeline.
-    string[] arenaKinds = { "Eruption", "BombCore", "Feathers", "Turbulence", "PneumaticParade", "Tsujigiri", "Onmyojutsu", "HeatWave", "Antlion", "Sabotender", "Acutender" };
+    string[] arenaKinds = { "Eruption", "BombCore", "Feathers", "Turbulence", "PneumaticParade", "Tsujigiri", "Onmyojutsu", "HeatWave", "Antlion", "Sabotender", "Acutender", "TatamiTwist" };
     string[] markerKinds = { "Bomb", "BombOrb", "Feather", "Tornado", "SwiftOrb", "Yojimbo", "Onmyoji", "Gold", "Antlion", "Sabotender", "Acutender", "Cast", "TrickFloor", "Flip", "GeyserCircle" };
     static string? KindName(BsonValue v, string[] names) =>
         v.IsString ? v.AsString : v.IsNumber && v.AsInt32 >= 0 && v.AsInt32 < names.Length ? names[v.AsInt32] : null;

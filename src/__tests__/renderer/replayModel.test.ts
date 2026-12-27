@@ -11,9 +11,11 @@ import {
   firstEventAt,
   heatWaveAt,
   heightAt,
+  hoverSpots,
   limitGaugeAt,
   matchClock,
   newActorState,
+  onSpot,
   sampleActor,
   sampleIndex,
   samplePosition,
@@ -163,6 +165,9 @@ test('samples vitals, death and target', () => {
   expect([s.hp, s.mp, s.dead, s.target]).toEqual([60000, 10000, false, 1]);
   sampleActor(a, 6000, s);
   expect([s.hp, s.mp, s.dead, s.target]).toEqual([0, 2500, true, -1]);
+  expect(s.shield).toBe(0);
+  sampleActor({ ...a, shield: [2000, 25, 4000, 0] }, 3000, s);
+  expect(s.shield).toBe(25);
   sampleActor(a, 12_500, s);
   expect(s.dead).toBe(false);
 });
@@ -448,6 +453,29 @@ describe('arena markers', () => {
     expect(m.heatWaves).toEqual([10_000, 120_000]);
     expect(heatWaveAt(m, 49_999)).toBe(10_000);
     expect(heatWaveAt(m, 50_000)).toBeUndefined();
+  });
+
+  it('says what is under the mouse', () => {
+    const m = buildModel(
+      replay,
+      undefined,
+      [{ t: 1_045_000, name: 'Alice Aa', x: 5, y: 5 }] as never,
+      {
+        markers: [
+          { ...at, kind: 'Bomb', start: 1_020_000, end: 1_032_000 },
+          { ...at, kind: 'TrickFloor', start: 1_020_000, end: 1_050_000 },
+        ],
+      },
+    );
+    const texts = (t: number, arena = true, kits = true) =>
+      hoverSpots(m, t, { arena, kits }).map((s) => s.text.split(':')[0]);
+    expect(texts(21_000, true, false)).toEqual(['Bomb core', 'Trick floor']);
+    // Gone off.
+    expect(texts(31_000, true, false)).toEqual(['Trick floor']);
+    expect(texts(21_000, false, false)).toEqual([]);
+    const mat = hoverSpots(m, 31_000, { arena: true, kits: false })[0];
+    expect(onSpot(mat, 4.9, -4.9, 0)).toBe(true);
+    expect(onSpot(mat, 5.1, 0, 0)).toBe(false);
   });
 
   it('moves along a path, and jumps a teleport or a long wait', () => {

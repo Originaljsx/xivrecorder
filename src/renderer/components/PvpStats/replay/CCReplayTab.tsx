@@ -32,6 +32,7 @@ import {
   HEAL,
   MP,
   SELECT,
+  SHIELD,
   ViewOptions,
   limitGaugeColor,
   shortNumber,
@@ -109,12 +110,17 @@ const Bar = ({
   value,
   color,
   height,
+  shield = 0,
 }: {
   value: number;
   color: string;
   height: number;
+  /** Drawn over the top of the bar. */
+  shield?: number;
 }) => (
-  <div style={{ height, background: 'rgba(0, 0, 0, 0.6)' }}>
+  <div
+    style={{ height, background: 'rgba(0, 0, 0, 0.6)', position: 'relative' }}
+  >
     <div
       style={{
         height: '100%',
@@ -122,6 +128,17 @@ const Bar = ({
         background: color,
       }}
     />
+    {shield > 0 && (
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          height: 2,
+          width: `${Math.min(1, shield) * 100}%`,
+          background: SHIELD,
+        }}
+      />
+    )}
   </div>
 );
 
@@ -612,7 +629,12 @@ const ReplayPlayer = ({
                         )}
                       </span>
                     </div>
-                    <Bar value={hp} color={a.barColor} height={5} />
+                    <Bar
+                      value={hp}
+                      color={a.barColor}
+                      height={5}
+                      shield={s.dead ? 0 : s.shield / 100}
+                    />
                     <Bar value={s.mp / 10000} color={MP} height={2} />
                     {gauge !== undefined && (
                       <Bar

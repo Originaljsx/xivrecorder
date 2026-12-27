@@ -14,6 +14,7 @@ import {
   PvpStatsTimeline,
 } from 'main/types';
 import { TeamName } from '../ccData';
+import { Hover } from '../imgui';
 import { iconUrl } from '../xivGameData';
 import { ReplayModel, arenaTimerAt } from './replayModel';
 
@@ -361,26 +362,29 @@ const CrystalGauge = ({
             left: '50%',
             transform: 'translateX(-50%)',
             textAlign: 'center',
+            pointerEvents: 'auto',
           }}
         >
-          <img
-            src={iconUrl(TIMER_ICON[timer.kind])}
-            alt={timer.kind === 'heat' ? 'Heat Wave' : 'Turbulence'}
-            width={27}
-            height={36}
-            style={{ display: 'block', margin: '2px auto 0' }}
-          />
-          <span
-            style={{
-              fontSize: 13,
-              fontWeight: 700,
-              color: '#fff',
-              textShadow: outline,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {timer.text}
-          </span>
+          <Hover tip={timer.tip} block>
+            <img
+              src={iconUrl(TIMER_ICON[timer.kind])}
+              alt={timer.kind === 'heat' ? 'Heat Wave' : 'Turbulence'}
+              width={27}
+              height={36}
+              style={{ display: 'block', margin: '2px auto 0' }}
+            />
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: '#fff',
+                textShadow: outline,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {timer.text}
+            </span>
+          </Hover>
         </div>
       )}
     </div>

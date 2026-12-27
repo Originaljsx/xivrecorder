@@ -28,28 +28,34 @@ export const MITIGATION_NOTE =
   'only, not damage over time. Hits that Mesotes nullified count as what ' +
   'that action usually does.';
 
+/** The plugin's words for a match's own columns. */
+export const COLUMN_TIPS = {
+  given:
+    'All barriers the player cast on anyone, including unused ones.\n\n' +
+    'Estimated from the shield gauge, which the game only gives as a whole ' +
+    'percent of max HP. A single barrier can be off by a few hundred HP.',
+  effective: 'Damage absorbed by barriers the player cast on anyone.',
+  absorbed: 'Damage that barriers from anyone absorbed for this player.',
+  blocked: 'Damage this player dealt that enemy barriers absorbed.',
+  mitigated:
+    "Damage prevented by the player's damage reductions, such as Guard, " +
+    'Chiten, Phalanx on the party or Horrid Roar on an enemy.\n\nCalculated ' +
+    'per hit from the damage that got through. Hits nullified by Mesotes ' +
+    "count as that action's usual damage. Direct hits only, no damage over " +
+    'time.',
+};
+
 export const MITIGATION_GUARD_NOTE =
-  'Every job has Guard. Untick to leave what Guard prevented out of ' +
-  'Damage Mitigated.';
+  'Includes damage prevented by Guard, which every job has.';
 
-export const HEALING_NOTE =
-  'Hover HP Restored to see where it came from. The split is read from ' +
-  "your IINACT log and follows the game's own counting: overheal counts, " +
-  'heal-over-time ticks go to whoever cast them, and the 3,000 from a ' +
-  'Sacred Claim hit goes to the claimed player. "Other" is whatever the ' +
-  'log could not account for.';
-
-export const EFFECTIVE_HEALING_NOTE =
-  'Effective HP Restored is HP Restored without the overheal: each heal ' +
-  'counts only for the HP its target was missing. Worked out from your ' +
-  'IINACT log, so heals the log does not show are left out.';
+export const EFFECTIVE_HEALING_NOTE = 'HP Restored minus overhealing.';
 
 export const HEALING_REDUCED_NOTE =
-  "Healing Reduced is the healing a player's healing reductions took " +
-  'away from enemies: Sole Survivor (Plunge), Biolytic (Biolysis) and ' +
-  'Clawed Muse, 15% each. Heals they do not cut, such as Standard-issue ' +
-  'Elixir and heals that come from damage dealt, are left out. Overheal ' +
-  'is not taken off.';
+  "Enemy healing cut by the player's Sole Survivor (Plunge), Biolytic " +
+  '(Biolysis) and Clawed Muse, 15% each.\n\nCalculated from each heal that ' +
+  'landed on an affected player, overhealing included. Standard-issue ' +
+  "Elixir and heals that come from damage dealt aren't reduced, so they " +
+  "don't count.";
 
 /** Healing reduced per status, largest first. */
 export const healingReducedByOf = (
@@ -62,8 +68,8 @@ export const healingReducedOf = (
 ): number => healingReducedByOf(stat).reduce((sum, [, v]) => sum + v, 0);
 
 export const HEALING_RECUPERATE_NOTE =
-  'Every job has Recuperate and Standard-issue Elixir. Untick to leave ' +
-  'what those two restored out of HP Restored and Effective HP Restored.';
+  'Includes healing from Recuperate and Standard-issue Elixir, which every ' +
+  'job has.';
 
 /** An on/off setting shared by every CC Stats view, kept between sessions. */
 const flag = (key: string, fallback = true) => {
@@ -95,6 +101,16 @@ const flag = (key: string, fallback = true) => {
   return { set, use };
 };
 
+/** Whether a match's scoreboard has the columns and options from the log. */
+const advancedFlag = flag('ccStats.advancedScoreboard');
+export const setAdvancedScoreboard = advancedFlag.set;
+export const useAdvancedScoreboard = advancedFlag.use;
+
+/** Whether the timeline has MP and Guard next to each knockout. */
+const resourcesFlag = flag('ccStats.showKnockoutResources');
+export const setShowKnockoutResources = resourcesFlag.set;
+export const useShowKnockoutResources = resourcesFlag.use;
+
 /** Whether Damage Mitigated counts what Guard prevented. */
 const guardFlag = flag('ccStats.mitigationCountsGuard');
 export const setMitigationCountsGuard = guardFlag.set;
@@ -106,13 +122,11 @@ export const setDamageCountsAmplification = amplificationFlag.set;
 export const useDamageCountsAmplification = amplificationFlag.use;
 
 export const AMPLIFICATION_NOTE =
-  "Tick to add to each player's Damage Dealt the extra damage other " +
-  "players dealt because of that player's damage amplifications: a " +
-  'Toxikon or Chain Stratagem on an enemy, an Embolden or Frontline March ' +
-  'on an ally. Nothing is taken off the players who dealt it, and a ' +
-  "player's own hits are not counted twice. Team totals do not change. " +
-  'Covers direct hits only, not damage over time. Hover Damage Dealt to ' +
-  'see what each amplification added.';
+  "Adds the extra damage other players dealt because of this player's " +
+  'buffs and debuffs, like Toxikon, Chain Stratagem, Embolden or Frontline ' +
+  "March.\n\nIt isn't removed from the players who dealt it, and team " +
+  'totals stay the same. Direct hits only, no damage over time.\n\nHover ' +
+  'Damage Dealt for a breakdown.';
 
 /** What each amplification added to other players' damage, largest first. */
 export const amplifiedByOf = (

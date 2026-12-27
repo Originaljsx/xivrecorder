@@ -2,8 +2,8 @@
  * Top-down replay of a CC match on the arena map. Drag to pan, wheel to
  * zoom, click a player to select them.
  */
-import React, { useEffect, useRef } from 'react';
-import { ImButton } from '../imgui';
+import React, { useEffect, useRef, useState } from 'react';
+import { ImButton, Tooltip } from '../imgui';
 import {
   ActorState,
   BOMB_FUSE_MS,
@@ -24,9 +24,11 @@ import {
   featherLoop,
   firstEventAt,
   heatWaveAt,
+  hoverSpots,
   kitCooldown,
   limitGaugeAt,
   newActorState,
+  onSpot,
   sampleActor,
   samplePosition,
   spansAt,
@@ -38,6 +40,7 @@ import {
   HEAL,
   MP,
   SELECT,
+  SHIELD,
   TRAIL_MS,
   ViewProps,
   isGuard,
@@ -58,6 +61,7 @@ const Replay2D = (props: ViewProps) => {
   propsRef.current = props;
   /** World position at the centre of the view, and pixels per yalm. */
   const view = useRef({ cx: 0, cy: 0, zoom: 4, fitted: false });
+  const [hint, setHint] = useState<{ x: number; y: number; text: string }>();
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   /** Screen position of each player in the last frame, for picking. */
   const hits = useRef<{ index: number; x: number; y: number; r: number }[]>([]);
@@ -624,6 +628,10 @@ const Replay2D = (props: ViewProps) => {
           const k = s.maxHp ? Math.min(1, s.hp / s.maxHp) : 0;
           ctx.fillStyle = a.barColor;
           ctx.fillRect(x - bw / 2, by, bw * k, 4);
+          if (s.shield > 0) {
+            ctx.fillStyle = SHIELD;
+            ctx.fillRect(x - bw / 2, by, bw * Math.min(1, s.shield / 100), 2);
+          }
           ctx.fillStyle = MP;
           ctx.fillRect(
             x - bw / 2,
@@ -719,11 +727,26 @@ const Replay2D = (props: ViewProps) => {
         }}
         onMouseDown={(e) => {
           drag.current = { ...local(e), moved: false };
+          setHint(undefined);
         }}
         onMouseMove={(e) => {
           const d = drag.current;
-          if (!d) return;
           const p = local(e);
+          if (!d) {
+            const { model, timeRef, options } = propsRef.current;
+            const v = view.current;
+            const { clientWidth: W, clientHeight: H } = e.currentTarget;
+            const wx = v.cx + (p.x - W / 2) / v.zoom;
+            const wy = v.cy + (p.y - H / 2) / v.zoom;
+            const spot = hoverSpots(model, timeRef.current, {
+              arena: options.arena ?? true,
+              kits: options.kits ?? true,
+            })
+              .reverse()
+              .find((s) => onSpot(s, s.x - wx, s.y - wy, 14 / v.zoom));
+            setHint(spot && { x: e.clientX, y: e.clientY, text: spot.text });
+            return;
+          }
           if (Math.hypot(p.x - d.x, p.y - d.y) > 3) d.moved = true;
           if (!d.moved) return;
           view.current.cx -= (p.x - d.x) / view.current.zoom;
@@ -733,6 +756,7 @@ const Replay2D = (props: ViewProps) => {
         }}
         onMouseLeave={() => {
           drag.current = null;
+          setHint(undefined);
         }}
         onMouseUp={(e) => {
           const d = drag.current;
@@ -745,6 +769,11 @@ const Replay2D = (props: ViewProps) => {
           props.onSelect(hit ? hit.index : null);
         }}
       />
+      {hint && (
+        <Tooltip x={hint.x} y={hint.y}>
+          {hint.text}
+        </Tooltip>
+      )}
       <div style={{ position: 'absolute', right: 6, top: 6 }}>
         <ImButton tip="Fit the arena in view" onClick={fit}>
           Reset view

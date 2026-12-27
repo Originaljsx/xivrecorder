@@ -488,6 +488,7 @@ export const arenaTimerAt = (model: ReplayModel, t: number) => {
     return {
       kind: 'heat' as const,
       text: `${Math.ceil((heat + HEAT_WAVE_MS - t) / 1000)}s`,
+      tip: 'Heat Wave: everyone takes 5,000 every 3s.',
     };
   }
   const wind = model.winds?.find(
@@ -501,6 +502,10 @@ export const arenaTimerAt = (model: ReplayModel, t: number) => {
       launch > 0
         ? `Launch ${Math.ceil(launch / 1000)}s`
         : `Tornadoes ${Math.ceil((launch + TORNADO_MS) / 1000)}s`,
+    tip:
+      launch > 0
+        ? 'Turbulence: everyone is launched into the air. Be on a feather for Blackfeather Boost and no fall damage.'
+        : 'Turbulence: the tornadoes hit for 15,000.',
   };
 };
 
@@ -593,6 +598,8 @@ export type ActorState = {
   hp: number;
   maxHp: number;
   mp: number;
+  /** Percent of max HP. */
+  shield: number;
   dead: boolean;
   target: number;
 };
@@ -630,6 +637,7 @@ export const newActorState = (): ActorState => ({
   hp: 0,
   maxHp: 0,
   mp: 0,
+  shield: 0,
   dead: false,
   target: -1,
 });
@@ -691,6 +699,8 @@ export const sampleActor = (
     out.mp = v.length ? v[3] : 0;
     out.dead = false;
   }
+  const si = actor.shield ? sampleIndex(actor.shield, 2, t) : -1;
+  out.shield = si >= 0 ? actor.shield![si * 2 + 1] : 0;
   const ti = sampleIndex(actor.tgt, 2, t);
   out.target = ti >= 0 ? actor.tgt[ti * 2 + 1] : -1;
   /* eslint-enable no-param-reassign */
@@ -927,6 +937,110 @@ export const matchClock = (model: ReplayModel, t: number) => {
   const sign = t < model.start && s > 0 ? '-' : '';
   return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+/* ------------------------------------------------------------------ */
+/* What to say about the things on the map                             */
+/* ------------------------------------------------------------------ */
+
+export type HoverSpot = {
+  x: number;
+  y: number;
+  /** Yalms from the middle to the edge; 0 for something drawn as a dot. */
+  r: number;
+  square?: boolean;
+  text: string;
+};
+
+/** The plugin's words. */
+const TIPS: Record<string, string> = {
+  Antlion:
+    'Red Sands antlion: pulls in everyone in the large circle, then Devour for 99,999 in the small one.',
+  Sabotender: 'Sabotender: 100,000 Needles, split between everyone in range.',
+  Acutender: 'Acutender: a shield split between everyone in range.',
+  Bomb: 'Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.',
+  TrickFloor:
+    'Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is purple for the last 3s, and red when it flips.',
+  BombOrb: 'Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.',
+  Feather:
+    'Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.',
+  Tornado: 'Turbulence: 15,000 a hit.',
+  SwiftOrb: 'Green orb: Swift Sprint for 5s.',
+  Gold: 'Pile of gold: limit gauge.',
+  Yojimbo: 'Clockwork yojimbo: Tsujigiri, about 100,000.',
+  Onmyoji: 'Clockwork onmyoji: its gaze shrinks you for 15s.',
+  GeyserCircle:
+    'Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.',
+};
+
+/** Everything on the map at `t` that says something when pointed at. */
+export const hoverSpots = (
+  model: ReplayModel,
+  t: number,
+  show: { arena: boolean; kits: boolean },
+): HoverSpot[] => {
+  const spots: HoverSpot[] = [];
+  if (show.arena) {
+    if (heatWaveAt(model, t) !== undefined) {
+      SANDPITS.forEach(([x, y]) =>
+        spots.push({
+          x,
+          y,
+          r: GEYSER_RADIUS,
+          text: 'Geyser: hits for 15,000 and knocks back. The blue circles around it heal.',
+        }),
+      );
+    }
+    model.creatures?.forEach((c) => {
+      if (t < c.start || t > c.end) return;
+      spots.push({ x: c.x, y: c.y, r: 0, text: TIPS[c.kind] });
+    });
+    model.markers?.forEach((m) => {
+      const text = TIPS[m.kind];
+      if (!text || t < m.start) return;
+      if (m.kind === 'GeyserCircle') {
+        if (t <= m.end + GEYSER_HEAL_MS + GEYSER_FLASH_MS) {
+          spots.push({ x: m.x, y: m.y, r: GEYSER_RADIUS, text });
+        }
+        return;
+      }
+      if (t > m.end + 300) return;
+      if (m.kind === 'Bomb' && t >= m.start + BOMB_FUSE_MS) return;
+      if (m.kind === 'Feather' && !m.path) return;
+      const [x, y] = markerPosition(m, t);
+      // The automata wait off the field until their event.
+      if (
+        (m.kind === 'Yojimbo' || m.kind === 'Onmyoji') &&
+        Math.hypot(x - m.x, y - m.y) < 3
+      ) {
+        return;
+      }
+      const mat = m.kind === 'TrickFloor';
+      spots.push({ x, y, r: mat ? TRICK_FLOOR_HALF : 0, square: mat, text });
+    });
+  }
+  if (show.kits && t >= model.start + KIT_SPAWN_MS) {
+    model.kits?.forEach((kit) =>
+      spots.push({
+        x: kit.x,
+        y: kit.y,
+        r: 0,
+        text: [
+          'Medicine kit',
+          ...(kit.pickups.length
+            ? kit.pickups.map((p) => `${matchClock(model, p.t)} ${p.name}`)
+            : ['Nobody took this one.']),
+        ].join('\n'),
+      }),
+    );
+  }
+  return spots;
+};
+
+/** Whether a point this far from a spot's middle is on it. */
+export const onSpot = (s: HoverSpot, dx: number, dy: number, least: number) =>
+  s.square
+    ? Math.max(Math.abs(dx), Math.abs(dy)) <= s.r
+    : Math.hypot(dx, dy) <= Math.max(s.r, least);
 
 /* ------------------------------------------------------------------ */
 /* Terrain                                                             */

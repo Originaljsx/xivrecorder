@@ -149,6 +149,29 @@ test('builds a replay of only the match', () => {
   expect(bob.vit.slice(-4)).toEqual([47_000 - 5100, 0, 60000, 8000]);
 });
 
+test('keeps the shield of a player each time it changes', () => {
+  const b = build();
+  const result = (shield: string) =>
+    `37|ts|${A[0]}|${A[1]}|0001|50000|60000|9000|10000|${shield}||1|2|1.5|0|hash`;
+  const c = new ReplayBuilder(S + 40_000);
+  add(c, 5000, '01|ts|472|the Red Sands|hash');
+  add(c, 5100, combatant(A, '17', -80, 10));
+  add(c, 40_000, '33|ts|80039C68|40000001|12C|00|00|00|hash');
+  add(c, 41_000, result('0'));
+  add(c, 42_000, result('20'));
+  add(c, 43_000, result('20'));
+  add(c, 44_000, result(''));
+  add(c, 45_000, result('0'));
+  add(c, 300_000, '33|ts|80039C68|40000002|12|00|00|00|hash');
+  expect(c.build()!.actors[0].shield).toEqual([
+    42_000 - 5100,
+    20,
+    45_000 - 5100,
+    0,
+  ]);
+  expect(b.build()!.actors[0].shield).toBeUndefined();
+});
+
 test('records casts, actions, statuses and knockouts', () => {
   const r = build().build()!;
   const at = (ms: number) => ms - 5100;

@@ -4,10 +4,10 @@
  * platforms show up without any game models. Drag to orbit, right-drag to
  * pan, wheel to zoom, click a player to select them.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { ImButton } from '../imgui';
+import { ImButton, Tooltip } from '../imgui';
 import {
   ActorState,
   BOMB_FUSE_MS,
@@ -27,10 +27,12 @@ import {
   firstEventAt,
   heatWaveAt,
   heightAt,
+  hoverSpots,
   kitCooldown,
   limitGaugeAt,
   markerPosition,
   newActorState,
+  onSpot,
   sampleActor,
   samplePosition,
   spansAt,
@@ -42,6 +44,7 @@ import {
   HEAL,
   MP,
   SELECT,
+  SHIELD,
   TRAIL_MS,
   ViewProps,
   isGuard,
@@ -85,6 +88,7 @@ const Replay3D = (props: ViewProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
+  const [hint, setHint] = useState<{ x: number; y: number; text: string }>();
   const resetRef = useRef<(top: boolean) => void>(() => {});
   const { model, arena, terrain, scenery, hideRoof } = props;
 
@@ -754,6 +758,7 @@ const Replay3D = (props: ViewProps) => {
       const key = [
         Math.round(hp * 50),
         Math.round(s.mp / 500),
+        s.shield,
         gauge === undefined ? '' : Math.round(gauge * 100),
         s.dead,
         cast?.name ?? '',
@@ -839,6 +844,10 @@ const Replay3D = (props: ViewProps) => {
         ctx.fillRect(bx - 2, 74, bw + 4, gauge === undefined ? 22 : 28);
         ctx.fillStyle = info.barColor;
         ctx.fillRect(bx, 76, bw * hp, 12);
+        if (s.shield > 0) {
+          ctx.fillStyle = SHIELD;
+          ctx.fillRect(bx, 76, bw * Math.min(1, s.shield / 100), 5);
+        }
         ctx.fillStyle = MP;
         ctx.fillRect(bx, 90, bw * Math.min(1, s.mp / 10000), 4);
         if (gauge !== undefined) {
@@ -1148,14 +1157,7 @@ const Replay3D = (props: ViewProps) => {
     /* ---------- picking ---------- */
     const raycaster = new THREE.Raycaster();
     let down: { x: number; y: number } | null = null;
-    const onDown = (e: PointerEvent) => {
-      down = { x: e.clientX, y: e.clientY };
-    };
-    const onUp = (e: PointerEvent) => {
-      if (!down || e.button !== 0) return;
-      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4;
-      down = null;
-      if (moved) return;
+    const aim = (e: PointerEvent) => {
       const r = canvas.getBoundingClientRect();
       raycaster.setFromCamera(
         new THREE.Vector2(
@@ -1164,6 +1166,45 @@ const Replay3D = (props: ViewProps) => {
         ),
         camera,
       );
+    };
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+      setHint(undefined);
+    };
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0));
+    const hit = new THREE.Vector3();
+    const onMove = (e: PointerEvent) => {
+      if (e.buttons) return;
+      aim(e);
+      const { options, timeRef } = propsRef.current;
+      const spot = hoverSpots(model, timeRef.current, {
+        arena: options.arena ?? true,
+        kits: options.kits ?? true,
+      })
+        .reverse()
+        .find((s) => {
+          const h = heightAt(terrain, s.x, s.y);
+          // Dots float over the ground; the rest lies flat on it.
+          if (!s.r) {
+            return (
+              raycaster.ray.distanceToPoint(hit.set(s.x, h + 1.6, s.y)) < 2
+            );
+          }
+          ground.constant = -h;
+          return (
+            raycaster.ray.intersectPlane(ground, hit) !== null &&
+            onSpot(s, s.x - hit.x, s.y - hit.z, 0)
+          );
+        });
+      setHint(spot && { x: e.clientX, y: e.clientY, text: spot.text });
+    };
+    const onLeave = () => setHint(undefined);
+    const onUp = (e: PointerEvent) => {
+      if (!down || e.button !== 0) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4;
+      down = null;
+      if (moved) return;
+      aim(e);
       // Pawns are small on screen, so pick with a generous radius.
       let best: number | null = null;
       let bestDist = 2.2 * PAWN_SCALE;
@@ -1181,11 +1222,15 @@ const Replay3D = (props: ViewProps) => {
     };
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerleave', onLeave);
 
     return () => {
       cancelAnimationFrame(raf);
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerleave', onLeave);
       controls.dispose();
       if (scenery) scene.remove(scenery);
       disposables.forEach((d) => d.dispose());
@@ -1209,6 +1254,11 @@ const Replay3D = (props: ViewProps) => {
           display: 'block',
         }}
       />
+      {hint && (
+        <Tooltip x={hint.x} y={hint.y}>
+          {hint.text}
+        </Tooltip>
+      )}
       <div
         style={{
           position: 'absolute',
