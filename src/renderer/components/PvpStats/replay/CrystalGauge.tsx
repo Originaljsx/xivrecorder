@@ -15,7 +15,7 @@ import {
 } from 'main/types';
 import { TeamName } from '../ccData';
 import { iconUrl } from '../xivGameData';
-import { HEAT_WAVE_MS, ReplayModel, heatWaveAt } from './replayModel';
+import { ReplayModel, arenaTimerAt } from './replayModel';
 
 const ATLAS =
   'https://v2.xivapi.com/api/asset?path=ui/uld/PvPMKSGauge_hr1.tex&format=png';
@@ -23,8 +23,8 @@ const ATLAS =
 const FRAME_BOX = [0, 0, 427, 60] as const;
 const PLATE_BOX = [427, 0, 412, 60] as const;
 
-/** The Heat Wave status. */
-const HEAT_WAVE_ICON = 214990;
+/** The Heat Wave and Blackfeather Boost statuses. */
+const TIMER_ICON = { heat: 214990, wind: 214981 };
 
 const BLUE = '#3f8fe8';
 const RED = '#e0453c';
@@ -187,7 +187,7 @@ const CrystalGauge = ({
     ? 'OVERTIME'
     : `${Math.floor(remaining / 60)} : ${String(remaining % 60).padStart(2, '0')}`;
 
-  const heat = arena ? heatWaveAt(model, time) : undefined;
+  const timer = arena ? arenaTimerAt(model, time) : undefined;
 
   const band = (color: string, side: 'left' | 'right') => ({
     flex: 1,
@@ -352,8 +352,8 @@ const CrystalGauge = ({
           <span>{checkpoint(rightProgress, rightMid).replace(' · ', '')}</span>
         </div>
       )}
-      {/* Heat Wave, with the seconds it has left. */}
-      {heat !== undefined && (
+      {/* A heat wave or turbulence, with the seconds it has left. */}
+      {timer && (
         <div
           style={{
             position: 'absolute',
@@ -364,8 +364,8 @@ const CrystalGauge = ({
           }}
         >
           <img
-            src={iconUrl(HEAT_WAVE_ICON)}
-            alt="Heat Wave"
+            src={iconUrl(TIMER_ICON[timer.kind])}
+            alt={timer.kind === 'heat' ? 'Heat Wave' : 'Turbulence'}
             width={27}
             height={36}
             style={{ display: 'block', margin: '2px auto 0' }}
@@ -376,9 +376,10 @@ const CrystalGauge = ({
               fontWeight: 700,
               color: '#fff',
               textShadow: outline,
+              whiteSpace: 'nowrap',
             }}
           >
-            {Math.ceil((heat + HEAT_WAVE_MS - time) / 1000)}s
+            {timer.text}
           </span>
         </div>
       )}

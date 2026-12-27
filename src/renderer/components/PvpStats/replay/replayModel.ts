@@ -271,12 +271,35 @@ export type Marker = {
   label?: string;
   by?: string;
   radius?: number;
+  /** For a feather: who caught it. */
+  holder?: { name: string; color: string };
 };
 
 /** A bomb explodes this long after it appears. */
 export const BOMB_FUSE_MS = 8800;
 /** Everyone is launched this long after the feathers appear. */
 export const FEATHER_MS = 20_000;
+/** The tornadoes are gone this long after the launch. */
+export const TORNADO_MS = 36_000;
+/** A feather someone caught is gone 23s after it appears, any other after 25s. */
+const FEATHER_CAUGHT_MS = 24_000;
+/**
+ * Until the launch each feather goes round one of these loops, either way:
+ * left, top, right, bottom.
+ */
+const FEATHER_LOOPS = [
+  [-78.7, 8.7, -60.1, 30],
+  [-28, 0, 0, 17.1],
+  [0, -17.1, 28, 0],
+  [60.1, -30, 78.7, -8.7],
+];
+export const featherLoop = (m: Marker) => {
+  const far = ([x0, y0, x1, y1]: number[]) =>
+    Math.hypot((x0 + x1) / 2 - m.x, (y0 + y1) / 2 - m.y);
+  return FEATHER_LOOPS.reduce((a, b) => (far(b) < far(a) ? b : a));
+};
+/** The game keeps an orb or a pile of gold this long after someone takes it. */
+const TAKEN_MS = 3100;
 /**
  * Clockwork Castletown's trick floors: square mats this far (yalms) from
  * middle to edge. One flips about 5s after someone steps on it, but the
@@ -414,6 +437,72 @@ export const creaturesOf = (markers: Marker[]): Creature[] => {
   return found;
 };
 
+/** Who caught each feather: of those given the boost, the one on it. */
+const withHolders = (
+  markers: Marker[],
+  launches: { t: number; players: string[] }[],
+  actors: ActorInfo[],
+): Marker[] =>
+  markers.map((m) => {
+    if (m.kind !== 'Feather' || !m.path) return m;
+    if (m.end - m.start > FEATHER_CAUGHT_MS) return m;
+    const launch = m.start + FEATHER_MS;
+    const [x, y] = markerPosition(m, launch);
+    const names = launches.find((l) => Math.abs(l.t - launch) < 5000)?.players;
+    let holder: ActorInfo | undefined;
+    let nearest = 5;
+    const at = { x: 0, y: 0, z: 0, h: 0 };
+    actors.forEach((a) => {
+      if (a.actor.kind !== 'player' || !names?.includes(a.name)) return;
+      if (!samplePosition(a.actor, launch, at)) return;
+      const d = Math.hypot(at.x - x, at.y - y);
+      if (d <= nearest) {
+        nearest = d;
+        holder = a;
+      }
+    });
+    return holder
+      ? { ...m, holder: { name: holder.name, color: holder.textColor } }
+      : m;
+  });
+
+/** When each set of feathers appears. The launch comes after. */
+const windsOf = (markers: Marker[]) => {
+  const found: number[] = [];
+  markers
+    .filter((m) => m.kind === 'Feather')
+    .map((m) => m.start)
+    .sort((a, b) => a - b)
+    .forEach((start) => {
+      const last = found[found.length - 1];
+      if (last === undefined || start > last + 30_000) found.push(start);
+    });
+  return found;
+};
+
+/** What to count down under the clock at `t`, if anything. */
+export const arenaTimerAt = (model: ReplayModel, t: number) => {
+  const heat = heatWaveAt(model, t);
+  if (heat !== undefined) {
+    return {
+      kind: 'heat' as const,
+      text: `${Math.ceil((heat + HEAT_WAVE_MS - t) / 1000)}s`,
+    };
+  }
+  const wind = model.winds?.find(
+    (start) => t >= start && t < start + FEATHER_MS + TORNADO_MS,
+  );
+  if (wind === undefined) return undefined;
+  const launch = wind + FEATHER_MS - t;
+  return {
+    kind: 'wind' as const,
+    text:
+      launch > 0
+        ? `Launch ${Math.ceil(launch / 1000)}s`
+        : `Tornadoes ${Math.ceil((launch + TORNADO_MS) / 1000)}s`,
+  };
+};
+
 /** When heat waves began, for a replay that only has their healing circles. */
 const heatFrom = (markers: Marker[]) => {
   const found: number[] = [];
@@ -485,6 +574,8 @@ export type ReplayModel = {
   creatures?: Creature[];
   /** When each heat wave begins, ms since t0. */
   heatWaves?: number[];
+  /** When each set of feathers appears. */
+  winds?: number[];
   /**
    * Per actor index: ms since t0 and percent, repeated. Only for players
    * whose limit gauge the plugin recorded.
@@ -759,7 +850,11 @@ export const buildModel = (
         kind: m.kind,
         id: m.id,
         start: m.start + clockOffset - replay.t0,
-        end: m.end + clockOffset - replay.t0,
+        end:
+          m.end +
+          clockOffset -
+          replay.t0 -
+          (['BombOrb', 'SwiftOrb', 'Gold'].includes(m.kind) ? TAKEN_MS : 0),
         x: m.x,
         y: m.z,
         path: m.path?.map((v, i) =>
@@ -791,7 +886,19 @@ export const buildModel = (
         : undefined,
     ),
     // The creatures are drawn from their casts instead.
-    markers: markers?.filter((m) => !CREATURES.includes(m.kind)),
+    markers:
+      markers &&
+      withHolders(
+        markers.filter((m) => !CREATURES.includes(m.kind)),
+        (arena?.events ?? [])
+          .filter((e) => e.kind === 'Turbulence')
+          .map((e) => ({
+            t: e.timestamp + clockOffset - replay.t0,
+            players: e.players,
+          })),
+        actors,
+      ),
+    winds: markers && windsOf(markers),
     creatures: markers && creaturesOf(markers),
     heatWaves: heatWaves?.length ? heatWaves : markers && heatFrom(markers),
     kits: pickups

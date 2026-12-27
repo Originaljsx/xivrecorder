@@ -20,6 +20,7 @@ import {
   TRICK_FLOOR_HALF,
   markerPosition,
   KIT_SPAWN_MS,
+  featherLoop,
   firstEventAt,
   heatWaveAt,
   kitCooldown,
@@ -170,11 +171,16 @@ const Replay2D = (props: ViewProps) => {
         const big = Math.min(13, Math.max(8, v.zoom * 1.2));
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const label = (x: number, y: number, text: string) => {
+        const label = (
+          x: number,
+          y: number,
+          text: string,
+          color = '#ffffff',
+        ) => {
           ctx.font = 'bold 10px "Segoe UI", Tahoma, sans-serif';
           ctx.fillStyle = '#000000';
           ctx.fillText(text, x + 1, y + 1.5);
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = color;
           ctx.fillText(text, x, y + 0.5);
         };
         const dot = (x: number, y: number, r: number, fill: string) => {
@@ -336,6 +342,22 @@ const Replay2D = (props: ViewProps) => {
               break;
             case 'Feather': {
               const launch = m.start + FEATHER_MS - t;
+              if (launch > 0) {
+                const [x0, y0, x1, y1] = featherLoop(m);
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+                ctx.strokeRect(
+                  sx(x0),
+                  sy(y0),
+                  (x1 - x0) * v.zoom,
+                  (y1 - y0) * v.zoom,
+                );
+              }
+              // Older recordings only have where it first was.
+              if (!m.path) break;
+              if (launch <= 0 && m.holder) {
+                label(x, y - big - 8, m.holder.name, m.holder.color);
+              }
               dot(x, y, big, '#303030');
               label(x, y, launch > 0 ? String(Math.ceil(launch / 1000)) : 'F');
               break;

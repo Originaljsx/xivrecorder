@@ -3,6 +3,7 @@ import {
   assignKits,
   buildKits,
   buildModel,
+  arenaTimerAt,
   castBy,
   kitCooldown,
   markerPosition,
@@ -415,6 +416,23 @@ describe('arena markers', () => {
     expect(m.creatures).toEqual([
       { kind: 'Antlion', x: -52, y: -8, start: 98_000, end: 110_700 },
     ]);
+  });
+
+  it('counts down a turbulence and drops an orb once it is taken', () => {
+    const at0 = { id: 0, x: 0, z: 0, end: 1_125_000 };
+    const m = buildModel(replay, undefined, undefined, {
+      markers: [
+        { ...at0, kind: 'Feather', start: 1_100_000 },
+        { ...at0, kind: 'Feather', start: 1_100_200 },
+        { ...at0, kind: 'SwiftOrb', start: 1_126_000, end: 1_133_100 },
+      ],
+    });
+    expect(m.winds).toEqual([100_000]);
+    expect(arenaTimerAt(m, 99_000)).toBeUndefined();
+    expect(arenaTimerAt(m, 108_500)?.text).toBe('Launch 12s');
+    expect(arenaTimerAt(m, 121_000)?.text).toBe('Tornadoes 35s');
+    expect(arenaTimerAt(m, 156_000)).toBeUndefined();
+    expect(m.markers?.[2].end).toBe(130_000);
   });
 
   it('finds the heat wave from its healing circles', () => {
