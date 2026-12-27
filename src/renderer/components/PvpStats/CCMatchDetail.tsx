@@ -68,9 +68,7 @@ import {
   AMPLIFICATION_NOTE,
   amplifiedByOf,
   setDamageCountsAmplification,
-  setShowHealingReduced,
   useDamageCountsAmplification,
-  useShowHealingReduced,
   healingReducedByOf,
   healingReducedOf,
   HEALING_NOTE,
@@ -371,7 +369,6 @@ const CCMatchDetail = ({
   const mitGuard = useMitigationCountsGuard();
   const healRecup = useHealingCountsRecuperate();
   const dmgAmp = useDamageCountsAmplification();
-  const showReduced = useShowHealingReduced();
   const logList = logDeaths?.[match.id];
   /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
   const koLog = useMemo(
@@ -928,7 +925,7 @@ const CCMatchDetail = ({
       true,
     ),
     mitigatedCol,
-    ...(showReduced ? [reducedCol] : []),
+    ...(shields ? [reducedCol] : []),
     statCol('timeOnCrystal', 'Time on\nCrystal', 60, true),
     derivedCol('damagePerKA', 'Damage Dealt\nper Kill/Assist', 100),
     derivedCol('damagePerLife', 'Damage Dealt\nper Life', 100),
@@ -1010,16 +1007,6 @@ const CCMatchDetail = ({
               label="Amplification in Damage Dealt"
             />
             <HelpMarker text={AMPLIFICATION_NOTE} />
-          </span>
-        )}
-        {shields && (
-          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <ImCheckbox
-              checked={showReduced}
-              onChange={setShowHealingReduced}
-              label="Healing Reduced"
-            />
-            <HelpMarker text="Tick to add the Healing Reduced column: the healing a player's Sole Survivor, Biolytic or Clawed Muse took away from enemies." />
           </span>
         )}
         {shields && (
@@ -1152,7 +1139,6 @@ const CCMatchDetail = ({
       )}
       <span>knocked out</span>
       {playerTag(k.victimWorld ? `${k.victim} ${k.victimWorld}` : k.victim)}
-      <span style={{ marginLeft: -4 }}>.</span>
       {koLog.has(k) && koDetail(koLog.get(k)!)}
     </span>
   );
@@ -1195,7 +1181,7 @@ const CCMatchDetail = ({
             +{rest.length}
           </Hover>
         )}
-        <span style={{ marginLeft: -4 }}>{lb.ghosted ? '...' : '.'}</span>
+        {lb.ghosted && <span style={{ marginLeft: -4 }}>...</span>}
       </span>
     );
   };
