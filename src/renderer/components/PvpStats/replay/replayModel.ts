@@ -401,9 +401,8 @@ export const nameCasts = (markers: Marker[]): Marker[] =>
   });
 
 const CREATURES = ['Antlion', 'Sabotender', 'Acutender'];
-/** The creatures are shown from this long before they cast until this long after. */
+/** The creatures are shown from this long before they cast until it lands. */
 const CREATURE_BEFORE_MS = 2000;
-const CREATURE_AFTER_MS = 4000;
 
 /** A sandpit creature, while it is part of the match. */
 export type Creature = {
@@ -420,7 +419,7 @@ export const creaturesOf = (markers: Marker[]): Creature[] => {
   markers.forEach((m) => {
     if (m.kind !== 'Cast' || !m.by || !CREATURES.includes(m.by)) return;
     const start = m.start - CREATURE_BEFORE_MS;
-    const end = m.end + CREATURE_AFTER_MS;
+    const { end } = m;
     // The antlion casts twice at once.
     const same = found.find(
       (c) =>

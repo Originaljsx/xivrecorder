@@ -373,7 +373,7 @@ describe('arena markers', () => {
     expect(m.heatWaves).toEqual([45_000]);
     // Only there around its cast.
     expect(m.creatures).toEqual([
-      { kind: 'Sabotender', x: 52, y: 8, start: 38_000, end: 48_700 },
+      { kind: 'Sabotender', x: 52, y: 8, start: 38_000, end: 44_700 },
     ]);
   });
 
@@ -414,7 +414,7 @@ describe('arena markers', () => {
       ],
     });
     expect(m.creatures).toEqual([
-      { kind: 'Antlion', x: -52, y: -8, start: 98_000, end: 110_700 },
+      { kind: 'Antlion', x: -52, y: -8, start: 98_000, end: 106_700 },
     ]);
   });
 
