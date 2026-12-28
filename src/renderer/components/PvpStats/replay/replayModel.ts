@@ -541,6 +541,91 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   ];
 };
 
+/** A limit break's circle on the ground; times are ms since t0. */
+export type LimitCircle = {
+  name: string;
+  tip: string;
+  /** Yalms. */
+  radius: number;
+  x: number;
+  y: number;
+  start: number;
+  end: number;
+  /** The color of whoever used it. */
+  color: string;
+};
+
+const MESOTES = 29266;
+const MESOTES_MOVED = 29267;
+const CHOCOBASTION = 39215;
+/** Both last this long. Moving Mesotes does not start it over. */
+const LIMIT_CIRCLE_MS = 15_000;
+/** `status` is what its user has for as long as the circle is there. */
+const MESOTES_CIRCLE = {
+  name: 'Mesotes',
+  radius: 5,
+  status: 3118,
+  tip: "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.",
+};
+const CHOCOBASTION_CIRCLE = {
+  name: 'Chocobastion',
+  radius: 8,
+  status: 4116,
+  tip: "Chocobastion: the pictomancer's party takes 25% less damage and gets 25% more from healing inside.",
+};
+
+/** The circles of Mesotes and Advent of Chocobastion, from the log alone. */
+const limitCirclesOf = (
+  replay: CCReplay,
+  actors: ActorInfo[],
+  statuses: Span[][],
+): LimitCircle[] => {
+  const found: (LimitCircle & { id: number; by: number })[] = [];
+  const at = { x: 0, y: 0, z: 0, h: 0 };
+  replay.events.forEach((e) => {
+    let info = MESOTES_CIRCLE;
+    if (e.k === 'p') {
+      ({ x: at.x, y: at.y } = e);
+    } else if (e.k === 'a' && e.id === CHOCOBASTION && e.s >= 0) {
+      // Always at the pictomancer's own feet.
+      if (!samplePosition(actors[e.s].actor, e.t, at)) return;
+      info = CHOCOBASTION_CIRCLE;
+    } else {
+      return;
+    }
+    const last = (id: number) =>
+      found.find(
+        (c) => c.by === e.s && c.id === id && e.t < c.start + LIMIT_CIRCLE_MS,
+      );
+    // One use can take several log lines.
+    if (last(e.id)) return;
+    let end = e.t + LIMIT_CIRCLE_MS;
+    const moved = e.id === MESOTES_MOVED ? last(MESOTES) : undefined;
+    if (moved) {
+      end = moved.start + LIMIT_CIRCLE_MS;
+      moved.end = Math.min(moved.end, e.t);
+    }
+    // It goes early if its user loses the status for it, as in a knockout.
+    const held = statuses[e.s].filter(
+      (s) => s.id === info.status && s.from < end && s.to > e.t + 500,
+    );
+    if (held.length) end = Math.min(end, Math.max(...held.map((s) => s.to)));
+    found.push({
+      id: e.id,
+      by: e.s,
+      name: info.name,
+      tip: info.tip,
+      radius: info.radius,
+      x: at.x,
+      y: at.y,
+      start: e.t,
+      end,
+      color: actors[e.s].color,
+    });
+  });
+  return found;
+};
+
 export type ReplayModel = {
   replay: CCReplay;
   actors: ActorInfo[];
@@ -561,6 +646,8 @@ export type ReplayModel = {
   kits?: Kit[];
   /** Arena objects and casts, from the plugin's replay. */
   markers?: Marker[];
+  /** Limit breaks' circles on the ground. */
+  limitCircles: LimitCircle[];
   /** Sandpit creatures, only around their casts. */
   creatures?: Creature[];
   /** When each heat wave begins, ms since t0. */
@@ -879,6 +966,7 @@ export const buildModel = (
     start,
     end,
     clockOffset,
+    limitCircles: limitCirclesOf(replay, actors, statuses),
     limitGauges: actors.map((a) =>
       a.actor.kind === 'player'
         ? limitGauge?.[a.name]?.map((v, i) =>
@@ -971,6 +1059,10 @@ export const hoverSpots = (
 ): HoverSpot[] => {
   const spots: HoverSpot[] = [];
   if (show.arena) {
+    model.limitCircles.forEach((c) => {
+      if (t < c.start || t >= c.end) return;
+      spots.push({ x: c.x, y: c.y, r: c.radius, text: c.tip });
+    });
     if (heatWaveAt(model, t) !== undefined) {
       SANDPITS.forEach(([x, y]) =>
         spots.push({

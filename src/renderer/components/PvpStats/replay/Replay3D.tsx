@@ -562,6 +562,26 @@ const Replay3D = (props: ViewProps) => {
         scene.add(group);
         return { m, group };
       });
+    // Limit break circles: their size on the ground, with their name above.
+    const limitMarks = model.limitCircles.map((c) => {
+      const color = new THREE.Color(c.color).getHex();
+      const mark = makeMark(color, 'ring', 0.5, true, 1.4);
+      place(mark, c.x, c.y);
+      const group = new THREE.Group();
+      group.add(
+        new THREE.Mesh(
+          drape(c.x, c.y, 0, c.radius - 0.25),
+          flatMat(color, 0.28),
+        ),
+        new THREE.Mesh(
+          drape(c.x, c.y, c.radius - 0.25, c.radius),
+          flatMat(color, 0.95),
+        ),
+      );
+      group.visible = false;
+      scene.add(group);
+      return { c, mark, group };
+    });
     const creatureMarks = (model.creatures ?? []).map((c) => {
       const mark = makeMark(0x804080, 'ball', 1.3, true);
       place(mark, c.x, c.y);
@@ -1044,6 +1064,14 @@ const Replay3D = (props: ViewProps) => {
       creatureMarks.forEach(({ c, mark }) => {
         mark.group.visible = showArena && t >= c.start && t <= c.end;
         if (mark.group.visible) setLabel(mark, c.kind);
+      });
+      limitMarks.forEach(({ c, mark, group }) => {
+        const on = showArena && t >= c.start && t < c.end;
+        group.visible = on;
+        mark.group.visible = on;
+        if (on) {
+          setLabel(mark, `${c.name} ${Math.ceil((c.end - t) / 1000)}s`);
+        }
       });
       ranges.forEach(({ m, group }) => {
         group.visible = showArena && t >= m.start && t <= m.end;

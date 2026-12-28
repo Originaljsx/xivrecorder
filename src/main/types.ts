@@ -426,6 +426,7 @@ type CCReplayActor = {
  *  x = cast cancelled or interrupted
  *  d = knockout (s: victim, g: killer)
  *  s / r = status gained / removed (s: who has it, g: who applied it)
+ *  p = a limit break put on the ground (x east, y south)
  * Actor indexes are -1 for anything that is not a tracked actor.
  */
 type CCReplayEvent =
@@ -450,7 +451,8 @@ type CCReplayEvent =
       g: number;
       d: number;
     }
-  | { t: number; k: 'r'; s: number; id: number };
+  | { t: number; k: 'r'; s: number; id: number }
+  | { t: number; k: 'p'; s: number; id: number; x: number; y: number };
 
 /**
  * Everything needed to play a Crystalline Conflict match back, read from the

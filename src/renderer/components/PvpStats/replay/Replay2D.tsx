@@ -198,6 +198,25 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#000000';
           ctx.stroke();
         };
+        // Limit break circles, under everything else.
+        model.limitCircles.forEach((c) => {
+          if (t < c.start || t >= c.end) return;
+          const r = v.zoom * c.radius;
+          ctx.beginPath();
+          ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = c.color;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = c.color;
+          ctx.stroke();
+          label(
+            sx(c.x),
+            sy(c.y) - r - 9,
+            `${c.name} ${Math.ceil((c.end - t) / 1000)}s`,
+          );
+        });
         // Heat wave: a geyser in the middle of both sandpits. Its healing
         // circles are markers of their own.
         if (heatWaveAt(model, t) !== undefined) {

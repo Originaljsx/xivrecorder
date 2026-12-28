@@ -17,7 +17,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 2;
+const VERSION = 3;
 /** The log's clock can differ from the PC's, and zone-in is ~35s earlier. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -44,9 +44,13 @@ const LINE_TYPES = new Set([
   '38',
   '39',
   '261',
+  '264',
   '270',
   '271',
 ]);
+
+/** Mesotes, and moving it. */
+const GROUND_LIMIT_BREAKS = new Set([29266, 29267]);
 
 const isPlayerId = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));
@@ -424,6 +428,18 @@ export class ReplayBuilder {
       case '261':
         this.memory(f, t);
         break;
+      case '264': {
+        // Where an action aimed at the ground went. The second flag says
+        // whether the line has a position.
+        const id = parseInt(f[3], 16);
+        const l = this.live.get(f[2]);
+        if (!l || !GROUND_LIMIT_BREAKS.has(id) || f[5] !== '1' || !f[6]) break;
+        const x = r2(Number(f[6]));
+        const y = r2(Number(f[7]));
+        if (!Number.isFinite(x) || !Number.isFinite(y)) break;
+        this.events.push({ t: this.rel(t), k: 'p', s: l.index, id, x, y });
+        break;
+      }
       case '270':
       case '271': {
         const l = this.live.get(f[2]);

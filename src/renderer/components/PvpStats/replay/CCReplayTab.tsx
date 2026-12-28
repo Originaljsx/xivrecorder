@@ -458,8 +458,12 @@ const ReplayPlayer = ({
           onChange={setOption('effects')}
           label="Actions"
         />
-        {Boolean(model.markers?.length || model.heatWaves?.length) && (
-          <Hover tip="The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.">
+        {Boolean(
+          model.markers?.length ||
+            model.heatWaves?.length ||
+            model.limitCircles.length,
+        ) && (
+          <Hover tip="The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures, and the circles of Mesotes and Advent of Chocobastion. A number is the seconds until it goes off.">
             <ImCheckbox
               checked={options.arena ?? true}
               onChange={setOption('arena')}
