@@ -611,6 +611,16 @@ const limitCirclesOf = (
               e.t < c.start + LIMIT_CIRCLE_MS,
           )
         : undefined;
+    if (
+      e.id === MESOTES_MOVED &&
+      !(moved && moved.end > e.t) &&
+      !statuses[e.s].some(
+        (s) => s.id === info.status && s.from <= e.t && s.to > e.t,
+      )
+    ) {
+      // Moved just as it ran out: that does nothing.
+      return;
+    }
     if (moved) {
       end = moved.start + LIMIT_CIRCLE_MS;
       moved.end = Math.min(moved.end, e.t);

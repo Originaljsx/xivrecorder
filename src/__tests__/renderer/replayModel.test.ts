@@ -560,6 +560,23 @@ describe('limit break circles', () => {
     ).toEqual([['Mesotes', 5, 5, 6, 20_000, 24_000]]);
   });
 
+  test('moving Mesotes as it runs out does nothing', () => {
+    const lost = { t: 35_050, k: 'r', s: 1, id: 3118 } as const;
+    expect(
+      circles([
+        ...put(20_000, 29266, 5, 6),
+        status(20_100, 1, 3118),
+        put(35_500, 29267, 9, 1)[0],
+        lost,
+        put(35_500, 29267, 9, 1)[1],
+      ]),
+    ).toEqual([['Mesotes', 5, 5, 6, 20_000, 35_050]]);
+    // Still up, though where it was first put is missing from the log.
+    expect(
+      circles([status(20_100, 1, 3118), ...put(26_000, 29267, 9, 1), lost]),
+    ).toEqual([['Mesotes', 5, 9, 1, 26_000, 35_050]]);
+  });
+
   test('a knockout right after moving Mesotes ends it too', () => {
     expect(
       circles([
