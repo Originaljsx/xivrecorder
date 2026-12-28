@@ -617,7 +617,7 @@ const limitCirclesOf = (
     }
     // It goes early if its user loses the status for it, as in a knockout.
     const held = statuses[e.s].filter(
-      (s) => s.id === info.status && s.from < end && s.to > e.t + 500,
+      (s) => s.id === info.status && s.from < end && s.to > e.t,
     );
     if (held.length) end = Math.min(end, Math.max(...held.map((s) => s.to)));
     found.push({

@@ -559,4 +559,18 @@ describe('limit break circles', () => {
       ]),
     ).toEqual([['Mesotes', 5, 5, 6, 20_000, 24_000]]);
   });
+
+  test('a knockout right after moving Mesotes ends it too', () => {
+    expect(
+      circles([
+        ...put(20_000, 29266, 5, 6),
+        status(20_100, 1, 3118),
+        ...put(26_000, 29267, 9, 1),
+        { t: 26_230, k: 'r', s: 1, id: 3118 },
+      ]),
+    ).toEqual([
+      ['Mesotes', 5, 5, 6, 20_000, 26_000],
+      ['Mesotes', 5, 9, 1, 26_000, 26_230],
+    ]);
+  });
 });
