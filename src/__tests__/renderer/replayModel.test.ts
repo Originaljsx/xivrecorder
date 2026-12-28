@@ -556,6 +556,28 @@ describe('limit break circles', () => {
     ]);
   });
 
+  test('Bishop goes with the status of the machinist', () => {
+    const cast = put(20_000, 29412, 48, 51, 620);
+    expect(circles(cast)).toEqual([['Bishop', 5, 48, 51, 20_000, 29_450]]);
+    expect(
+      circles([
+        { ...status(19_380, 1, 3155), d: 10 },
+        ...cast,
+        { t: 24_000, k: 'r', s: 1, id: 3155 },
+      ]),
+    ).toEqual([['Bishop', 5, 48, 51, 20_000, 24_000]]);
+  });
+
+  test('there is no circle if the status is gone before it takes effect', () => {
+    expect(
+      circles([
+        { ...status(19_380, 1, 3155), d: 10 },
+        { t: 19_800, k: 'r', s: 1, id: 3155 },
+        ...put(20_000, 29412, 48, 51, 620),
+      ]),
+    ).toEqual([]);
+  });
+
   test('a smaller circle is on top of a bigger one', () => {
     expect(
       circles([
@@ -563,6 +585,16 @@ describe('limit break circles', () => {
         ...put(22_000, 29237, 5, 6, 1150),
       ]).map(([name]) => name),
     ).toEqual(['Seraph', 'Mesotes']);
+  });
+
+  test('Chocobastion stays though its status is given twice', () => {
+    expect(
+      circles([
+        status(17_860, 1, 4116),
+        status(20_000, 1, 4116),
+        ...put(20_000, 39215, 48, 51, 2140),
+      ]),
+    ).toEqual([['Chocobastion', 8, 48, 51, 20_000, 35_100]]);
   });
 
   test('there is no circle if it never took effect', () => {

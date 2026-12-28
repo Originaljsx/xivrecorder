@@ -541,7 +541,7 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   ];
 };
 
-/** A limit break's or Seraph's circle on the ground; times are ms since t0. */
+/** A limit break's, Seraph's or turret's circle on the ground; times are ms since t0. */
 export type LimitCircle = {
   name: string;
   tip: string;
@@ -559,10 +559,11 @@ const MESOTES = 29266;
 const MESOTES_MOVED = 29267;
 const CHOCOBASTION = 39215;
 const SUMMON_SERAPH = 29237;
+const BISHOP_AUTOTURRET = 29412;
 /**
  * Each use is logged twice. The first is only the animation: the circle is
- * there from the second, 0.9s later for Mesotes, 1.2s for Seraph and 2.1s
- * for Chocobastion.
+ * there from the second, 0.6s later for Bishop, 0.9s for Mesotes, 1.2s for
+ * Seraph and 2.1s for Chocobastion.
  */
 const LIMIT_CIRCLE_PAIR_MS = 5000;
 /**
@@ -592,11 +593,19 @@ const SERAPH_CIRCLE = {
   status: 3095,
   tip: "Seraph: the scholar's party gets 10% more from healing actions inside. Seraph also casts Seraphic Veil on party members within 30 yalms.",
 };
+const BISHOP_CIRCLE = {
+  name: 'Bishop',
+  radius: 5,
+  ms: 9_450,
+  status: 3155,
+  tip: "Bishop Autoturret: about every 2 seconds it hits enemies inside and gives the machinist's party members inside a barrier.",
+};
 const CIRCLES: Record<number, typeof MESOTES_CIRCLE> = {
   [MESOTES]: MESOTES_CIRCLE,
   [MESOTES_MOVED]: MESOTES_CIRCLE,
   [CHOCOBASTION]: CHOCOBASTION_CIRCLE,
   [SUMMON_SERAPH]: SERAPH_CIRCLE,
+  [BISHOP_AUTOTURRET]: BISHOP_CIRCLE,
 };
 
 /** The circles above, from the log alone. */
@@ -619,6 +628,15 @@ const limitCirclesOf = (
     used.delete(key);
     const info = CIRCLES[e.id];
     if (!info) return;
+    // Its user can lose the status before it takes effect: that ends it.
+    // Chocobastion's is given again as it does.
+    const own = statuses[e.s].filter((s) => s.id === info.status);
+    if (
+      own.some((s) => s.to >= first && s.to <= e.t) &&
+      !own.some((s) => s.from <= e.t && s.to > e.t)
+    ) {
+      return;
+    }
     let end = e.t + info.ms;
     const moved =
       e.id === MESOTES_MOVED
@@ -682,7 +700,7 @@ export type ReplayModel = {
   kits?: Kit[];
   /** Arena objects and casts, from the plugin's replay. */
   markers?: Marker[];
-  /** Limit breaks' and Seraph's circles on the ground. */
+  /** Limit breaks', Seraph's and turrets' circles on the ground. */
   limitCircles: LimitCircle[];
   /** Sandpit creatures, only around their casts. */
   creatures?: Creature[];

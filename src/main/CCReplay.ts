@@ -17,7 +17,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 4;
+const VERSION = 5;
 /** The log's clock can differ from the PC's, and zone-in is ~35s earlier. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -49,8 +49,8 @@ const LINE_TYPES = new Set([
   '271',
 ]);
 
-/** Mesotes, moving it, Advent of Chocobastion, and Summon Seraph. */
-const GROUND_CIRCLES = new Set([29266, 29267, 39215, 29237]);
+/** Mesotes, moving it, Advent of Chocobastion, Summon Seraph and Bishop. */
+const GROUND_CIRCLES = new Set([29266, 29267, 39215, 29237, 29412]);
 
 const isPlayerId = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));

@@ -562,7 +562,7 @@ const Replay3D = (props: ViewProps) => {
         scene.add(group);
         return { m, group };
       });
-    // Limit break and Seraph circles: their size on the ground, with their name above.
+    // Limit break, Seraph and turret circles: their size on the ground, with their name above.
     const limitMarks = model.limitCircles.map((c) => {
       const color = new THREE.Color(c.color).getHex();
       const mark = makeMark(color, 'ring', 0.5, true, 1.4);
