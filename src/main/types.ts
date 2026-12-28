@@ -426,7 +426,7 @@ type CCReplayActor = {
  *  x = cast cancelled or interrupted
  *  d = knockout (s: victim, g: killer)
  *  s / r = status gained / removed (s: who has it, g: who applied it)
- *  p = a limit break put on the ground (x east, y south)
+ *  p = a limit break or Seraph put on the ground (x east, y south)
  * Actor indexes are -1 for anything that is not a tracked actor.
  */
 type CCReplayEvent =

@@ -17,7 +17,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 3;
+const VERSION = 4;
 /** The log's clock can differ from the PC's, and zone-in is ~35s earlier. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -49,8 +49,8 @@ const LINE_TYPES = new Set([
   '271',
 ]);
 
-/** Mesotes, moving it, and Advent of Chocobastion. */
-const GROUND_LIMIT_BREAKS = new Set([29266, 29267, 39215]);
+/** Mesotes, moving it, Advent of Chocobastion, and Summon Seraph. */
+const GROUND_CIRCLES = new Set([29266, 29267, 39215, 29237]);
 
 const isPlayerId = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));
@@ -433,7 +433,7 @@ export class ReplayBuilder {
         // whether the line has a position.
         const id = parseInt(f[3], 16);
         const l = this.live.get(f[2]);
-        if (!l || !GROUND_LIMIT_BREAKS.has(id) || f[5] !== '1' || !f[6]) break;
+        if (!l || !GROUND_CIRCLES.has(id) || f[5] !== '1' || !f[6]) break;
         const x = r2(Number(f[6]));
         const y = r2(Number(f[7]));
         if (!Number.isFinite(x) || !Number.isFinite(y)) break;

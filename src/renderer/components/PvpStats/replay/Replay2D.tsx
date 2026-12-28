@@ -198,7 +198,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#000000';
           ctx.stroke();
         };
-        // Limit break circles, under everything else.
+        // Limit break and Seraph circles, under everything else.
         model.limitCircles.forEach((c) => {
           if (t < c.start || t >= c.end) return;
           const r = v.zoom * c.radius;

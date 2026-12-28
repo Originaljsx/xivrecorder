@@ -545,6 +545,26 @@ describe('limit break circles', () => {
     ]);
   });
 
+  test('Seraph stays for 20s from the cast, or until her scholar is out', () => {
+    const cast = [
+      { ...status(18_850, 1, 3095), d: 20 },
+      ...put(20_000, 29237, 48, 51, 1150),
+    ] as CCReplay['events'];
+    expect(circles(cast)).toEqual([['Seraph', 15, 48, 51, 20_000, 38_850]]);
+    expect(circles([...cast, { t: 24_000, k: 'r', s: 1, id: 3095 }])).toEqual([
+      ['Seraph', 15, 48, 51, 20_000, 24_000],
+    ]);
+  });
+
+  test('a smaller circle is on top of a bigger one', () => {
+    expect(
+      circles([
+        ...put(20_000, 29266, 5, 6),
+        ...put(22_000, 29237, 5, 6, 1150),
+      ]).map(([name]) => name),
+    ).toEqual(['Seraph', 'Mesotes']);
+  });
+
   test('there is no circle if it never took effect', () => {
     expect(circles(put(20_000, 29266, 5, 6).slice(0, 1))).toEqual([]);
   });

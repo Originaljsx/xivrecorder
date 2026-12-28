@@ -214,7 +214,7 @@ test('returns null when the window holds no players', () => {
   expect(b.build()).toBeNull();
 });
 
-test('keeps where Mesotes was put and moved to', () => {
+test('keeps where Mesotes was put and moved to, and Seraph', () => {
   const c = new ReplayBuilder(S + 40_000);
   add(c, 5000, '01|ts|472|the Red Sands|hash');
   add(c, 5100, combatant(A, '28', -80, 10));
@@ -222,11 +222,13 @@ test('keeps where Mesotes was put and moved to', () => {
     `264|ts|${A[0]}|${id}|00000A3B|${flag}|${at}|0.000|${A[0]}|hash`;
   add(c, 50_000, extra('7252', '1', '12.345|-6.000|1.500'));
   add(c, 55_000, extra('7253', '1', '20.000|-8.000|1.500'));
-  // Not a limit break, and one without a position.
+  add(c, 55_500, extra('7235', '1', '3.000|4.000|1.500'));
+  // Leaves no circle, and one without a position.
   add(c, 56_000, extra('723A', '1', '1.000|2.000|1.500'));
   add(c, 57_000, extra('7253', '0', '||'));
   expect(c.build()!.events.filter((e) => e.k === 'p')).toEqual([
     { t: 44_900, k: 'p', s: 0, id: 29266, x: 12.35, y: -6 },
     { t: 49_900, k: 'p', s: 0, id: 29267, x: 20, y: -8 },
+    { t: 50_400, k: 'p', s: 0, id: 29237, x: 3, y: 4 },
   ]);
 });

@@ -541,7 +541,7 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   ];
 };
 
-/** A limit break's circle on the ground; times are ms since t0. */
+/** A limit break's or Seraph's circle on the ground; times are ms since t0. */
 export type LimitCircle = {
   name: string;
   tip: string;
@@ -558,31 +558,48 @@ export type LimitCircle = {
 const MESOTES = 29266;
 const MESOTES_MOVED = 29267;
 const CHOCOBASTION = 39215;
-/**
- * Both last at most this long from when they take effect. Moving Mesotes
- * does not start it over.
- */
-const LIMIT_CIRCLE_MS = 15_100;
+const SUMMON_SERAPH = 29237;
 /**
  * Each use is logged twice. The first is only the animation: the circle is
- * there from the second, 0.9s later for Mesotes and 2.1s for Chocobastion.
+ * there from the second, 0.9s later for Mesotes, 1.2s for Seraph and 2.1s
+ * for Chocobastion.
  */
 const LIMIT_CIRCLE_PAIR_MS = 5000;
-/** `status` is what its user has for as long as the circle is there. */
+/**
+ * `ms` is the most it lasts from when it takes effect. Moving Mesotes does
+ * not start it over. `status` is what its user has for as long as the circle
+ * is there.
+ */
 const MESOTES_CIRCLE = {
   name: 'Mesotes',
   radius: 5,
+  ms: 15_100,
   status: 3118,
   tip: "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.",
 };
 const CHOCOBASTION_CIRCLE = {
   name: 'Chocobastion',
   radius: 8,
+  ms: 15_100,
   status: 4116,
   tip: "Chocobastion: the pictomancer's party takes 25% less damage and gets 25% more from healing inside.",
 };
 
-/** The circles of Mesotes and Advent of Chocobastion, from the log alone. */
+const SERAPH_CIRCLE = {
+  name: 'Seraph',
+  radius: 15,
+  ms: 18_900,
+  status: 3095,
+  tip: "Seraph: the scholar's party gets 10% more from healing actions inside. Seraph also casts Seraphic Veil on party members within 30 yalms.",
+};
+const CIRCLES: Record<number, typeof MESOTES_CIRCLE> = {
+  [MESOTES]: MESOTES_CIRCLE,
+  [MESOTES_MOVED]: MESOTES_CIRCLE,
+  [CHOCOBASTION]: CHOCOBASTION_CIRCLE,
+  [SUMMON_SERAPH]: SERAPH_CIRCLE,
+};
+
+/** The circles above, from the log alone. */
 const limitCirclesOf = (
   replay: CCReplay,
   actors: ActorInfo[],
@@ -600,15 +617,13 @@ const limitCirclesOf = (
       return;
     }
     used.delete(key);
-    const info = e.id === CHOCOBASTION ? CHOCOBASTION_CIRCLE : MESOTES_CIRCLE;
-    let end = e.t + LIMIT_CIRCLE_MS;
+    const info = CIRCLES[e.id];
+    if (!info) return;
+    let end = e.t + info.ms;
     const moved =
       e.id === MESOTES_MOVED
         ? found.find(
-            (c) =>
-              c.by === e.s &&
-              c.id === MESOTES &&
-              e.t < c.start + LIMIT_CIRCLE_MS,
+            (c) => c.by === e.s && c.id === MESOTES && e.t < c.start + info.ms,
           )
         : undefined;
     if (
@@ -622,7 +637,7 @@ const limitCirclesOf = (
       return;
     }
     if (moved) {
-      end = moved.start + LIMIT_CIRCLE_MS;
+      end = moved.start + info.ms;
       moved.end = Math.min(moved.end, e.t);
     }
     // It goes early if its user loses the status for it, as in a knockout.
@@ -643,7 +658,8 @@ const limitCirclesOf = (
       color: actors[e.s].color,
     });
   });
-  return found;
+  // Bigger ones first, so that the smaller are drawn and hovered on top.
+  return found.sort((a, b) => b.radius - a.radius);
 };
 
 export type ReplayModel = {
@@ -666,7 +682,7 @@ export type ReplayModel = {
   kits?: Kit[];
   /** Arena objects and casts, from the plugin's replay. */
   markers?: Marker[];
-  /** Limit breaks' circles on the ground. */
+  /** Limit breaks' and Seraph's circles on the ground. */
   limitCircles: LimitCircle[];
   /** Sandpit creatures, only around their casts. */
   creatures?: Creature[];
