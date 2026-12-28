@@ -200,6 +200,10 @@ const DEFENSIVES: ReadonlySet<number> = new Set([
   39212, // Tempera Grassa
 ]);
 
+/** Hits enemies, but its damage reduction goes to the dancer and their Dance Partner. */
+const FAN_DANCE = 29428;
+const FAN_DANCE_STATUS = 2052;
+
 const GUARD_ACTIONS: ReadonlySet<number> = new Set([29054, 29735, 29056]);
 
 /**
@@ -652,7 +656,18 @@ export default class ActionTracker {
         ev.status = control;
       }
     }
-    if (landed && !ev.targets.includes(f[7])) ev.targets.push(f[7]);
+    const { targets } = ev;
+    const on = (name?: string) => {
+      if (name && !targets.includes(name)) targets.push(name);
+    };
+    if (action === FAN_DANCE) {
+      this.statuses.forEach((_, id) => {
+        if (id === src) return;
+        if (this.live(id, t)?.get(FAN_DANCE_STATUS)?.src === src) {
+          on(this.names.get(id));
+        }
+      });
+    } else if (landed) on(f[7]);
   }
 
   add(f: string[], t: number) {

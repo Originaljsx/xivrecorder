@@ -261,6 +261,17 @@ describe('ActionTracker timeline', () => {
     ]);
   });
 
+  it('shows the Dance Partner for Fan Dance, not the enemies it hits', () => {
+    const t = tracker();
+    t.add(gain(2052, 'Fan Dance', A, C, 0, '6.00'), S + 1000);
+    t.add(action(A, B, 29428, []), S + 1000);
+    t.add(gain(2052, 'Fan Dance', A, A, 0, '6.00'), S + 1000);
+    t.add(action(A, B, 29428, dmg(6000)), S + 1500);
+    // Nobody in reach the second time.
+    t.add(action(A, B, 29428, dmg(6000)), S + 20000);
+    expect(events(t).map((e) => e.targets)).toEqual([['Cara Cc'], []]);
+  });
+
   it('finds crowd control by the status it lands', () => {
     const t = tracker();
     // Some action nobody listed, stunning two players.
