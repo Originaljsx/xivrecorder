@@ -136,8 +136,9 @@ const Replay2D = (props: ViewProps) => {
 
       if (arena) {
         ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(
-          arena.canvas,
+          arena.picture ?? arena.canvas,
           sx(arena.originX),
           sy(arena.originY),
           (arena.canvas.width / arena.scale) * v.zoom,

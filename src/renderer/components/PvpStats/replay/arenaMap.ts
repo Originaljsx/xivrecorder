@@ -2,8 +2,9 @@
  * The arena floor plan for the replay views.
  *
  * XIV Recorder has no game data, so the plan comes from the game's own map
- * texture on XIVAPI (public game data; only the zone's numeric id is sent),
- * restyled for a dark UI. If that is unavailable, a plan is drawn from where
+ * texture on XIVAPI (public game data; only the zone's numeric id is sent).
+ * The 2D view shows it as it is, only dimmed; the 3D view restyles it for its
+ * floor. If that is unavailable, a plan is drawn from where
  * the players walked instead.
  */
 import { useEffect, useState } from 'react';
@@ -16,6 +17,8 @@ const MAP_PX = 2048;
 export type ArenaMap = {
   /** Floor plan; transparent where there is no floor. */
   canvas: HTMLCanvasElement;
+  /** The game's own map, the same size as `canvas`, for the 2D view. */
+  picture?: HTMLCanvasElement;
   /** World position of the canvas' top-left pixel, and pixels per yalm. */
   originX: number;
   originY: number;
@@ -35,6 +38,8 @@ type MapRow = {
 
 const FLOOR = [58, 64, 78];
 const EDGE = [136, 146, 170];
+/** How bright the game's map is drawn, as in the plugin and on the website. */
+const PICTURE_LIGHT = 0x9a / 0xff;
 
 const readCache = (): Record<string, MapRow> => {
   try {
@@ -165,6 +170,18 @@ const paintPlan = (
   ctx.putImageData(out, 0, 0);
 };
 
+/** The game's map, dimmed so that players stand out on it. */
+const dimmed = (img: HTMLImageElement) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = MAP_PX;
+  canvas.height = MAP_PX;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(img, 0, 0, MAP_PX, MAP_PX);
+  ctx.fillStyle = `rgba(0, 0, 0, ${1 - PICTURE_LIGHT})`;
+  ctx.fillRect(0, 0, MAP_PX, MAP_PX);
+  return canvas;
+};
+
 /**
  * The game's maps are parchment: floor is drawn lighter (and bluer) than the
  * paper around it. Returns null if that does not pick out a sensible area.
@@ -200,6 +217,7 @@ const planFromGameMap = (
   const originY = -MAP_PX / 2 / scale - row.offsetY;
   return {
     canvas,
+    picture: dimmed(img),
     scale,
     originX,
     originY,
