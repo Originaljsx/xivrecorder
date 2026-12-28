@@ -2,6 +2,8 @@
 
 XIV Recorder is a desktop screen recorder for Final Fantasy XIV. It watches IINACT log files for combat events, automatically records them, and presents a user interface to review your recordings.
 
+![A Crystalline Conflict recording with its scoreboard](docs/images/recordings.jpg)
+
 It currently supports recording:
 - **Crystalline Conflict** (CC) PvP matches
 - **Savage & Ultimate** raid boss pulls (each pull is a separate recording)
@@ -152,7 +154,7 @@ familiar if you use `/pvpstats` in game.
   (arena, queue, result, duration, Astra/Umbra progress), both rosters with ranks and job icons,
   your rank change (ranked only) and the scoreboard with team totals. Your own row is in yellow.
 - **Match Details:** the "Match Details" button opens the full PvpStats match window, which you
-  can drag and resize. It has the same four tabs as the plugin:
+  can drag and resize. It has the same tabs as the plugin:
   - **Scoreboard:** sortable; right-click the header to show extra columns (per-life stats, KDA),
     toggle team contributions and team totals.
   - **Timeline:** every knockout, Limit Break, checkpoint breach and map event with the progress
@@ -161,6 +163,10 @@ familiar if you use `/pvpstats` in game.
     and Limit Break icons (click an icon to jump the video there).
   - **Actions:** key casts (Recuperate, Guard, Purify, Elixir, Sprint, medkits) per player, or
     one player's full action and status table.
+  - **Replay:** the match played back on the arena, in 2D or 3D.
+
+  ![The 3D replay of a match](docs/images/replay.jpg)
+
 - **Timeline markers:** Limit Breaks (All / Team / Own / None) and match events (checkpoints,
   overtime, map hazards) can be shown on the video's seek bar from the marker toggles.
 
@@ -168,6 +174,8 @@ familiar if you use `/pvpstats` in game.
 
 **CC Stats** in the side menu (shown while the PvpStats import is on) is a port of the PvpStats
 Crystalline Conflict Tracker, covering all matches in the PvpStats database, recorded or not:
+
+![The Summary tab of the CC Stats page](docs/images/cc-stats.jpg)
 
 - **Filters:** queue, arena, time range, your job or role, other player (teammate/opponent/job),
   result, duration, favorites, tags, and "recorded matches only".
