@@ -520,10 +520,11 @@ describe('Mini from the onmyoji', () => {
 });
 
 describe('limit break circles', () => {
-  const put = (t: number, id: number, x: number, y: number) =>
-    ({ t, k: 'p', s: 1, id, x, y }) as const;
+  /** As logged: the animation, then the circle itself. */
+  const put = (t: number, id: number, x: number, y: number, after = 900) =>
+    [t - after, t].map((at) => ({ t: at, k: 'p', s: 1, id, x, y }) as const);
   const status = (t: number, s: number, id: number) =>
-    ({ t, k: 's', s, id, n: '', g: s, d: 15 }) as const;
+    ({ t, k: 's', s, id, n: '', g: s, d: 16 }) as const;
   const circles = (events: CCReplay['events']) =>
     buildModel({ ...replay, events }).limitCircles.map(
       ({ name, radius, x, y, start, end }) => [name, radius, x, y, start, end],
@@ -531,29 +532,30 @@ describe('limit break circles', () => {
 
   test('moving Mesotes ends the first circle and keeps its time', () => {
     expect(
-      circles([
-        put(20_000, 29266, 5, 6),
-        put(20_300, 29266, 5, 6),
-        put(26_000, 29267, 9, 1),
-      ]),
+      circles([...put(20_000, 29266, 5, 6), ...put(26_000, 29267, 9, 1)]),
     ).toEqual([
       ['Mesotes', 5, 5, 6, 20_000, 26_000],
-      ['Mesotes', 5, 9, 1, 26_000, 35_000],
+      ['Mesotes', 5, 9, 1, 26_000, 35_100],
     ]);
   });
 
-  test('Chocobastion is at the feet of the pictomancer', () => {
-    expect(
-      circles([{ t: 20_000, k: 'a', s: 1, id: 39215, n: '', g: [] }]),
-    ).toEqual([['Chocobastion', 8, 50, 50, 20_000, 35_000]]);
+  test('Chocobastion is where it was put, not where its user is', () => {
+    expect(circles(put(20_000, 39215, 48, 51, 2140))).toEqual([
+      ['Chocobastion', 8, 48, 51, 20_000, 35_100],
+    ]);
+  });
+
+  test('there is no circle if it never took effect', () => {
+    expect(circles(put(20_000, 29266, 5, 6).slice(0, 1))).toEqual([]);
   });
 
   test('a circle goes with the status of whoever used it', () => {
     expect(
       circles([
-        put(20_000, 29266, 5, 6),
+        ...put(20_000, 29266, 5, 6),
         status(20_100, 1, 3118),
-        { t: 24_000, k: 'd', s: 1, g: 0 },
+        { t: 24_000, k: 'r', s: 1, id: 3118 },
+        { t: 26_000, k: 'd', s: 1, g: 0 },
       ]),
     ).toEqual([['Mesotes', 5, 5, 6, 20_000, 24_000]]);
   });

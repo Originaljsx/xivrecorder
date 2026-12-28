@@ -49,8 +49,8 @@ const LINE_TYPES = new Set([
   '271',
 ]);
 
-/** Mesotes, and moving it. */
-const GROUND_LIMIT_BREAKS = new Set([29266, 29267]);
+/** Mesotes, moving it, and Advent of Chocobastion. */
+const GROUND_LIMIT_BREAKS = new Set([29266, 29267, 39215]);
 
 const isPlayerId = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));

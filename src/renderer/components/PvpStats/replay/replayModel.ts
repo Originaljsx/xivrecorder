@@ -558,8 +558,16 @@ export type LimitCircle = {
 const MESOTES = 29266;
 const MESOTES_MOVED = 29267;
 const CHOCOBASTION = 39215;
-/** Both last this long. Moving Mesotes does not start it over. */
-const LIMIT_CIRCLE_MS = 15_000;
+/**
+ * Both last at most this long from when they take effect. Moving Mesotes
+ * does not start it over.
+ */
+const LIMIT_CIRCLE_MS = 15_100;
+/**
+ * Each use is logged twice. The first is only the animation: the circle is
+ * there from the second, 0.9s later for Mesotes and 2.1s for Chocobastion.
+ */
+const LIMIT_CIRCLE_PAIR_MS = 5000;
 /** `status` is what its user has for as long as the circle is there. */
 const MESOTES_CIRCLE = {
   name: 'Mesotes',
@@ -581,26 +589,28 @@ const limitCirclesOf = (
   statuses: Span[][],
 ): LimitCircle[] => {
   const found: (LimitCircle & { id: number; by: number })[] = [];
-  const at = { x: 0, y: 0, z: 0, h: 0 };
+  const used = new Map<string, number>();
   replay.events.forEach((e) => {
-    let info = MESOTES_CIRCLE;
-    if (e.k === 'p') {
-      ({ x: at.x, y: at.y } = e);
-    } else if (e.k === 'a' && e.id === CHOCOBASTION && e.s >= 0) {
-      // Always at the pictomancer's own feet.
-      if (!samplePosition(actors[e.s].actor, e.t, at)) return;
-      info = CHOCOBASTION_CIRCLE;
-    } else {
+    if (e.k !== 'p') return;
+    const key = `${e.s}:${e.id}`;
+    const first = used.get(key);
+    if (first === undefined || e.t - first > LIMIT_CIRCLE_PAIR_MS) {
+      // Someone knocked out before the second never gets a circle.
+      used.set(key, e.t);
       return;
     }
-    const last = (id: number) =>
-      found.find(
-        (c) => c.by === e.s && c.id === id && e.t < c.start + LIMIT_CIRCLE_MS,
-      );
-    // One use can take several log lines.
-    if (last(e.id)) return;
+    used.delete(key);
+    const info = e.id === CHOCOBASTION ? CHOCOBASTION_CIRCLE : MESOTES_CIRCLE;
     let end = e.t + LIMIT_CIRCLE_MS;
-    const moved = e.id === MESOTES_MOVED ? last(MESOTES) : undefined;
+    const moved =
+      e.id === MESOTES_MOVED
+        ? found.find(
+            (c) =>
+              c.by === e.s &&
+              c.id === MESOTES &&
+              e.t < c.start + LIMIT_CIRCLE_MS,
+          )
+        : undefined;
     if (moved) {
       end = moved.start + LIMIT_CIRCLE_MS;
       moved.end = Math.min(moved.end, e.t);
@@ -616,8 +626,8 @@ const limitCirclesOf = (
       name: info.name,
       tip: info.tip,
       radius: info.radius,
-      x: at.x,
-      y: at.y,
+      x: e.x,
+      y: e.y,
       start: e.t,
       end,
       color: actors[e.s].color,
