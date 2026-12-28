@@ -713,6 +713,11 @@ export const firstEventAt = (events: { t: number }[], t: number) => {
 };
 
 /** Spans active at `t` (spans are ordered by start). */
+/** The status the clockwork onmyoji's gaze gives: 15s, or until a knockout. */
+const MINI = 3518;
+export const isMiniAt = (model: ReplayModel, actor: number, t: number) =>
+  model.statuses[actor].some((s) => s.id === MINI && s.from <= t && t < s.to);
+
 export const spansAt = (spans: Span[], t: number) =>
   spans.filter((s) => s.from <= t && t < s.to);
 
@@ -952,7 +957,8 @@ const TIPS: Record<string, string> = {
   SwiftOrb: 'Green orb: Swift Sprint for 5s.',
   Gold: 'Pile of gold: limit gauge.',
   Yojimbo: 'Clockwork yojimbo: Tsujigiri, about 100,000.',
-  Onmyoji: 'Clockwork onmyoji: its gaze shrinks you for 15s.',
+  Onmyoji:
+    'Clockwork onmyoji: its gaze shrinks you for 15s. You are slower, deal about 90% less damage and take about 90% more.',
   GeyserCircle:
     'Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.',
 };

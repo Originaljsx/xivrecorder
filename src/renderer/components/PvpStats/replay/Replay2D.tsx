@@ -24,6 +24,7 @@ import {
   firstEventAt,
   heatWaveAt,
   hoverSpots,
+  isMiniAt,
   kitCooldown,
   limitGaugeAt,
   newActorState,
@@ -46,6 +47,7 @@ import {
   jobIconImage,
   kitIconImage,
   limitGaugeColor,
+  miniIconImage,
   shortName,
   shortNumber,
 } from './replayDraw';
@@ -627,6 +629,10 @@ const Replay2D = (props: ViewProps) => {
             bw * Math.min(1, s.mp / 10000),
             1.5,
           );
+          if ((options.arena ?? true) && isMiniAt(model, i, t)) {
+            const mini = miniIconImage();
+            if (mini) ctx.drawImage(mini, x - 9, by - 27, 18, 24);
+          }
         }
 
         let ty = y + R + 3;

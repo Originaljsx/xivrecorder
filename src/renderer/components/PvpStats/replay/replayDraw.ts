@@ -65,22 +65,26 @@ export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
   return undefined;
 };
 
-/** Medicine kits are drawn with the Standard-issue Elixir's icon. */
-const KIT_ICON = 9582;
-let kitIcon: HTMLImageElement | null | undefined;
-
-/** The kit icon as a drawable image, or undefined until (unless) it loads. */
-export const kitIconImage = () => {
-  if (kitIcon !== undefined) return kitIcon?.complete ? kitIcon : undefined;
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onerror = () => {
-    kitIcon = null;
+/** A game icon as a drawable image, or undefined until (unless) it loads. */
+const gameIcon = (id: number) => {
+  let icon: HTMLImageElement | null | undefined;
+  return () => {
+    if (icon !== undefined) return icon?.complete ? icon : undefined;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onerror = () => {
+      icon = null;
+    };
+    img.src = iconUrl(id);
+    icon = img;
+    return undefined;
   };
-  img.src = iconUrl(KIT_ICON);
-  kitIcon = img;
-  return undefined;
 };
+
+/** Medicine kits are drawn with the Standard-issue Elixir's icon. */
+export const kitIconImage = gameIcon(9582);
+/** The Mini status. */
+export const miniIconImage = gameIcon(215581);
 
 export const shortNumber = (n: number) =>
   n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n);

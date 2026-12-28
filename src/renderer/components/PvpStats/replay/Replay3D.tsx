@@ -27,6 +27,7 @@ import {
   heatWaveAt,
   heightAt,
   hoverSpots,
+  isMiniAt,
   kitCooldown,
   limitGaugeAt,
   markerPosition,
@@ -50,6 +51,7 @@ import {
   jobIconImage,
   kitIconImage,
   limitGaugeColor,
+  miniIconImage,
   shortName,
 } from './replayDraw';
 
@@ -62,6 +64,8 @@ const LABEL_W = 256;
 const LABEL_H = 104;
 /** Label width as a fraction of the view height. */
 const LABEL_SIZE = 0.1;
+/** Height of the Mini icon over a player's label, measured the same way. */
+const MINI_SIZE = 0.045;
 
 type Pawn = {
   index: number;
@@ -72,6 +76,7 @@ type Pawn = {
   ring: THREE.Mesh;
   guard: THREE.Mesh;
   label: THREE.Sprite;
+  mini: THREE.Sprite;
   labelCanvas: HTMLCanvasElement;
   labelTex: THREE.CanvasTexture;
   labelKey: string;
@@ -614,6 +619,16 @@ const Replay3D = (props: ViewProps) => {
         depthWrite: false,
       }),
     );
+    const miniTex = own(new THREE.Texture());
+    miniTex.colorSpace = THREE.SRGBColorSpace;
+    const miniMat = own(
+      new THREE.SpriteMaterial({
+        map: miniTex,
+        depthTest: false,
+        sizeAttenuation: false,
+        transparent: true,
+      }),
+    );
 
     const pawns: Pawn[] = model.players.map((index) => {
       const info = model.actors[index];
@@ -652,9 +667,17 @@ const Replay3D = (props: ViewProps) => {
       label.position.y = 2.5;
       label.renderOrder = 10;
 
+      // Sits on top of the label, whatever the distance.
+      const mini = new THREE.Sprite(miniMat);
+      mini.scale.set(MINI_SIZE * 0.75, MINI_SIZE, 1);
+      mini.center.set(0.5, -label.scale.y / MINI_SIZE);
+      mini.position.copy(label.position);
+      mini.renderOrder = 11;
+      mini.visible = false;
+
       const group = new THREE.Group();
       group.scale.setScalar(PAWN_SCALE);
-      group.add(body, nose, ring, guard, label);
+      group.add(body, nose, ring, guard, label, mini);
       group.visible = false;
       scene.add(group);
 
@@ -680,6 +703,7 @@ const Replay3D = (props: ViewProps) => {
         ring,
         guard,
         label,
+        mini,
         labelCanvas,
         labelTex,
         labelKey: '',
@@ -914,6 +938,16 @@ const Replay3D = (props: ViewProps) => {
         p.guard.visible =
           !s.dead &&
           spansAt(model.statuses[p.index], t).some((st) => isGuard(st.name));
+        const miniIcon =
+          !s.dead &&
+          (options.arena ?? true) &&
+          isMiniAt(model, p.index, t) &&
+          miniIconImage();
+        if (miniIcon && miniTex.image !== miniIcon) {
+          miniTex.image = miniIcon;
+          miniTex.needsUpdate = true;
+        }
+        p.mini.visible = Boolean(miniIcon);
         const cast = s.dead ? undefined : spansAt(model.casts[p.index], t)[0];
         drawLabel(
           p,

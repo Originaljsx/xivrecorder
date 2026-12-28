@@ -12,6 +12,7 @@ import {
   heatWaveAt,
   heightAt,
   hoverSpots,
+  isMiniAt,
   limitGaugeAt,
   matchClock,
   newActorState,
@@ -494,5 +495,26 @@ describe('arena markers', () => {
     expect(castBy('Antlion', 4700)?.name).toBe('Landslip');
     expect(castBy('Antlion', 6700)?.name).toBe('Devour');
     expect(castBy('Yojimbo', 2700)?.name).toBe('Tsujigiri');
+  });
+});
+
+describe('Mini from the onmyoji', () => {
+  it('lasts 15s, or until a knockout', () => {
+    const gaze = (t: number) =>
+      ({ t, k: 's', s: 0, id: 3518, n: 'Mini', d: 15, g: -1 }) as const;
+    const m = buildModel({
+      ...replay,
+      events: [gaze(12_000), gaze(30_000), { t: 34_000, k: 'd', s: 0, g: -1 }],
+    } as CCReplay);
+    const on = [11_999, 12_000, 26_999, 27_000, 30_000, 33_999, 34_000];
+    expect(on.map((t) => isMiniAt(m, 0, t))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });
