@@ -2,7 +2,7 @@
 
 XIV Recorder is a desktop screen recorder for Final Fantasy XIV. It watches IINACT log files for combat events, automatically records them, and presents a user interface to review your recordings.
 
-![A Crystalline Conflict recording with its scoreboard](docs/images/recordings.jpg)
+![A Crystalline Conflict recording in XIV Recorder](docs/images/recordings.jpg)
 
 It currently supports recording:
 - **Crystalline Conflict** (CC) PvP matches
