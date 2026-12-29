@@ -859,6 +859,14 @@ const MINI = 3518;
 export const isMiniAt = (model: ReplayModel, actor: number, t: number) =>
   model.statuses[actor].some((s) => s.id === MINI && s.from <= t && t < s.to);
 
+/** Standard-issue Elixir, from the start of the cast until it ends or is cancelled. */
+const ELIXIR = 29055;
+export const isCastingElixirAt = (
+  model: ReplayModel,
+  actor: number,
+  t: number,
+) => spansAt(model.casts[actor], t).some((s) => s.id === ELIXIR);
+
 export const spansAt = (spans: Span[], t: number) =>
   spans.filter((s) => s.from <= t && t < s.to);
 

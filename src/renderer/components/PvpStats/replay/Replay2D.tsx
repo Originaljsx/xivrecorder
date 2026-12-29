@@ -24,6 +24,7 @@ import {
   firstEventAt,
   heatWaveAt,
   hoverSpots,
+  isCastingElixirAt,
   isMiniAt,
   kitCooldown,
   limitGaugeAt,
@@ -649,9 +650,13 @@ const Replay2D = (props: ViewProps) => {
             bw * Math.min(1, s.mp / 10000),
             1.5,
           );
-          if ((options.arena ?? true) && isMiniAt(model, i, t)) {
-            const mini = miniIconImage();
-            if (mini) ctx.drawImage(mini, x - 9, by - 27, 18, 24);
+          const elixir = isCastingElixirAt(model, i, t) && kitIconImage();
+          const mini =
+            (options.arena ?? true) && isMiniAt(model, i, t) && miniIconImage();
+          // Side by side when they have both.
+          if (mini) ctx.drawImage(mini, x - (elixir ? 19 : 9), by - 27, 18, 24);
+          if (elixir) {
+            ctx.drawImage(elixir, mini ? x + 1 : x - 12, by - 27, 24, 24);
           }
         }
 

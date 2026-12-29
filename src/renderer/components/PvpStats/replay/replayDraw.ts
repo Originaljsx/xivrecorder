@@ -81,7 +81,7 @@ const gameIcon = (id: number) => {
   };
 };
 
-/** Medicine kits are drawn with the Standard-issue Elixir's icon. */
+/** The Standard-issue Elixir's icon, which medicine kits are drawn with too. */
 export const kitIconImage = gameIcon(9582);
 /** The Mini status. */
 export const miniIconImage = gameIcon(215581);

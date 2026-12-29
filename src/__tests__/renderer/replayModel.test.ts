@@ -12,6 +12,7 @@ import {
   heatWaveAt,
   heightAt,
   hoverSpots,
+  isCastingElixirAt,
   isMiniAt,
   limitGaugeAt,
   matchClock,
@@ -514,6 +515,33 @@ describe('Mini from the onmyoji', () => {
       false,
       true,
       true,
+      false,
+    ]);
+  });
+});
+
+describe('Standard-issue Elixir', () => {
+  it('is on from the start of the cast until it is cancelled or done', () => {
+    const cast = (t: number, id = 29055) =>
+      ({ t, k: 'c', s: 0, id, n: '', g: 0, d: 4.5 }) as const;
+    const m = buildModel({
+      ...replay,
+      events: [
+        cast(12_000),
+        { t: 13_000, k: 'x', s: 0 },
+        cast(20_000),
+        cast(30_000, 1),
+      ],
+    } as CCReplay);
+    const on = [11_999, 12_000, 12_999, 13_000, 20_000, 24_499, 24_500, 31_000];
+    expect(on.map((t) => isCastingElixirAt(m, 0, t))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
       false,
     ]);
   });

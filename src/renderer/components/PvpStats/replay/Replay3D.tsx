@@ -27,6 +27,7 @@ import {
   heatWaveAt,
   heightAt,
   hoverSpots,
+  isCastingElixirAt,
   isMiniAt,
   kitCooldown,
   limitGaugeAt,
@@ -64,8 +65,8 @@ const LABEL_W = 256;
 const LABEL_H = 104;
 /** Label width as a fraction of the view height. */
 const LABEL_SIZE = 0.1;
-/** Height of the Mini icon over a player's label, measured the same way. */
-const MINI_SIZE = 0.045;
+/** Height of the icons over a player's label, measured the same way. */
+const ICON_SIZE = 0.045;
 
 type Pawn = {
   index: number;
@@ -77,6 +78,7 @@ type Pawn = {
   guard: THREE.Mesh;
   label: THREE.Sprite;
   mini: THREE.Sprite;
+  elixir: THREE.Sprite;
   labelCanvas: HTMLCanvasElement;
   labelTex: THREE.CanvasTexture;
   labelKey: string;
@@ -639,16 +641,20 @@ const Replay3D = (props: ViewProps) => {
         depthWrite: false,
       }),
     );
-    const miniTex = own(new THREE.Texture());
-    miniTex.colorSpace = THREE.SRGBColorSpace;
-    const miniMat = own(
-      new THREE.SpriteMaterial({
-        map: miniTex,
-        depthTest: false,
-        sizeAttenuation: false,
-        transparent: true,
-      }),
-    );
+    const iconMat = () => {
+      const map = own(new THREE.Texture());
+      map.colorSpace = THREE.SRGBColorSpace;
+      return own(
+        new THREE.SpriteMaterial({
+          map,
+          depthTest: false,
+          sizeAttenuation: false,
+          transparent: true,
+        }),
+      );
+    };
+    const miniMat = iconMat();
+    const elixirMat = iconMat();
 
     const pawns: Pawn[] = model.players.map((index) => {
       const info = model.actors[index];
@@ -687,17 +693,22 @@ const Replay3D = (props: ViewProps) => {
       label.position.y = 2.5;
       label.renderOrder = 10;
 
-      // Sits on top of the label, whatever the distance.
-      const mini = new THREE.Sprite(miniMat);
-      mini.scale.set(MINI_SIZE * 0.75, MINI_SIZE, 1);
-      mini.center.set(0.5, -label.scale.y / MINI_SIZE);
-      mini.position.copy(label.position);
-      mini.renderOrder = 11;
-      mini.visible = false;
+      // Sit on top of the label, whatever the distance.
+      const above = (mat: THREE.SpriteMaterial, width: number) => {
+        const icon = new THREE.Sprite(mat);
+        icon.scale.set(ICON_SIZE * width, ICON_SIZE, 1);
+        icon.center.set(0.5, -label.scale.y / ICON_SIZE);
+        icon.position.copy(label.position);
+        icon.renderOrder = 11;
+        icon.visible = false;
+        return icon;
+      };
+      const mini = above(miniMat, 0.75);
+      const elixir = above(elixirMat, 1);
 
       const group = new THREE.Group();
       group.scale.setScalar(PAWN_SCALE);
-      group.add(body, nose, ring, guard, label, mini);
+      group.add(body, nose, ring, guard, label, mini, elixir);
       group.visible = false;
       scene.add(group);
 
@@ -724,6 +735,7 @@ const Replay3D = (props: ViewProps) => {
         guard,
         label,
         mini,
+        elixir,
         labelCanvas,
         labelTex,
         labelKey: '',
@@ -958,16 +970,30 @@ const Replay3D = (props: ViewProps) => {
         p.guard.visible =
           !s.dead &&
           spansAt(model.statuses[p.index], t).some((st) => isGuard(st.name));
-        const miniIcon =
+        const showIcon = (
+          sprite: THREE.Sprite,
+          icon: HTMLImageElement | false | undefined,
+        ) => {
+          const { map } = sprite.material;
+          if (icon && map && map.image !== icon) {
+            map.image = icon;
+            map.needsUpdate = true;
+          }
+          // eslint-disable-next-line no-param-reassign
+          sprite.visible = Boolean(icon);
+        };
+        const mini =
           !s.dead &&
           (options.arena ?? true) &&
           isMiniAt(model, p.index, t) &&
           miniIconImage();
-        if (miniIcon && miniTex.image !== miniIcon) {
-          miniTex.image = miniIcon;
-          miniTex.needsUpdate = true;
-        }
-        p.mini.visible = Boolean(miniIcon);
+        const elixir =
+          !s.dead && isCastingElixirAt(model, p.index, t) && kitIconImage();
+        showIcon(p.mini, mini);
+        showIcon(p.elixir, elixir);
+        // Side by side when they have both.
+        p.mini.center.x = elixir ? 1.1 : 0.5;
+        p.elixir.center.x = mini ? 0 : 0.5;
         const cast = s.dead ? undefined : spansAt(model.casts[p.index], t)[0];
         drawLabel(
           p,
