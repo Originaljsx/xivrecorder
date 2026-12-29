@@ -50,6 +50,7 @@ import {
 
 const BG = '#101114';
 const FONT = '11px "Segoe UI", Tahoma, sans-serif';
+const NAME_FONT = '600 8px "Segoe UI", Tahoma, sans-serif';
 
 const Replay2D = (props: ViewProps) => {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -650,13 +651,15 @@ const Replay2D = (props: ViewProps) => {
         let ty = y + R + 3;
         ctx.textBaseline = 'top';
         if (options.names || i === selected) {
-          ctx.lineWidth = 3;
+          ctx.font = NAME_FONT;
+          ctx.lineWidth = 2;
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
           const label = shortName(a.name);
           ctx.strokeText(label, x, ty);
           ctx.fillStyle = a.isLocal || i === selected ? SELECT : '#ffffff';
           ctx.fillText(label, x, ty);
-          ty += 13;
+          ctx.font = FONT;
+          ty += 10;
         }
         const cast = s.dead ? undefined : spansAt(model.casts[i], t)[0];
         if (cast) {

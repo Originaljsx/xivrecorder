@@ -817,7 +817,7 @@ const Replay3D = (props: ViewProps) => {
       }
 
       const text = showName ? shortName(info.name) : '';
-      ctx.font = 'bold 22px "Segoe UI", Tahoma, sans-serif';
+      ctx.font = 'bold 15px "Segoe UI", Tahoma, sans-serif';
       const tw = ctx.measureText(text).width;
       const iw = 30;
       const total = iw + (text ? 6 + tw : 0);
@@ -834,7 +834,7 @@ const Replay3D = (props: ViewProps) => {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffffff';
         ctx.fillText(info.job ?? '?', x + iw / 2, cy + 1);
-        ctx.font = 'bold 22px "Segoe UI", Tahoma, sans-serif';
+        ctx.font = 'bold 15px "Segoe UI", Tahoma, sans-serif';
       }
       x += iw + 6;
       if (text) {
