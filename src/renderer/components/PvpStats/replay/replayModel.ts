@@ -856,6 +856,7 @@ const STATUS_ICONS: (StatusIcon & { id: number })[] = [
   { id: 1302, name: 'Hallowed Ground', icon: 212504, seconds: 10 },
   { id: 3039, name: 'Undead Redemption', icon: 213124, seconds: 10 },
   { id: 1240, name: 'Chiten', icon: 214820, seconds: 4 },
+  { id: 1301, name: 'Guardian', icon: 212502 },
   { id: 3143, name: "The Warden's Paean", icon: 212611 },
   { id: 2178, name: "Warden's Grace", icon: 212618 },
   { id: 3248, name: 'Resilience', icon: 214891 },
