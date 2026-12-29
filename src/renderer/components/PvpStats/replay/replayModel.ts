@@ -70,6 +70,8 @@ export type ActorInfo = {
 export type Span = {
   from: number;
   to: number;
+  /** When it would have run out. Statuses only. */
+  until?: number;
   id: number;
   name: string;
   /** Actor index of the source or target, or -1. */
@@ -843,20 +845,87 @@ export const firstEventAt = (events: { t: number }[], t: number) => {
   return lo;
 };
 
+export type StatusIcon = { name: string; icon: number; seconds?: number };
+/**
+ * Statuses with an icon over the player, in the order they're shown. `seconds`
+ * is for the ones that only start counting down after their animation.
+ */
+const STATUS_ICONS: (StatusIcon & { id: number })[] = [
+  { id: 3054, name: 'Guard', icon: 214890 },
+  { id: 3673, name: 'Guard, halved', icon: 214715 },
+  { id: 1302, name: 'Hallowed Ground', icon: 212504, seconds: 10 },
+  { id: 3039, name: 'Undead Redemption', icon: 213124, seconds: 10 },
+  { id: 1240, name: 'Chiten', icon: 214820, seconds: 4 },
+  { id: 3143, name: "The Warden's Paean", icon: 212611 },
+  { id: 2178, name: "Warden's Grace", icon: 212618 },
+  { id: 3248, name: 'Resilience', icon: 214891 },
+  { id: 1343, name: 'Stun', icon: 215004 },
+  { id: 1347, name: 'Silence', icon: 215005 },
+  { id: 1348, name: 'Sleep', icon: 215013 },
+  { id: 3219, name: 'Deep Freeze', icon: 215637 },
+  { id: 3085, name: 'Miracle of Nature', icon: 214979 },
+  { id: 3023, name: 'Hysteria', icon: 215552 },
+  { id: 3024, name: 'Seduced', icon: 214889 },
+  { id: 3174, name: 'Meteodrive', icon: 214933 },
+  { id: 1345, name: 'Bind', icon: 215003 },
+  { id: 1344, name: 'Heavy', icon: 215002 },
+];
+const STATUS_ICON_IDS = new Set(STATUS_ICONS.map((s) => s.id));
+/** When one status is on, the other isn't shown. They overlap for a moment. */
+const REPLACED_BY = new Map([
+  [3054, 3673],
+  // The Paean becomes Warden's Grace when it blocks or removes something.
+  [3143, 2178],
+]);
+/** Undead Redemption lasts 1.1s longer than the log says. */
+const LATE_MS = 1500;
+
+export type PlayerIcon = { name: string; icon: number; left: number };
+
 /** Mini. 15s, or until death. */
 const MINI = 3518;
-export const isMiniAt = (model: ReplayModel, actor: number, t: number) =>
-  model.statuses[actor].some((s) => s.id === MINI && s.from <= t && t < s.to);
+const MINI_ICON = 215581;
 
 const ELIXIR = 29055;
-export const isCastingElixirAt = (
+export const ELIXIR_ICON = 9582;
+/** Cast time. */
+const ELIXIR_MS = 4500;
+export const spansAt = (spans: Span[], t: number) =>
+  spans.filter((s) => s.from <= t && t < s.to);
+
+/** Icons over a player, with the whole seconds left. Never 0 while it's on. */
+export const playerIconsAt = (
   model: ReplayModel,
   actor: number,
   t: number,
-) => spansAt(model.casts[actor], t).some((s) => s.id === ELIXIR);
-
-export const spansAt = (spans: Span[], t: number) =>
-  spans.filter((s) => s.from <= t && t < s.to);
+  show: { statuses: boolean; arena: boolean },
+): PlayerIcon[] => {
+  const on = spansAt(model.statuses[actor], t);
+  const left = (until: number, most = Infinity) =>
+    Math.max(1, Math.ceil(Math.min((until - t) / 1000, most) - 0.05));
+  const icons: PlayerIcon[] = [];
+  if (show.statuses) {
+    STATUS_ICONS.forEach(({ id, name, icon, seconds }) => {
+      const span = on.find((s) => s.id === id);
+      const instead = REPLACED_BY.get(id);
+      if (!span || on.some((s) => s.id === instead)) return;
+      icons.push({ name, icon, left: left(span.until ?? span.to, seconds) });
+    });
+  }
+  const mini = show.arena && on.find((s) => s.id === MINI);
+  if (mini) {
+    icons.push({ name: 'Mini', icon: MINI_ICON, left: left(mini.until!) });
+  }
+  const elixir = spansAt(model.casts[actor], t).find((s) => s.id === ELIXIR);
+  if (elixir) {
+    icons.push({
+      name: 'Standard-issue Elixir',
+      icon: ELIXIR_ICON,
+      left: left(elixir.from + ELIXIR_MS),
+    });
+  }
+  return icons;
+};
 
 export const buildModel = (
   replay: CCReplay,
@@ -925,6 +994,7 @@ export const buildModel = (
           from: e.t,
           // Permanent statuses are logged as 9999s.
           to: e.d > 0 && e.d < 9000 ? e.t + e.d * 1000 : Infinity,
+          until: e.d > 0 && e.d < 9000 ? e.t + e.d * 1000 : Infinity,
           id: e.id,
           name: e.n,
           other: e.g,
@@ -935,7 +1005,13 @@ export const buildModel = (
       }
       case 'r': {
         const span = openStatus.get(`${e.s}:${e.id}`);
-        if (span && span.to > e.t) span.to = e.t;
+        if (!span) break;
+        if (span.to > e.t) {
+          span.to = e.t;
+        } else if (STATUS_ICON_IDS.has(e.id) && e.t - span.to < LATE_MS) {
+          span.to = e.t;
+          span.until = e.t;
+        }
         break;
       }
       case 'c': {
@@ -967,6 +1043,7 @@ export const buildModel = (
         statuses[e.s].forEach((s) => {
           // eslint-disable-next-line no-param-reassign
           if (s.from <= e.t && s.to > e.t) s.to = e.t;
+          openStatus.delete(`${e.s}:${s.id}`);
         });
         break;
       }

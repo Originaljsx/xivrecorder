@@ -4,7 +4,7 @@ import type { Object3D } from 'three';
 import { iconUrl } from '../xivGameData';
 import { getJob } from '../ccData';
 import { ArenaMap } from './arenaMap';
-import { ReplayModel, Terrain } from './replayModel';
+import { ELIXIR_ICON, PlayerIcon, ReplayModel, Terrain } from './replayModel';
 
 export type ViewOptions = {
   names: boolean;
@@ -14,6 +14,7 @@ export type ViewOptions = {
   follow: boolean;
   kits?: boolean;
   arena?: boolean;
+  statuses?: boolean;
 };
 
 export type ViewProps = {
@@ -51,7 +52,7 @@ export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
   const info = getJob(job);
   if (!info) return undefined;
   const known = icons.get(info.abbr);
-  if (known !== undefined) return known?.complete ? known : undefined;
+  if (known !== undefined) return known?.naturalWidth ? known : undefined;
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = onLoad;
@@ -61,25 +62,58 @@ export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
   return undefined;
 };
 
+const gameIcons = new Map<number, HTMLImageElement | null>();
+
 /** Undefined until loaded. */
-const gameIcon = (id: number) => {
-  let icon: HTMLImageElement | null | undefined;
-  return () => {
-    if (icon !== undefined) return icon?.complete ? icon : undefined;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onerror = () => {
-      icon = null;
-    };
-    img.src = iconUrl(id);
-    icon = img;
-    return undefined;
-  };
+export const gameIcon = (id: number) => {
+  const known = gameIcons.get(id);
+  if (known !== undefined) return known?.naturalWidth ? known : undefined;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onerror = () => gameIcons.set(id, null);
+  img.src = iconUrl(id);
+  gameIcons.set(id, img);
+  return undefined;
 };
 
-/** Standard-issue Elixir */
-export const kitIconImage = gameIcon(9582);
-export const miniIconImage = gameIcon(215581);
+export const kitIconImage = () => gameIcon(ELIXIR_ICON);
+
+const iconWidth = (img: HTMLImageElement, height: number) =>
+  (height * img.width) / img.height;
+
+export const iconRowWidth = (icons: PlayerIcon[], height: number) =>
+  icons.reduce((sum, { icon }) => {
+    const img = gameIcon(icon);
+    return img ? sum + iconWidth(img, height) + 1 : sum;
+  }, -1);
+
+/** Icons side by side with the seconds left on them. */
+export const drawIconRow = (
+  ctx: CanvasRenderingContext2D,
+  icons: PlayerIcon[],
+  left: number,
+  bottom: number,
+  height: number,
+) => {
+  let x = left;
+  ctx.font = `bold ${Math.round(height * 0.55)}px "Segoe UI", Tahoma, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = height * 0.15;
+  icons.forEach(({ icon, left: seconds }) => {
+    const img = gameIcon(icon);
+    if (!img) return;
+    const w = iconWidth(img, height);
+    const y = bottom - height * 0.2;
+    ctx.drawImage(img, x, bottom - height, w, height);
+    ctx.strokeStyle = '#000000';
+    ctx.strokeText(String(seconds), x + w / 2, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(seconds), x + w / 2, y);
+    x += w + 1;
+  });
+};
 
 export const shortNumber = (n: number) =>
   n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n);

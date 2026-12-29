@@ -20,12 +20,12 @@ import {
   firstEventAt,
   heatWaveAt,
   hoverSpots,
-  isCastingElixirAt,
-  isMiniAt,
+  PlayerIcon,
   kitCooldown,
   limitGaugeAt,
   newActorState,
   onSpot,
+  playerIconsAt,
   sampleActor,
   samplePosition,
   spansAt,
@@ -40,11 +40,12 @@ import {
   SHIELD,
   TRAIL_MS,
   ViewProps,
-  isGuard,
+  drawIconRow,
+  gameIcon,
+  iconRowWidth,
   jobIconImage,
   kitIconImage,
   limitGaugeColor,
-  miniIconImage,
   shortName,
   shortNumber,
 } from './replayDraw';
@@ -538,6 +539,12 @@ const Replay2D = (props: ViewProps) => {
           Number(states[b].dead) - Number(states[a].dead),
       );
       hits.current = [];
+      const rows: {
+        x: number;
+        y: number;
+        color: string;
+        icons: PlayerIcon[];
+      }[] = [];
       ctx.font = FONT;
       ctx.textAlign = 'center';
       order.forEach((i) => {
@@ -613,13 +620,6 @@ const Replay2D = (props: ViewProps) => {
             ctx.fillRect(x - bw / 2, y - R - 6, bw * gauge, 2);
           }
         } else {
-          if (spansAt(model.statuses[i], t).some((st) => isGuard(st.name))) {
-            ctx.beginPath();
-            ctx.arc(x, y, R + 4, 0, Math.PI * 2);
-            ctx.strokeStyle = '#bfe6ff';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-          }
           const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
           const by = y - R - 11 - extra;
@@ -643,13 +643,11 @@ const Replay2D = (props: ViewProps) => {
             bw * Math.min(1, s.mp / 10000),
             1.5,
           );
-          const elixir = isCastingElixirAt(model, i, t) && kitIconImage();
-          const mini =
-            (options.arena ?? true) && isMiniAt(model, i, t) && miniIconImage();
-          if (mini) ctx.drawImage(mini, x - (elixir ? 19 : 9), by - 27, 18, 24);
-          if (elixir) {
-            ctx.drawImage(elixir, mini ? x + 1 : x - 12, by - 27, 24, 24);
-          }
+          const icons = playerIconsAt(model, i, t, {
+            statuses: options.statuses ?? true,
+            arena: options.arena ?? true,
+          }).filter(({ icon: id }) => gameIcon(id));
+          if (icons.length) rows.push({ x, y: by - 3, color: a.color, icons });
         }
 
         let ty = y + R + 3;
@@ -680,7 +678,33 @@ const Replay2D = (props: ViewProps) => {
         ctx.globalAlpha = 1;
       });
 
+      // Drawn last so other players don't cover them. Rows that would overlap
+      // move up, lowest player first. In a crowd they'd end up too far away,
+      // so they stay and the list has to do.
+      const tall = Math.max(20, R * 1.6);
+      const placed: { left: number; right: number; y: number }[] = [];
+      rows
+        .sort((a, b) => b.y - a.y)
+        .forEach((row) => {
+          const width = iconRowWidth(row.icons, tall);
+          const left = row.x - width / 2;
+          const right = left + width;
+          let { y } = row;
+          placed
+            .filter((p) => p.left < right + 1 && p.right > left - 1)
+            .sort((a, b) => b.y - a.y)
+            .forEach((p) => {
+              if (Math.abs(p.y - y) < tall + 5) y = p.y - tall - 5;
+            });
+          if (row.y - y > 2.5 * (tall + 5)) y = row.y;
+          placed.push({ left, right, y });
+          ctx.fillStyle = row.color;
+          ctx.fillRect(left, y + 1, width, 2);
+          drawIconRow(ctx, row.icons, left, y, tall);
+        });
+
       // Damage and heal numbers
+      ctx.textAlign = 'center';
       ctx.font = 'bold 12px "Segoe UI", Tahoma, sans-serif';
       ctx.textBaseline = 'middle';
       numbers.forEach(([x, y, text, color, alpha]) => {
