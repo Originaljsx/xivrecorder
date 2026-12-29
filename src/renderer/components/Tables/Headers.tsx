@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { RendererVideo } from 'main/types';
 
-/** Icon-only header for the column that opens a match's CC Stats. */
 export const MatchStatsHeader = () => (
   <span className="inline-flex" title="CC Stats">
     <BarChart3 />

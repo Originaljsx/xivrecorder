@@ -1,8 +1,6 @@
 /**
- * Shield (barrier) stats, which neither the game's scoreboard nor PvpStats
- * record: how much shield each player handed out, how much of it actually
- * absorbed damage, and how much damage shields absorbed for them. Read from
- * the IINACT log; see src/main/CCLogShields.ts.
+ * Shield, mitigation and healing stats from the IINACT log. See
+ * src/main/CCLogShields.ts.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CCLogShieldStat, PvpStatsMatch } from 'main/types';
@@ -28,7 +26,7 @@ export const MITIGATION_NOTE =
   'only, not damage over time. Hits that Mesotes nullified count as what ' +
   'that action usually does.';
 
-/** The plugin's words for a match's own columns. */
+/** Same text as in the plugin. */
 export const COLUMN_TIPS = {
   given:
     'All barriers the player cast on anyone, including unused ones.\n\n' +
@@ -57,7 +55,7 @@ export const HEALING_REDUCED_NOTE =
   "Elixir and heals that come from damage dealt aren't reduced, so they " +
   "don't count.";
 
-/** Healing reduced per status, largest first. */
+/** Largest first. */
 export const healingReducedByOf = (
   stat: { healingReducedBy?: Record<string, number> } | undefined,
 ): [string, number][] =>
@@ -71,7 +69,7 @@ export const HEALING_RECUPERATE_NOTE =
   'Includes healing from Recuperate and Standard-issue Elixir, which every ' +
   'job has.';
 
-/** An on/off setting shared by every CC Stats view, kept between sessions. */
+/** On/off setting shared by all CC Stats views, saved in localStorage. */
 const flag = (key: string, fallback = true) => {
   const listeners = new Set<() => void>();
   let value = fallback;
@@ -101,22 +99,18 @@ const flag = (key: string, fallback = true) => {
   return { set, use };
 };
 
-/** Whether a match's scoreboard has the columns and options from the log. */
 const advancedFlag = flag('ccStats.advancedScoreboard');
 export const setAdvancedScoreboard = advancedFlag.set;
 export const useAdvancedScoreboard = advancedFlag.use;
 
-/** Whether the timeline has MP and Guard next to each knockout. */
 const resourcesFlag = flag('ccStats.showKnockoutResources');
 export const setShowKnockoutResources = resourcesFlag.set;
 export const useShowKnockoutResources = resourcesFlag.use;
 
-/** Whether Damage Mitigated counts what Guard prevented. */
 const guardFlag = flag('ccStats.mitigationCountsGuard');
 export const setMitigationCountsGuard = guardFlag.set;
 export const useMitigationCountsGuard = guardFlag.use;
 
-/** Whether Damage Dealt adds what the player's amplifications gave others. */
 const amplificationFlag = flag('ccStats.damageCountsAmplification', false);
 export const setDamageCountsAmplification = amplificationFlag.set;
 export const useDamageCountsAmplification = amplificationFlag.use;
@@ -128,7 +122,6 @@ export const AMPLIFICATION_NOTE =
   'totals stay the same. Direct hits only, no damage over time.\n\nHover ' +
   'Damage Dealt for a breakdown.';
 
-/** Whether Damage Dealt adds what enemy shields absorbed. */
 const shieldDamageFlag = flag('ccStats.damageCountsShields', false);
 export const setDamageCountsShields = shieldDamageFlag.set;
 export const useDamageCountsShields = shieldDamageFlag.use;
@@ -139,26 +132,25 @@ export const SHIELD_DAMAGE_NOTE =
   'game only gives as a whole percent of max HP.\n\nHover Damage Dealt for ' +
   'a breakdown.';
 
-/** What each amplification added to other players' damage, largest first. */
+/** Largest first. */
 export const amplifiedByOf = (
   stat: { amplifiedBy?: Record<string, number> } | undefined,
 ): [string, number][] =>
   Object.entries(stat?.amplifiedBy ?? {}).sort((a, b) => b[1] - a[1]);
 
-/** Whether HP Restored counts what Recuperate restored. */
 const recuperateFlag = flag('ccStats.healingCountsRecuperate');
 export const setHealingCountsRecuperate = recuperateFlag.set;
 export const useHealingCountsRecuperate = recuperateFlag.use;
 
-/** What to take off a player's HP Restored for the Recuperate setting. */
+/** Amount to subtract if the Recuperate setting is off. */
 export const recuperateOff = (
   stat: CCLogShieldStat | undefined,
   withRecuperate: boolean,
 ) => (withRecuperate ? 0 : (stat?.healedRecuperate ?? 0));
 
 /**
- * Where a player's HP Restored came from, largest first, with what the log
- * could not account for as "Other". `restored` is the scoreboard's number.
+ * Largest first. `restored` is from the scoreboard, and anything not in the log
+ * goes to "Other".
  */
 export const healedByOf = (
   stat: CCLogShieldStat | undefined,
@@ -178,7 +170,7 @@ export const healedByOf = (
   return by;
 };
 
-/** [name, effective, all] per heal that counts, most effective first. */
+/** [name, effective, all], most effective first. */
 export const effectiveHealingByOf = (
   stat: CCLogShieldStat | undefined,
   withRecuperate: boolean,
@@ -195,14 +187,13 @@ export const effectiveHealingByOf = (
     ])
     .sort((x, y) => y[1] - x[1]);
 
-/** A player's HP Restored without overheal. */
+/** Without overheal. */
 export const effectiveHealingOf = (
   stat: CCLogShieldStat | undefined,
   withRecuperate: boolean,
 ) =>
   effectiveHealingByOf(stat, withRecuperate).reduce((sum, [, v]) => sum + v, 0);
 
-/** A player's Damage Mitigated, with or without Guard. */
 export const mitigatedOf = (
   stat: CCLogShieldStat | undefined,
   withGuard: boolean,
@@ -211,7 +202,7 @@ export const mitigatedOf = (
   return withGuard ? all : Math.max(0, all - (stat?.mitigatedGuard ?? 0));
 };
 
-/** The same per status, largest first. */
+/** By status, largest first. */
 export const mitigatedByOf = (
   stat: CCLogShieldStat | undefined,
   withGuard: boolean,
@@ -225,10 +216,7 @@ const request = (m: PvpStatsMatch) =>
     ? { id: m.id, start: m.matchStart, end: m.matchEnd }
     : null;
 
-/**
- * Shield totals per match id, by character name (null = no IINACT log
- * covers the match). Undefined while loading.
- */
+/** By match id, null if no log covers it. Undefined while loading. */
 export const useLogShields = (
   matches: PvpStatsMatch[],
   enabled = true,
@@ -256,19 +244,17 @@ export const useLogShields = (
 };
 
 export type ShieldAgg = {
-  /** Matches covered by a log (whether or not the player shielded). */
+  /** Matches covered by a log. */
   matches: number;
   given: number;
   effective: number;
   absorbed: number;
   blocked: number;
-  /** Damage the player's mitigation prevented. */
   mitigated: number;
-  /** Of that, what Guard prevented. */
+  /** Part of `mitigated` from Guard. */
   mitigatedGuard: number;
-  /** HP restored without overheal. */
+  /** Without overheal. */
   healed: number;
-  /** The same without Recuperate and the Elixir. */
   healedNoRecuperate: number;
 };
 
@@ -284,7 +270,7 @@ export const newShieldAgg = (): ShieldAgg => ({
   healedNoRecuperate: 0,
 });
 
-/** Add one player's match; `stat` is undefined if they had no shields. */
+/** `stat` is undefined if they had no shields. */
 export const addShields = (a: ShieldAgg, stat?: CCLogShieldStat) => {
   a.matches += 1;
   if (!stat) return;
@@ -308,6 +294,6 @@ export const mitigatedPerMatch = (a: ShieldAgg, withGuard = true) =>
   per(withGuard ? a.mitigated : Math.max(0, a.mitigated - a.mitigatedGuard), a);
 export const effectiveHealingPerMatch = (a: ShieldAgg, withRecuperate = true) =>
   per(withRecuperate ? a.healed : a.healedNoRecuperate, a);
-/** Share of the shields a player cast that went on to absorb damage. */
+/** Share of shields given that absorbed damage. */
 export const shieldEfficiency = (a: ShieldAgg) =>
   a.given ? a.effective / a.given : NaN;

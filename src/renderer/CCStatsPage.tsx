@@ -1,7 +1,4 @@
-/**
- * "Crystalline Conflict Tracker" — port of PvpStats' CCTrackerWindow with
- * its Matches / Summary / Records / Jobs / Players / Credit tabs.
- */
+/** Port of PvpStats' CCTrackerWindow. */
 import React, {
   Dispatch,
   MutableRefObject,
@@ -139,10 +136,6 @@ const loadFilters = (): CCFilters => {
   return DEFAULT_FILTERS;
 };
 
-/* ------------------------------------------------------------------ */
-/* Small helpers                                                       */
-/* ------------------------------------------------------------------ */
-
 const Num = ({ children, color }: { children: ReactNode; color?: string }) => (
   <div className="im-num" style={{ color }}>
     {children}
@@ -271,9 +264,7 @@ const CCStatsPage = ({
     }
   };
 
-  /* ================================================================ */
-  /* Filters                                                          */
-  /* ================================================================ */
+  // Filters
 
   const jobOptions = [
     'All Jobs',
@@ -497,9 +488,7 @@ const CCStatsPage = ({
     </>
   );
 
-  /* ================================================================ */
-  /* Matches                                                          */
-  /* ================================================================ */
+  // Matches
 
   const matchColumns: ImColumn<PvpStatsMatch>[] = [
     {
@@ -708,9 +697,7 @@ const CCStatsPage = ({
     );
   };
 
-  /* ================================================================ */
-  /* Summary                                                          */
-  /* ================================================================ */
+  // Summary
 
   const summary = useMemo(
     () => (tab === 'Summary' ? computeSummary(filtered) : null),
@@ -982,9 +969,7 @@ const CCStatsPage = ({
     );
   };
 
-  /* ================================================================ */
-  /* Records                                                          */
-  /* ================================================================ */
+  // Records
 
   const records = useMemo(
     () => (tab === 'Records' ? computeRecords(filtered) : []),
@@ -1058,9 +1043,7 @@ const CCStatsPage = ({
     </div>
   );
 
-  /* ================================================================ */
-  /* Jobs / Players                                                   */
-  /* ================================================================ */
+  // Jobs / Players
 
   const [jobSrc, setJobSrc] = useState<StatSources>({
     local: true,
@@ -1075,8 +1058,8 @@ const CCStatsPage = ({
   const [minMatches, setMinMatches] = useState('1');
   const [playerSearch, setPlayerSearch] = useState('');
 
-  // MP / Guard at knockout from the IINACT log. The first load reads the
-  // logs for every match (cached by the main process afterwards).
+  // Slow on first load, since it reads the logs of every match. Cached after
+  // that.
   const logDeaths = useLogDeaths(matches, tab === 'Jobs' || tab === 'Players');
   const logShields = useLogShields(
     matches,
@@ -1671,9 +1654,7 @@ const CCStatsPage = ({
     </div>
   );
 
-  /* ================================================================ */
-  /* Credit                                                           */
-  /* ================================================================ */
+  // Credit
 
   const credit = useMemo(
     () => (tab === 'Credit' ? computeCredit(filtered) : []),
@@ -1747,9 +1728,7 @@ const CCStatsPage = ({
   );
 };
 
-/* ================================================================== */
-/* Credit graph (CrystallineConflictRankGraph)                         */
-/* ================================================================== */
+// Port of CrystallineConflictRankGraph.
 
 const TIER_BANDS: [number, number, string][] = [
   [-5700, -4800, 'rgba(138,120,84,0.2)'],

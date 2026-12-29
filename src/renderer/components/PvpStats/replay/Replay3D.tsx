@@ -1,8 +1,6 @@
 /**
- * 3D replay of a CC match. The floor is the arena's floor plan draped over
- * ground heights learned from the players' own movement, so ramps and
- * platforms show up without any game models. Drag to orbit, right-drag to
- * pan, wheel to zoom, click a player to select them.
+ * Without the arena model, the floor is the map draped over heights learned
+ * from player movement.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -59,13 +57,13 @@ import {
 const BG = 0x0d0e12;
 const MAX_SEGMENTS = 160;
 const TRAIL_POINTS = 21;
-/** Pawns are drawn larger than life so they read from across the arena. */
+/** Larger than life so they're visible from far away. */
 const PAWN_SCALE = 2.2;
 const LABEL_W = 256;
 const LABEL_H = 104;
-/** Label width as a fraction of the view height. */
+/** Fraction of the view height. */
 const LABEL_SIZE = 0.1;
-/** Height of the icons over a player's label, measured the same way. */
+/** Fraction of the view height. */
 const ICON_SIZE = 0.045;
 
 type Pawn = {
@@ -86,7 +84,7 @@ type Pawn = {
   color: THREE.Color;
 };
 
-/** Yalms of scenery kept above the highest ground a player stood on. */
+/** Yalms of scenery to keep above the highest point a player stood on. */
 const ROOF_HEADROOM = 7;
 
 const Replay3D = (props: ViewProps) => {
@@ -145,7 +143,7 @@ const Replay3D = (props: ViewProps) => {
     controls.minDistance = 6;
     controls.maxDistance = span * 2;
     const reset = (top: boolean) => {
-      // Far enough back that the whole arena fits the view's width.
+      // Fit the whole arena.
       const aspect = Math.max(
         0.5,
         wrap.clientWidth / Math.max(1, wrap.clientHeight),
@@ -170,14 +168,11 @@ const Replay3D = (props: ViewProps) => {
     reset(false);
     resetRef.current = reset;
 
-    /* ---------- floor ---------- */
+    // Floor
     if (scenery) {
-      // The real arena, read from the game files. It is shared between
-      // views, so it is only detached on cleanup, never disposed.
+      // Shared between views, so detach it on cleanup but don't dispose it.
       scene.add(scenery);
-      // Arenas with a ceiling (Archeia Harmonias, the Clockwork Castletown)
-      // would hide the fight, so nothing is drawn above the highest ground
-      // anyone stood on plus some headroom.
+      // Cut off the ceiling (Archeia Harmonias, Clockwork Castletown).
       renderer.localClippingEnabled = true;
       const cut = hideRoof
         ? [
@@ -196,8 +191,8 @@ const Replay3D = (props: ViewProps) => {
         materials.forEach((m) => {
           /* eslint-disable no-param-reassign */
           m.clippingPlanes = cut;
-          // With the top off the camera sits outside the hall, so walls are
-          // only drawn from the inside: the near one no longer blocks the view.
+          // Only draw walls from the inside, so the near one doesn't block the
+          // view.
           m.side = cut ? THREE.FrontSide : THREE.DoubleSide;
           m.needsUpdate = true;
           /* eslint-enable no-param-reassign */
@@ -229,7 +224,7 @@ const Replay3D = (props: ViewProps) => {
             uvs[k * 2 + 1] =
               1 - ((wy - arena.originY) * arena.scale) / arena.canvas.height;
           }
-          // Higher ground is lighter, so relief reads even from straight above.
+          // Lighter = higher.
           const shade = 0.85 + 0.9 * ((z - terrain.minZ) / zRange);
           colors[k * 3] = shade;
           colors[k * 3 + 1] = shade;
@@ -270,7 +265,7 @@ const Replay3D = (props: ViewProps) => {
         tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
         floorMat.map = tex;
         floorMat.alphaTest = 0.5;
-        // The plan is dark by design; lift it so lighting has something to shade.
+        // The map is too dark for lighting to show.
         floorMat.color.setScalar(2.2);
       }
       scene.add(new THREE.Mesh(floorGeo, floorMat));
@@ -287,7 +282,7 @@ const Replay3D = (props: ViewProps) => {
       disposables.push(grid.geometry, grid.material as THREE.Material);
     }
 
-    /* ---------- crystal ---------- */
+    // Crystal
     const crystalGeo = own(new THREE.OctahedronGeometry(1.7));
     const crystalMat = own(
       new THREE.MeshStandardMaterial({
@@ -316,7 +311,7 @@ const Replay3D = (props: ViewProps) => {
     crystalGroup.visible = false;
     scene.add(crystalGroup);
 
-    /* ---------- medicine kits and arena events ---------- */
+    // Medicine kits and arena events
     type Mark = {
       group: THREE.Group;
       mat: THREE.MeshStandardMaterial;
@@ -327,13 +322,12 @@ const Replay3D = (props: ViewProps) => {
         sprite: THREE.Sprite;
       };
     };
-    /** Where the label of someone 1.3 yalms in size sits. */
+    /** Label height for a radius of 1.3y. */
     const NPC_LABEL_Y = 3.6;
     const markGeo = own(new THREE.SphereGeometry(1, 18, 12));
     const discGeo = own(new THREE.CircleGeometry(1, 40));
     const castRingGeo = own(new THREE.RingGeometry(0.85, 1, 48));
     const squareGeo = own(new THREE.PlaneGeometry(2, 2));
-    /** A coloured shape on the ground at a spot, with an optional label. */
     const makeMark = (
       color: number,
       shape: 'ball' | 'disc' | 'ring' | 'pillar' | 'square',
@@ -364,7 +358,7 @@ const Replay3D = (props: ViewProps) => {
         mesh.scale.setScalar(size);
         mesh.position.y = 0.2;
       } else if (shape === 'pillar') {
-        // A tornado: tall and thin.
+        // Tornado
         mesh.scale.set(size, size * 3, size);
         mesh.position.y = size * 3;
       } else {
@@ -403,7 +397,7 @@ const Replay3D = (props: ViewProps) => {
       scene.add(group);
       return mark;
     };
-    /** `icon` is drawn in the middle, under the text, dimmed if `dim`. */
+    /** `icon` goes behind the text. */
     const setLabel = (
       mark: Mark,
       text: string,
@@ -455,7 +449,6 @@ const Replay3D = (props: ViewProps) => {
       SwiftOrb: [0x50d050, 'ball', 0.5, false],
       Gold: [0xf0d830, 'ball', 0.5, false],
       Cast: [0xe0453c, 'ring', 5, true],
-      // A square mat, and one flip of it.
       TrickFloor: [0xe8e0c8, 'square', TRICK_FLOOR_HALF, false],
       Flip: [0xe02020, 'square', TRICK_FLOOR_HALF, false],
     };
@@ -463,8 +456,7 @@ const Replay3D = (props: ViewProps) => {
       Yojimbo: 'Yojimbo',
       Onmyoji: 'Onmyoji',
     };
-    // A bomb's explosion: a line east-west and one north-south, right across
-    // the arena, and the small circle it lands on first.
+    // Bomb: landing circle, then a cross through the arena.
     const lineGeo = own(new THREE.PlaneGeometry(1, 1));
     const makeBlast = (x: number, y: number) => {
       const mat = own(
@@ -507,8 +499,7 @@ const Replay3D = (props: ViewProps) => {
       ];
       const mark = makeMark(color, shape, size, labelled);
       place(mark, m.x, m.y);
-      // Labels are stacked over whoever is casting: their name, then the cast,
-      // then the antlion's second one.
+      // Stack the labels: caster, cast, then the antlion's second cast.
       if (m.kind === 'Cast' && m.by && mark.label) {
         mark.label.sprite.position.y = NPC_LABEL_Y;
         mark.label.sprite.center.y = m.label === 'Devour' ? -2 : -1;
@@ -517,7 +508,7 @@ const Replay3D = (props: ViewProps) => {
         { m, mark, blast: m.kind === 'Bomb' ? makeBlast(m.x, m.y) : null },
       ];
     });
-    /** A flat ring that follows the ground, so ramps do not swallow it. */
+    /** Flat ring that follows the ground. */
     const drape = (x: number, y: number, inner: number, outer: number) => {
       const geo = own(
         new THREE.RingGeometry(
@@ -549,7 +540,7 @@ const Replay3D = (props: ViewProps) => {
           depthWrite: false,
         }),
       );
-    // What each cast will hit.
+    // Area of effect of casts.
     const ranges = (model.markers ?? [])
       .filter((m) => m.kind === 'Cast' && m.radius)
       .map((m) => {
@@ -564,7 +555,7 @@ const Replay3D = (props: ViewProps) => {
         scene.add(group);
         return { m, group };
       });
-    // Limit break, Seraph and turret circles: their size on the ground, with their name above.
+    // Limit break, Seraph and turret circles.
     const limitMarks = model.limitCircles.map((c) => {
       const color = new THREE.Color(c.color).getHex();
       const mark = makeMark(color, 'ring', 0.5, true, 1.4);
@@ -589,7 +580,7 @@ const Replay3D = (props: ViewProps) => {
       place(mark, c.x, c.y);
       return { c, mark };
     });
-    // A geyser in the middle of both sandpits, and its healing circles.
+    // Geysers in the middle of the sandpits, and their healing circles.
     const geysers = new THREE.Group();
     if (model.heatWaves?.length) {
       const [fill, edge] = [flatMat(0xe0453c, 0.5), flatMat(0xe0453c, 1)];
@@ -625,7 +616,7 @@ const Replay3D = (props: ViewProps) => {
         return { m, group, fill };
       });
 
-    /* ---------- players ---------- */
+    // Players
     const bodyGeo = own(new THREE.CapsuleGeometry(0.5, 0.9, 4, 12));
     const noseGeo = own(new THREE.ConeGeometry(0.3, 0.8, 10));
     const ringGeo = own(new THREE.RingGeometry(1.0, 1.25, 32));
@@ -693,7 +684,7 @@ const Replay3D = (props: ViewProps) => {
       label.position.y = 2.5;
       label.renderOrder = 10;
 
-      // Sit on top of the label, whatever the distance.
+      // On top of the label at any distance.
       const above = (mat: THREE.SpriteMaterial, width: number) => {
         const icon = new THREE.Sprite(mat);
         icon.scale.set(ICON_SIZE * width, ICON_SIZE, 1);
@@ -744,7 +735,7 @@ const Replay3D = (props: ViewProps) => {
       };
     });
 
-    /* ---------- action / target lines ---------- */
+    // Action and target lines
     const segGeo = own(new THREE.BufferGeometry());
     const segPos = new Float32Array(MAX_SEGMENTS * 6);
     const segCol = new Float32Array(MAX_SEGMENTS * 6);
@@ -848,7 +839,7 @@ const Replay3D = (props: ViewProps) => {
         ctx.strokeText('KO', LABEL_W / 2, 86);
         ctx.fillStyle = '#ff5a4d';
         ctx.fillText('KO', LABEL_W / 2, 86);
-        // The limit gauge is kept through a knockout.
+        // Limit gauge is kept on death.
         if (gauge !== undefined) {
           const bw = 170;
           const bx = (LABEL_W - bw) / 2;
@@ -881,7 +872,7 @@ const Replay3D = (props: ViewProps) => {
       p.labelTex.needsUpdate = true;
     };
 
-    /* ---------- frame loop ---------- */
+    // Frame loop
     const states: ActorState[] = [];
     const tmp = { x: 0, y: 0, z: 0, h: 0 };
     const followAt = new THREE.Vector3();
@@ -991,7 +982,6 @@ const Replay3D = (props: ViewProps) => {
           !s.dead && isCastingElixirAt(model, p.index, t) && kitIconImage();
         showIcon(p.mini, mini);
         showIcon(p.elixir, elixir);
-        // Side by side when they have both.
         p.mini.center.x = elixir ? 1.1 : 0.5;
         p.elixir.center.x = mini ? 0 : 0.5;
         const cast = s.dead ? undefined : spansAt(model.casts[p.index], t)[0];
@@ -1014,7 +1004,7 @@ const Replay3D = (props: ViewProps) => {
           let lastX = s.x;
           let lastY = s.y;
           let lastZ = s.z;
-          // Newest first, so a respawn jump just collapses the older points.
+          // Newest first, so respawns just collapse the older points.
           for (let i = 0; i < TRAIL_POINTS; i++) {
             const back = (i * TRAIL_MS) / (TRAIL_POINTS - 1);
             if (
@@ -1054,7 +1044,7 @@ const Replay3D = (props: ViewProps) => {
         }
       }
       segGeo.setDrawRange(0, seg * 2);
-      /* medicine kits: green while on the ground, a countdown while away */
+      // Medicine kits
       const showKits =
         (options.kits ?? true) && t >= model.start + KIT_SPAWN_MS;
       kitMarks.forEach(({ kit, mark }) => {
@@ -1064,7 +1054,6 @@ const Replay3D = (props: ViewProps) => {
         mark.mat.color.setHex(left > 0 ? 0x505050 : 0x46a03f);
         mark.mat.emissive.setHex(left > 0 ? 0x202020 : 0x46a03f);
         mark.mat.opacity = left > 0 ? 0.45 : 1;
-        // The elixir icon, with the seconds left over it while the kit is away.
         const icon = kitIconImage();
         setLabel(
           mark,
@@ -1074,11 +1063,11 @@ const Replay3D = (props: ViewProps) => {
         );
       });
 
-      /* arena events */
+      // Arena events
       const showArena = options.arena ?? true;
       geysers.visible = showArena && heatWaveAt(model, t) !== undefined;
       circles.forEach(({ m, group, fill }) => {
-        // Fills from the middle, then flashes as it heals.
+        // Fills up, then flashes on heal.
         const heals = m.end + GEYSER_HEAL_MS;
         group.visible =
           showArena && t >= m.start && t <= heals + GEYSER_FLASH_MS;
@@ -1107,8 +1096,7 @@ const Replay3D = (props: ViewProps) => {
           const fuse = m.start + BOMB_FUSE_MS - t;
           const impact = m.start + BOMB_IMPACT_MS - t;
           const on = showArena && t >= m.start;
-          // The circle is on the ground from the start; the lines are shown
-          // faintly from the start and stronger once the game shows them.
+          // Faint at first, stronger once the game shows the telegraph.
           blast.lines.visible = on && fuse > -600;
           if (fuse > BOMB_TELEGRAPH_MS) blast.mat.opacity = 0.12;
           else blast.mat.opacity = fuse > 0 ? 0.3 : 0.7;
@@ -1126,7 +1114,7 @@ const Replay3D = (props: ViewProps) => {
           return;
         }
         if (m.kind === 'Flip') {
-          // Purple before it flips, then red, fading out.
+          // Purple before the flip, then red.
           mark.group.visible = t <= m.end + 300;
           mark.mat.color.setHex(t < m.start ? 0xa030e0 : 0xe02020);
           const fade = Math.min(
@@ -1134,7 +1122,7 @@ const Replay3D = (props: ViewProps) => {
             Math.max(0, (m.end - t) / Math.max(1, m.end - m.start)),
           );
           mark.mat.opacity = t < m.start ? 0.7 : 0.15 + 0.75 * fade;
-          // Just above the mat it belongs to.
+          // Just above the mat.
           mark.group.position.y = heightAt(terrain, m.x, m.y) + 0.05;
           return;
         }
@@ -1155,7 +1143,7 @@ const Replay3D = (props: ViewProps) => {
         mark.group.visible = true;
         if (m.path) {
           const [px, py] = markerPosition(m, t);
-          // The automata wait off the field until their event.
+          // Hide until they start moving.
           if (NPC_TEXT[m.kind] && Math.hypot(px - m.x, py - m.y) < 3) {
             mark.group.visible = false;
             return;
@@ -1168,7 +1156,7 @@ const Replay3D = (props: ViewProps) => {
           setLabel(mark, String(Math.ceil(fuse / 1000)));
         } else if (m.kind === 'Feather') {
           const launch = m.start + FEATHER_MS - t;
-          // Older recordings only have where it first was.
+          // No path in older recordings.
           mark.group.visible = Boolean(m.path);
           if (launch <= 0 && m.holder) {
             setLabel(
@@ -1204,7 +1192,7 @@ const Replay3D = (props: ViewProps) => {
     };
     raf = requestAnimationFrame(frame);
 
-    /* ---------- picking ---------- */
+    // Picking
     const raycaster = new THREE.Raycaster();
     let down: { x: number; y: number } | null = null;
     const aim = (e: PointerEvent) => {
@@ -1234,7 +1222,6 @@ const Replay3D = (props: ViewProps) => {
         .reverse()
         .find((s) => {
           const h = heightAt(terrain, s.x, s.y);
-          // Dots float over the ground; the rest lies flat on it.
           if (!s.r) {
             return (
               raycaster.ray.distanceToPoint(hit.set(s.x, h + 1.6, s.y)) < 2
@@ -1255,7 +1242,7 @@ const Replay3D = (props: ViewProps) => {
       down = null;
       if (moved) return;
       aim(e);
-      // Pawns are small on screen, so pick with a generous radius.
+      // Players are small on screen, so use a generous radius.
       let best: number | null = null;
       let bestDist = 2.2 * PAWN_SCALE;
       pawns.forEach((p) => {

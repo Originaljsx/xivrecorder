@@ -7,10 +7,7 @@ import {
 } from '../main/util';
 import DiskClient from './DiskClient';
 
-/**
- * Keeps the storage folder under the configured size limit by deleting the
- * oldest unlocked recordings.
- */
+/** Deletes the oldest unlocked recordings to stay under the size limit. */
 export default class DiskSizeMonitor {
   private cfg = ConfigService.getInstance();
 
@@ -39,7 +36,6 @@ export default class DiskSizeMonitor {
     const bytesToFree = usage - maxStorageBytes * 0.95; // Remain slightly under the threshold.
 
     if (bytesToFree <= 0) {
-      // Avoid reading any metadata files if we don't need to.
       console.info('[DiskSizeMonitor] Under the limit, nothing to do');
       return;
     }
@@ -47,8 +43,8 @@ export default class DiskSizeMonitor {
     let bytesFreed = 0;
     const toDelete: FileInfo[] = [];
 
-    // Read the metadata one file at a time, oldest first, and only as far as
-    // we need to. Reading everything at once can hit the open file limit.
+    // One file at a time, since reading them all at once can hit the open file
+    // limit.
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
 
@@ -60,8 +56,8 @@ export default class DiskSizeMonitor {
           bytesFreed += file.size;
         }
       } catch (err) {
-        // Never delete a video just because we failed to read its metadata,
-        // it might be a transient error.
+        // Don't delete a video if its metadata can't be read, the error may be
+        // temporary.
         console.error(
           '[DiskSizeMonitor] Failed to get metadata for',
           file.name,

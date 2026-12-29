@@ -1,53 +1,37 @@
-/**
- * FFXIV-specific utility functions for log parsing.
- */
 
 import { ccTerritoryIds } from '../main/constants';
 
-/**
- * Check if an entity ID belongs to a player character.
- * Player entity IDs have the form 10xxxxxx.
- */
+/** Player ids look like 10xxxxxx. */
 export function isPlayerEntity(entityId: string): boolean {
   return entityId.length === 8 && entityId.startsWith('10');
 }
 
-/**
- * Check if an entity ID belongs to an enemy/NPC.
- * Enemy entity IDs have the form 40xxxxxx.
- */
+/** NPC ids look like 40xxxxxx. */
 export function isEnemyEntity(entityId: string): boolean {
   return entityId.length === 8 && entityId.startsWith('40');
 }
 
-/**
- * Check if a territory/zone ID corresponds to a Crystalline Conflict arena.
- */
 export function isCCTerritory(zoneId: number): boolean {
   return ccTerritoryIds.has(zoneId);
 }
 
-/** BNpcName row ID of the Tactical Crystal (language independent). */
+/** BNpcName id */
 export const TACTICAL_CRYSTAL_NAME_ID = 11350;
 
 /**
- * Check if an AddCombatant line describes the Tactical Crystal. Prefer the
- * npcNameId (stable across client languages) and fall back to the English
- * name for older logs / test fixtures.
+ * The name is only for older logs and test fixtures. npcNameId works in every
+ * client language.
  */
 export function isTacticalCrystal(npcNameId: number, name: string): boolean {
   return npcNameId === TACTICAL_CRYSTAL_NAME_ID || name === 'Tactical Crystal';
 }
 
-/** A 2D point on the arena floor (log X/Y; log Z is height). */
+/** X/Y in the log. Z is height. */
 export type Point2 = { x: number; y: number };
 
 /**
- * Result of splitting the players into their two spawn groups.
- *
- * Team IDs are relative: 1 is the local player's team, 2 is the enemy team.
- * The log has no signal for which side is Astra/Umbra, so we don't pretend
- * to know. PvpStatsLink can later relabel them with real team names.
+ * 1 is the local player's team, 2 the enemy team. The log doesn't say which one
+ * is Astra or Umbra, PvpStatsLink fills that in later.
  */
 export type SpawnTeams = {
   teamById: Map<string, number>;
@@ -71,16 +55,11 @@ function dist2(a: Point2, b: Point2): number {
 }
 
 /**
- * Split players into two teams by their spawn positions.
- *
- * In Crystalline Conflict both teams are confined to their own base until the
- * match commences, so at zone-in every player sits in one of two tight
- * clusters at opposite ends of the lane. We seed one cluster with the local
- * player and the other with the player furthest from them, then run a couple
- * of k-means passes to settle the centroids.
- *
- * Returns undefined if there's no local player position to anchor on or
- * fewer than two players.
+ * Splits players into teams by spawn position, since both teams are stuck in
+ * their base until the match starts.
+ * Two k-means passes, seeded with the local player and the player furthest from
+ * them.
+ * Undefined without a local player position or with fewer than two players.
  */
 export function assignTeamsBySpawn(
   positions: Map<string, Point2>,
@@ -90,7 +69,6 @@ export function assignTeamsBySpawn(
   const local = positions.get(localEntityId);
   if (!local || positions.size < 2) return undefined;
 
-  // Seed: local player vs furthest player.
   let enemySeed: Point2 | undefined;
   let bestDist = -1;
   positions.forEach((p, id) => {
@@ -112,7 +90,7 @@ export function assignTeamsBySpawn(
     const enemy: Point2[] = [];
 
     positions.forEach((p, id) => {
-      // Never let the local player drift to the enemy cluster.
+      // The local player always stays on their own team.
       const isFriendly =
         id === localEntityId ||
         dist2(p, friendlyCentroid) <= dist2(p, enemyCentroid);
@@ -128,9 +106,7 @@ export function assignTeamsBySpawn(
   return { teamById, friendlyCentroid, enemyCentroid };
 }
 
-/**
- * Assign a single late-arriving player to the nearest spawn centroid.
- */
+/** For players who join late. */
 export function teamForPosition(p: Point2, teams: SpawnTeams): number {
   return dist2(p, teams.friendlyCentroid) <= dist2(p, teams.enemyCentroid)
     ? 1
@@ -138,14 +114,8 @@ export function teamForPosition(p: Point2, teams: SpawnTeams): number {
 }
 
 /**
- * Project a crystal position onto the lane axis.
- *
- * The lane runs from the friendly spawn to the enemy spawn; the crystal
- * starts at the midpoint. Positive values mean the crystal has been pushed
- * towards the enemy goal (the local player's team is winning progress),
- * negative values mean the enemy has pushed it towards our goal.
- *
- * Returned in the same units as the arena coordinates.
+ * Crystal position along the line between the spawns, in arena units. 0 is the
+ * middle, positive is towards the enemy goal.
  */
 export function crystalProgressAlongLane(
   crystal: Point2,

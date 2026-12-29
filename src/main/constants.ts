@@ -102,31 +102,19 @@ export const ffxivJobs: Record<
   0x24: { abbreviation: 'BLU', name: 'Blue Mage', role: 'dps' },
 };
 
-/**
- * The XIV Recorder project page: help, bug reports and releases.
- */
 export const projectUrl = 'https://github.com/Originaljsx/xivrecorder';
 
-/**
- * The FFXIV game executable. Used to capture the game window and to capture
- * game audio only (per-application audio capture).
- */
+/** Also used for game-only audio capture. */
 export const ffxivExecutable = 'ffxiv_dx11.exe';
 
 /**
- * OBS window identifier string for the FFXIV game, used for per-application
- * audio capture. The format is "title:class:executable"; with executable
- * priority matching only the executable part matters, so this works even
- * before the game has been launched.
+ * OBS window string ("title:class:executable"). With executable priority only
+ * the last part has to match, so this works before the game is running.
  */
 export const ffxivAudioWindow = `FINAL FANTASY XIV:FFXIVGAME:${ffxivExecutable}`;
 
 /**
- * We record exactly six audio tracks. They are represented here as bit flags,
- * as used by OBS for a source's audio mixers. Track 1 is the track played back
- * in the app and by most video players, so it should normally contain the
- * full mix. The other tracks are useful for editing, e.g. putting the game
- * audio and your voice on separate tracks.
+ * OBS mixer bit flags for the six audio tracks. Most players only play track 1.
  */
 export const audioTrack1 = 1 << 0;
 export const audioTrack2 = 1 << 1;

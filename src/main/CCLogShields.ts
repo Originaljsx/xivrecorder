@@ -1,25 +1,18 @@
 /**
- * Shield (barrier) accounting for a Crystalline Conflict match, from the
- * IINACT network log. PvpStats has nothing on shields, and the game's own
- * scoreboard counts neither the shields a player hands out nor the damage
- * they soak.
+ * Tracks shields given and absorbed in a CC match, from the IINACT log.
+ * Neither PvpStats nor the scoreboard has this.
  *
- * What the log gives us:
- *  - Lines 37 and 38 carry each combatant's current shield as a whole
- *    percentage of max HP. A rise is a shield going up; a drop reported
- *    with a damaging action's result is damage absorbed from that action.
- *  - Damage numbers on action lines are what got *through* the shield, so
- *    absorbed damage can only be read from the shield level.
- *  - Line 26 says which barrier status went up on whom, and who cast it.
- *    That is who a rise is credited to. (Barriers are known from the game's
- *    status descriptions, see shieldStatuses.ts.)
- *  - A barrier that restores itself when broken (Sage's Haima) never shows
- *    a drop: the level is the same before and after. Its status being
- *    granted again with no cast behind it is what gives that away.
+ * - Lines 37 and 38 have each combatant's shield in whole percent of max HP.
+ * An increase is a new shield, a decrease on a damaging action's result is
+ * absorbed damage.
+ * - Damage on action lines is after shields.
+ * - Line 26 has the status and its caster, who gets the credit.
+ * - Haima restores itself when broken, so the percentage doesn't change. It's
+ *   detected
+ * by the status being granted again without a cast.
  *
- * The level is truncated to a whole percent, which is corrected for on
- * average, so a single shield can be off by up to half a percent of the
- * shielded player's max HP (roughly 300 HP) while totals stay unbiased.
+ * The percentage is truncated, so a single shield can be off by ~0.5% of max HP
+ * (~300 HP).
  */
 import { CCLogShieldStat } from './types';
 import SHIELD_STATUSES, { SHIELD_PRIORITY } from './shieldStatuses';
@@ -30,54 +23,48 @@ const rank = (status?: number) =>
 
 const START = '40000001';
 const END = '40000002';
-/** How far apart a shield status line and its level change can be. */
+/** Max time between the status line and the percentage changing. */
 const LINK_MS = 1500;
-/** How long an unexplained rise waits for its status line. */
+/** How long an increase waits for its status line. */
 const WAIT_MS = 800;
-/** How long a hit may wait for its result line before we stop expecting it. */
+/** How long a hit waits for its result line. */
 const HIT_MS = 3000;
 /**
- * Barriers that put themselves back up when broken, for as long as their
- * companion status has stacks: Sage's Haima (PvP). Only for these does the
- * status being granted again mean "it was just broken"; for any other
- * barrier (Eukrasian Diagnosis, say, which no action line announces) a new
- * grant is simply a fresh cast.
+ * Haima. A new grant without a cast means it broke. For other shields it's a
+ * fresh cast.
  */
 const SELF_RESTORING: ReadonlySet<number> = new Set([0xc26]);
 /**
- * Action -> the barrier its user gives up by using it. Tempera Grassa takes
- * Tempera Coat off the Pictomancer and shares a smaller barrier with the
- * party instead; what was left of the Coat is not absorbed damage.
+ * Action -> shield it removes. Tempera Grassa swaps out Tempera Coat, which
+ * shouldn't count as absorbed.
  */
 const REPLACES: ReadonlyMap<number, number> = new Map([[0x992c, 0x1012]]);
-/** How recent a cast must be to explain a status being granted. */
+/** Max time between a cast and its status. */
 const CAST_MS = 2500;
-/** A status that goes this close to its end ran out. */
+/** Shields with less than this left are treated as expired. */
 const EXPIRY_MS = 750;
 
 type Action = {
   src: string;
   name: string;
-  /** Targets this action damaged. */
   hit: Set<string>;
-  /** Combatant id -> statuses this action put on them. */
+  /** Combatant id -> statuses applied by this action. */
   statuses: Map<string, Set<number>>;
 };
 
 type Pool = {
   giver: string;
   label: string;
-  /** Barrier status, when known. */
   status?: number;
-  /** Shield left, in percent of the owner's max HP. */
+  /** Remaining, in percent of max HP. */
   pct: number;
-  /** Its size when last applied in full. */
+  /** Size when last applied. */
   size: number;
   t: number;
-  /** When its status runs out by itself. */
+  /** Expiry time. */
   ends?: number;
   removedAt?: number;
-  /** It ran out, so what was left of it absorbed nothing. */
+  /** Expired, so the rest wasn't absorbed. */
   expired?: boolean;
 };
 
@@ -98,23 +85,21 @@ type Actor = {
   maxHp: number;
   shield: number;
   pools: Pool[];
-  /** Sequence id -> time of damaging hits whose result line is still due. */
+  /** Sequence id -> time, for hits without a result line yet. */
   hits: Map<string, number>;
-  /** Barrier statuses recently granted. */
   gains: Gain[];
-  /** Status id -> the last action seen putting it on them. */
+  /** Status id -> last action that applied it. */
   casts: Map<number, { t: number; src: string; action: string; seq: string }>;
-  /** A rise with no status line yet; `from` is the fallback credit. */
+  /** Increase without a status line yet. `from` is the fallback caster. */
   rise?: { t: number; pct: number; from?: { src: string; name: string } };
-  /** A drop seen on a status line while a hit's result was still due. */
+  /** Decrease seen while a hit's result was still pending. */
   drop?: { t: number; pct: number };
-  /** A rise we already accounted for, expected on the next level report. */
+  /** Increase already counted, expected in the next percentage. */
   unseen?: { t: number; pct: number };
-  /** A barrier they just swapped for another one. */
+  /** Shield they just swapped out. */
   replaced?: { t: number; status: number };
-  /** What the last absorb took from which shields, in case that was wrong. */
+  /** Shields the last absorb was taken from, so it can be corrected. */
   takes?: { t: number; list: Take[] };
-  /** The last damage over time tick on them, and whose it was. */
   lastDot: number;
   lastDotFrom?: string;
 };
@@ -135,7 +120,7 @@ export default class ShieldTracker {
 
   private actions = new Map<string, Action>();
 
-  /** Pet or turret id -> the player it belongs to. */
+  /** Pet or turret id -> owner. */
   private owners = new Map<string, string>();
 
   private stats = new Map<string, CCLogShieldStat>();
@@ -148,10 +133,10 @@ export default class ShieldTracker {
 
   private now = 0;
 
-  /** Told of every bit of damage a shield soaked: owner id, HP, time. */
+  /** Called for all absorbed damage: owner id, HP, time. */
   public onAbsorbed?: (owner: string, hp: number, t: number) => void;
 
-  /** HP of shield seen going up / absorbed in total, for checking coverage. */
+  /** For checking coverage. */
   public totals = { up: 0, upCredited: 0, absorbed: 0, absorbedCredited: 0 };
 
   constructor(private matchStart: number) {}
@@ -191,7 +176,6 @@ export default class ShieldTracker {
     return (pct * a.maxHp) / 100;
   }
 
-  /** Record `pct` of shield going onto `owner` in `pool`. */
   private give(owner: Actor, pool: Pool, pct: number) {
     /* eslint-disable no-param-reassign */
     pool.pct += pct;
@@ -224,7 +208,7 @@ export default class ShieldTracker {
     return pool;
   }
 
-  /** Credit (or take back, with a negative `pct`) absorbed damage. */
+  /** Negative `pct` takes credit back. */
   private credit(owner: Actor, pool: Pool, pct: number) {
     const amount = ShieldTracker.hp(owner, pct);
     const s = pool.giver ? this.stat(pool.giver) : undefined;
@@ -237,10 +221,7 @@ export default class ShieldTracker {
     s.by[pool.label] = by;
   }
 
-  /**
-   * Take `pct` out of the owner's shields: those whose status just went
-   * away first (they were used up), then by the game's priority order.
-   */
+  /** Uses up shields whose status just ended first, then by priority. */
   private static consume(owner: Actor, pct: number, t: number): Take[] {
     const gone = (p: Pool) =>
       p.removedAt !== undefined && Math.abs(t - p.removedAt) < LINK_MS;
@@ -270,7 +251,7 @@ export default class ShieldTracker {
     );
   }
 
-  /** Take a fall of `pct` out of the shields that ran out; returns the rest. */
+  /** Takes `pct` from expired shields and returns the rest. */
   private static runOut(owner: Actor, pct: number) {
     let left = pct;
     owner.pools.forEach((p) => {
@@ -283,7 +264,6 @@ export default class ShieldTracker {
     return left;
   }
 
-  /** `pct` of the owner's shield absorbed damage, from `attacker` if known. */
   private absorbed(owner: Actor, pct: number, t: number, attacker?: string) {
     const total = ShieldTracker.hp(owner, pct);
     this.onAbsorbed?.(owner.id, total, t);
@@ -300,7 +280,7 @@ export default class ShieldTracker {
     owner.takes = { t, list };
   }
 
-  /** Settle anything that has waited long enough for more information. */
+  /** Handles anything that has waited long enough. */
   private settle(a: Actor, t: number, force = false) {
     /* eslint-disable no-param-reassign */
     if (a.rise && (force || t - a.rise.t > WAIT_MS)) {
@@ -309,7 +289,7 @@ export default class ShieldTracker {
       a.rise = undefined;
     }
     if (a.drop && (force || t - a.drop.t > HIT_MS)) {
-      // No hit claimed it: the shield ran out or was replaced.
+      // No hit claimed it, so it expired or was replaced.
       ShieldTracker.consume(a, a.drop.pct, a.drop.t);
       a.drop = undefined;
     }
@@ -321,7 +301,7 @@ export default class ShieldTracker {
     /* eslint-enable no-param-reassign */
   }
 
-  /** One use of a shield ability, however many players it shielded. */
+  /** Counts one use per cast, regardless of targets. */
   private countCast(giver: string, label: string, seq: string) {
     const key = `${giver}|${label}|${seq}`;
     if (this.castsSeen.has(key)) return;
@@ -361,16 +341,15 @@ export default class ShieldTracker {
     if (seq) a.hits.delete(seq);
 
     if (hitMe && a.drop) {
-      // The status line showed the shield gone before this hit's result did.
+      // The status line showed the shield gone before the hit's result did.
       this.absorbed(a, a.drop.pct, t, act!.src);
       a.drop = undefined;
     }
     if (f[9] === '' || f[9] === undefined) return;
     const raw = Number(f[9]);
     if (!Number.isFinite(raw)) return;
-    // The game truncates the percentage (a 16,000 shield on 60,000 max HP
-    // reads 26, not 27), so a non-zero reading is on average half a percent
-    // short. Without this every shield would be undercounted.
+    // The percentage is truncated (16,000 of 60,000 HP reads as 26), so it's
+    // 0.5 short on average.
     const now = raw > 0 ? raw + 0.5 : 0;
     let delta = now - a.shield;
     a.shield = now;
@@ -393,8 +372,8 @@ export default class ShieldTracker {
       } else if (a.rise) {
         a.rise.pct += delta;
       } else {
-        // Not a known barrier status (yet): fall back on the action whose
-        // result this is, if it put any status on them.
+        // Not a known shield status. Use the action that applied a status to
+        // them, if any.
         const from =
           act && act.statuses.get(id)?.size
             ? { src: act.src, name: act.name }
@@ -406,7 +385,7 @@ export default class ShieldTracker {
 
     let lost = -delta;
     if (a.replaced && t - a.replaced.t <= LINK_MS) {
-      // Given up, not absorbed.
+      // Swapped out, not absorbed.
       const { status } = a.replaced;
       a.replaced = undefined;
       a.pools.forEach((p) => {
@@ -415,7 +394,7 @@ export default class ShieldTracker {
         /* eslint-disable no-param-reassign */
         p.pct -= use;
         lost -= use;
-        // Whatever is left of it is rounding.
+        // Rounding.
         if (p.pct < 1) p.pct = 0;
         /* eslint-enable no-param-reassign */
       });
@@ -465,8 +444,7 @@ export default class ShieldTracker {
       !pool.removedAt &&
       !fromCast
     ) {
-      // Granted again with nothing casting it: the barrier was broken and
-      // restored itself between two level reports.
+      // Granted again without a cast: it broke and restored itself.
       const old = pool.pct;
       const hit = [...a.hits.keys()].pop();
       const attacker = hit ? this.actions.get(hit)?.src : undefined;
@@ -494,8 +472,7 @@ export default class ShieldTracker {
       if (expect > 0) a.unseen = { t, pct: expect };
       return;
     }
-    // No action line announced it (it rode along with another action), so
-    // each grant counts as one use.
+    // Applied by another action, so count each grant as a use.
     if (!fromCast && !SELF_RESTORING.has(status)) {
       this.countCast(src, g.name, `${f[7]}@${t}`);
     }
@@ -522,8 +499,8 @@ export default class ShieldTracker {
       }
       return;
     }
-    // If the absorb just before this was taken from other shields, it was
-    // really this one that got used up: move the credit over.
+    // The previous absorb was taken from the wrong shields, so move the credit
+    // here.
     if (pool.pct > 0.01 && a.takes && t - a.takes.t <= WAIT_MS) {
       a.takes.list.forEach((take) => {
         if (take.pool === pool || pool.pct <= 0.01) return;
@@ -540,8 +517,7 @@ export default class ShieldTracker {
   }
 
   add(f: string[], t: number) {
-    // Once the match is over nothing later (such as the next match starting
-    // inside the read window) may touch its totals.
+    // Ignore the next match if it starts inside the read window.
     if (this.ended) return;
     this.now = t;
     switch (f[0]) {
@@ -559,7 +535,7 @@ export default class ShieldTracker {
         break;
       case '33':
         if (f[3] === START) {
-          // Shields put up while waiting at the gates do not count.
+          // Shields from before the gates open don't count.
           this.stats.clear();
           this.castsSeen.clear();
           this.totals = {
@@ -570,7 +546,7 @@ export default class ShieldTracker {
           };
           this.counting = true;
         } else if (f[3] === END && t > this.matchStart - 20_000) {
-          // (An end before our start is the previous match finishing.)
+          // Ignore the end of the previous match.
           this.ended = true;
         }
         break;
@@ -583,7 +559,7 @@ export default class ShieldTracker {
       case '21':
       case '22': {
         if (f.length < 46) break;
-        // A pet's or turret's shields belong to its owner.
+        // Pets and turrets.
         const src = this.owners.get(f[2]) ?? f[2];
         const tgt = f[6];
         if (isPlayer(f[2])) this.actor(src, f[3]);
@@ -657,7 +633,7 @@ export default class ShieldTracker {
     }
   }
 
-  /** Per character name; empty if nobody had a shield. */
+  /** By character name. */
   result(): Record<string, CCLogShieldStat> {
     this.actors.forEach((a) => this.settle(a, this.now, true));
     const out: Record<string, CCLogShieldStat> = {};

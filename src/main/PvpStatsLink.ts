@@ -1,19 +1,11 @@
 /**
- * Links Crystalline Conflict recordings to matches tracked by the PvpStats
- * Dalamud plugin (https://github.com/wrath16/PvpStats).
- *
- * PvpStats reads the game's end-of-match packet and records detailed match
- * timelines (Limit Breaks, kills, crystal progress, map events, action
- * analytics). It stores everything in a LiteDB database under the Dalamud
- * plugin config folder. We can't read LiteDB from Node directly, so a small
- * bundled helper (tools/pvpstats-export) copies the database and dumps
- * matches or single timelines as JSON.
- *
- * A recording is matched to a PvpStats entry by the match start time (both
- * come from the same COMMENCE event) and the territory ID. When linked, the
- * recording's metadata gains a `pvpStats` scoreboard + timeline, its result
- * is replaced by PvpStats' authoritative one, and the combatants are
- * relabelled with real Astra (1) / Umbra (2) team IDs.
+ * Links CC recordings to matches from the PvpStats plugin
+ * (https://github.com/wrath16/PvpStats).
+ * PvpStats uses LiteDB, which Node can't read, so tools/pvpstats-export dumps
+ * it as JSON.
+ * Matches are found by start time and territory ID. Linking adds the scoreboard
+ * and timeline to the metadata and replaces the result and team IDs with
+ * PvpStats' own.
  */
 import { execFile } from 'child_process';
 import fs from 'fs';
@@ -35,22 +27,21 @@ import {
 } from './util';
 import { VideoCategory } from '../types/VideoCategory';
 
-/** How far apart the recording and PvpStats match start may be. */
+/** Max difference in start time. */
 export const MATCH_WINDOW_MS = 2 * 60 * 1000;
 
-/** Retry schedule after a recording is saved; PvpStats writes on match end. */
+/** PvpStats may not have written the match yet. */
 const RETRY_DELAYS_MS = [5_000, 20_000, 60_000, 180_000];
 
 export default class PvpStatsLink {
   private static instance: PvpStatsLink;
 
-  /** Videos with a link attempt in flight, keyed by video path. */
   private inFlight = new Set<string>();
 
-  /** Cached full match history (without heavy timelines) for the CC Stats view. */
+  /** For the CC Stats page, without timelines. */
   private cachedMatches: PvpStatsMatch[] | null = null;
 
-  /** Cached individual timelines, keyed by PvpStats TimelineId. */
+  /** By TimelineId. */
   private cachedTimelines = new Map<string, PvpStatsTimeline | null>();
 
   public static getInstance() {
@@ -61,10 +52,8 @@ export default class PvpStatsLink {
   }
 
   /**
-   * Where PvpStats keeps its database, if the plugin is installed. The fork
-   * PvP Tracker Plus keeps its own copy next to the official plugin's; when
-   * both exist, use whichever was written to most recently, since that is
-   * the one recording matches.
+   * The official plugin and PvP Tracker Plus each have their own database. Use
+   * the one written to last.
    */
   public databaseDir(): string | undefined {
     const root = path.join(
@@ -78,8 +67,7 @@ export default class PvpStatsLink {
       const dir = path.join(root, name);
       let mtime = -1;
 
-      // The database is written through a log file first, so either file
-      // changing means the plugin is active.
+      // Writes go to the log file first, so check both.
       for (const file of ['data.db', 'data-log.db']) {
         try {
           mtime = Math.max(mtime, fs.statSync(path.join(dir, file)).mtimeMs);
@@ -141,9 +129,6 @@ export default class PvpStatsLink {
     return true;
   }
 
-  /**
-   * Execute the bundled helper and read the JSON file it writes.
-   */
   private async runHelper<T>(args: string[]): Promise<T> {
     const out = path.join(
       app.getPath('temp'),
@@ -175,11 +160,6 @@ export default class PvpStatsLink {
     }
   }
 
-  /**
-   * Run the helper and return matches that started at or after `sinceMs`.
-   * When `includeTimelines` is true, full timeline & action data is attached
-   * to each match (used when linking/backfilling recordings).
-   */
   public async fetchMatches(
     sinceMs: number,
     includeTimelines = true,
@@ -194,9 +174,8 @@ export default class PvpStatsLink {
   }
 
   /**
-   * Fetch the full PvpStats CC match history (without heavy timelines) for
-   * the integrated CC Stats tracker page. Results are cached in memory until
-   * `forceRefresh` is requested or a new recording is linked.
+   * For the CC Stats page, without timelines. Cached until `forceRefresh` or a
+   * new recording is linked.
    */
   public async fetchAllMatches(forceRefresh = false): Promise<PvpStatsMatch[]> {
     if (!this.enabled()) return [];
@@ -217,9 +196,6 @@ export default class PvpStatsLink {
     }
   }
 
-  /**
-   * Fetch a single match's timeline on demand by its PvpStats `timelineId`.
-   */
   public async fetchTimeline(
     timelineId: string,
   ): Promise<PvpStatsTimeline | null> {
@@ -250,16 +226,10 @@ export default class PvpStatsLink {
     }
   }
 
-  /**
-   * Invalidate cached match list so the next CC Stats load picks up new matches.
-   */
   public clearCache(): void {
     this.cachedMatches = null;
   }
 
-  /**
-   * Pick the PvpStats match that corresponds to a recording, or undefined.
-   */
   public static correlate(
     metadata: Metadata,
     matches: PvpStatsMatch[],
@@ -292,25 +262,19 @@ export default class PvpStatsLink {
     return best;
   }
 
-  /**
-   * Whether a recording's metadata still needs linking or upgrading to get
-   * PvpStats timeline data (Limit Breaks, graphs, play-by-play, actions).
-   */
+  /** True if the PvpStats data or its timeline is missing. */
   public static needsLinkOrUpgrade(metadata: Metadata): boolean {
     if (metadata.category !== VideoCategory.CrystallineConflict) return false;
     if (!(metadata.date ?? metadata.start)) return false;
     if (!metadata.pvpStats) return true;
-    // Upgrade older linked videos that lack timeline data (unless we already
-    // know this match has no timeline in PvpStats via timelineId === null).
+    // Null means PvpStats has no timeline for this match.
     if (!metadata.pvpStats.timeline && metadata.pvpStats.timelineId !== null) {
       return true;
     }
     return false;
   }
 
-  /**
-   * Merge a PvpStats match into a recording's metadata. Returns a new object.
-   */
+  /** Returns a new object. */
   public static apply(metadata: Metadata, match: PvpStatsMatch): Metadata {
     const teamIdFor = new Map<string, number>();
     for (const [teamName, team] of Object.entries(match.teams)) {
@@ -343,9 +307,6 @@ export default class PvpStatsLink {
     return updated;
   }
 
-  /**
-   * Link one freshly saved recording, retrying while PvpStats catches up.
-   */
   public async linkVideo(videoPath: string, attempt = 0): Promise<boolean> {
     if (!this.enabled()) return false;
     if (attempt === 0 && this.inFlight.has(videoPath)) return false;
@@ -404,10 +365,7 @@ export default class PvpStatsLink {
     }
   }
 
-  /**
-   * Link every CC recording on disk that has no scoreboard or is missing
-   * PvpStats timeline data yet. One helper run covers all of them.
-   */
+  /** Uses a single helper run for all of them. */
   public async linkAllUnlinked(): Promise<number> {
     console.info(
       '[PvpStatsLink] Checking for CC recordings to backfill/upgrade',
@@ -428,7 +386,7 @@ export default class PvpStatsLink {
           if (!PvpStatsLink.needsLinkOrUpgrade(metadata)) continue;
           pending.push({ videoPath: video.name, metadata });
         } catch {
-          // Metadata missing or unreadable; skip.
+          // Missing or unreadable metadata.
         }
       }
 

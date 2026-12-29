@@ -81,7 +81,7 @@ describe('ffxivutils', () => {
   });
 
   describe('assignTeamsBySpawn', () => {
-    // Spawns from the real Cloud Nine fixture: two diagonal clusters.
+    // From the Cloud Nine fixture.
     const positions = new Map<string, Point2>([
       ['1032524C', { x: 92.33, y: -88.18 }],
       ['103199CA', { x: 89.15, y: -88.81 }],

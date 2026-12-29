@@ -1,7 +1,3 @@
-/**
- * Represents an FFXIV combatant parsed from IINACT AddCombatant (type 03)
- * log lines.
- */
 import { RawCombatant } from './types';
 
 export default class Combatant {
@@ -11,7 +7,7 @@ export default class Combatant {
   private _level?: number;
   private _worldName?: string;
   private _teamId?: number;
-  /** Arena X/Y at the time the combatant was added (transient, not persisted). */
+  /** Arena X/Y when added. Not saved. */
   private _spawnX?: number;
   private _spawnY?: number;
 
@@ -83,9 +79,6 @@ export default class Combatant {
     this._spawnY = value;
   }
 
-  /**
-   * Whether this combatant has enough data to be meaningful.
-   */
   isFullyDefined(): boolean {
     return (
       this._name !== undefined &&
@@ -94,9 +87,6 @@ export default class Combatant {
     );
   }
 
-  /**
-   * Serialize to a plain object for metadata storage.
-   */
   getRaw(): RawCombatant {
     const raw: RawCombatant = { _entityId: this._entityId };
     if (this._name !== undefined) raw._name = this._name;

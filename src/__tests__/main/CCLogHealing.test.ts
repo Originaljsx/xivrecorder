@@ -8,7 +8,7 @@ const PET = ['40000020', 'Seraph'];
 
 const hex = (n: number) => n.toString(16).toUpperCase();
 const heal = (n: number) => ['4', `${hex(n).padStart(4, '0')}0000`];
-/** A heal that goes back to whoever used the action. */
+/** Heals the caster instead of the target. */
 const healBack = (n: number) => ['4', `${hex(n).padStart(4, '0')}8000`];
 const dmg = (n: number) => ['750003', `${hex(n).padStart(4, '0')}0000`];
 
@@ -49,7 +49,7 @@ const lose = (status: number, name: string, src: string[], tgt: string[]) => [
   tgt[1],
   '00',
 ];
-/** A heal tick on `tgt`; status 0 is the shared tick. */
+/** Status 0 is the shared tick. */
 const tick = (tgt: string[], status: number, amount: number, src = tgt) => {
   const f = Array(20).fill('');
   f[0] = '24';
@@ -151,7 +151,6 @@ describe('HealTracker', () => {
   });
 
   describe('without overheal', () => {
-    /** An action with the HP both sides had when it landed. */
     const at = (f: string[], seq: number, hp: number, maxHp: number) => {
       f[24] = String(hp);
       f[25] = String(maxHp);
@@ -269,12 +268,12 @@ describe('HealTracker', () => {
 
     it('keeps the reductions a heal over time was applied under', () => {
       const t = tracker();
-      // Applied clean, then the target is debuffed: ticks are not cut.
+      // Debuffed after the HoT was applied, so ticks aren't reduced.
       t.add(gain(2038, 'Temperance', B, B), S + 1000);
       t.add(gain(3090, 'Biolytic', A, B, '12.00'), S + 2000);
       t.add(tick(B, 0, 4000), S + 3000);
       expect(t.healed()['Alice Aa']).toBeUndefined();
-      // Applied under the debuff: ticks stay cut after it is gone.
+      // Applied while debuffed, so ticks stay reduced.
       t.add(gain(2038, 'Temperance', B, B), S + 4000);
       t.add(lose(3090, 'Biolytic', A, B), S + 5000);
       t.add(tick(B, 0, 3400), S + 6000);

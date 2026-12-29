@@ -64,7 +64,6 @@ const VideoBaseControls: FC<IProps> = (props: IProps) => {
   const highRes = isHighRes(config.obsOutputResolution);
   const [encoders, setEncoders] = useState<Encoder[]>([]);
 
-  // Whether the app was launched with hardware rendering enabled.
   const [hardwareAcceleration, setHardwareAcceleration] = useState(true);
 
   useEffect(() => {
@@ -393,9 +392,8 @@ const VideoBaseControls: FC<IProps> = (props: IProps) => {
   };
 
   const getHardwareAccelerationWarning = () => {
-    // H.265 and AV1 videos can only be played back in the app with hardware
-    // rendering. Warn if the app was launched without it, or the user has
-    // just disabled it (which will apply on next launch).
+    // H.265 and AV1 need hardware rendering to play in the app. Warn if it's
+    // off now or will be after a restart.
     const advancedCodec = [
       ESupportedEncoders.AMD_H265,
       ESupportedEncoders.AMD_AV1,

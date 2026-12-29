@@ -39,7 +39,6 @@ export default function TagDialog(props: IProps) {
       const state = [...prev];
 
       state.forEach((rv) => {
-        // A video is uniquely identified by its name.
         const match = videos.find((v) => v.videoName === rv.videoName);
 
         if (match) {

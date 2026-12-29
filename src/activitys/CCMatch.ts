@@ -1,6 +1,3 @@
-/**
- * Crystalline Conflict match activity.
- */
 import Activity from './Activity';
 import { Metadata } from '../main/types';
 import { VideoCategory } from '../types/VideoCategory';
@@ -9,14 +6,14 @@ import { ccTerritories, ccCustomIds } from '../main/constants';
 export default class CCMatch extends Activity {
   private _zoneName: string;
 
-  /** How the result was derived: crystal | team-result-unresolved | unknown. */
+  /** crystal | team-result-unresolved | unknown */
   public resultSource = 'unknown';
 
   constructor(startDate: Date, zoneId: number) {
     super(startDate, VideoCategory.CrystallineConflict);
     this._zoneID = zoneId;
     this._zoneName = ccTerritories[zoneId] || 'Unknown Arena';
-    // Overrun captures the results screen after the match ends.
+    // To capture the results screen.
     this._overrun = 6;
   }
 
@@ -24,9 +21,6 @@ export default class CCMatch extends Activity {
     return this._zoneName;
   }
 
-  /**
-   * Whether this is a custom match (vs ranked/casual).
-   */
   get isCustom(): boolean {
     return this._zoneID !== undefined && ccCustomIds.has(this._zoneID);
   }

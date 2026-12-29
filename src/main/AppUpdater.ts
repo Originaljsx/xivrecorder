@@ -44,7 +44,7 @@ export default class AppUpdater {
       () => {
         this.periodicallyCheckUpdate();
       },
-      1000 * 60 * 60, // Check every hour.
+      1000 * 60 * 60, // 1 hour
     );
   }
 }

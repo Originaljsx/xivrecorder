@@ -1,11 +1,7 @@
 /**
- * Real arena scenery for the 3D match replay.
- *
- * The bundled helper (tools/arena-export) reads a zone's terrain and placed
- * models out of the player's own FFXIV install and writes them as one binary
- * glTF. That is slow the first time (tens of seconds), so the result is kept
- * in the app's data folder per zone. Nothing from the game is shipped with
- * the app.
+ * Arena models for the 3D replay. tools/arena-export reads them from the user's
+ * own FFXIV install and writes a .glb. Takes tens of seconds, so it's cached
+ * per zone.
  */
 import { execFile } from 'child_process';
 import fs from 'fs';
@@ -13,7 +9,7 @@ import path from 'path';
 import { app } from 'electron';
 import { getAssetPath } from './util';
 
-/** Bump when the helper's output changes, to rebuild cached arenas. */
+/** Bump to rebuild cached arenas. */
 const FORMAT = 1;
 const TIMEOUT_MS = 10 * 60_000;
 
@@ -39,7 +35,7 @@ export default class ArenaModels {
     );
   }
 
-  /** The game's sqpack folder, from XIVLauncher's settings or the usual spots. */
+  /** From XIVLauncher's settings or the default paths. */
   private static sqpackDir(): string | undefined {
     const candidates: string[] = [];
     try {
@@ -123,7 +119,7 @@ export default class ArenaModels {
     }
   }
 
-  /** The zone's scenery as a .glb, or null if it cannot be built here. */
+  /** Null if it can't be built on this PC. */
   public get(zone: number): Promise<Uint8Array | null> {
     if (!Number.isInteger(zone) || zone <= 0) return Promise.resolve(null);
     let p = this.running.get(zone);

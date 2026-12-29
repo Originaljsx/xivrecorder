@@ -1,10 +1,6 @@
 /**
- * Watches IINACT network log files for new lines.
- *
- * IINACT writes one log file per day to ~/Documents/IINACT/ with the
- * naming pattern Network_[version]_[YYYYMMDD].log. This watcher detects
- * the newest log file, reads new bytes as they're appended, parses them
- * into ACTLogLine objects, and emits events keyed by line type.
+ * Watches the newest IINACT log (Network_[version]_[YYYYMMDD].log, one per day)
+ * and emits new lines by type.
  */
 import { EventEmitter } from 'events';
 import fs, { watch, FSWatcher } from 'fs';
@@ -39,13 +35,9 @@ export default class IINACTLogWatcher extends EventEmitter {
     this.logDir = logDir;
   }
 
-  /**
-   * Start watching the IINACT log directory.
-   */
   public async watch() {
     await this.getLogDirectoryState();
 
-    // Identify the newest log file as current
     this.current = this.findNewestLogFile();
 
     const fileCount = Object.keys(this.state).length;
@@ -53,10 +45,10 @@ export default class IINACTLogWatcher extends EventEmitter {
       `[IINACTLogWatcher] Watching ${this.logDir} (${fileCount} log files, current: ${this.current || 'none'}, polling every 1000ms)`,
     );
 
-    // Primary: poll every 1s (reliable on all systems including OneDrive)
+    // fs.watch isn't reliable everywhere (e.g. OneDrive), so poll every second.
     this.pollTimer = setInterval(() => this.pollCurrentFile(), 1000);
 
-    // Bonus: fs.watch for lower-latency detection when it works
+    // Lower latency when it works.
     try {
       this.watcher = watch(this.logDir);
 
@@ -80,9 +72,6 @@ export default class IINACTLogWatcher extends EventEmitter {
     }
   }
 
-  /**
-   * Stop watching.
-   */
   public async unwatch() {
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
@@ -100,10 +89,7 @@ export default class IINACTLogWatcher extends EventEmitter {
     }
   }
 
-  /**
-   * Read all existing Network_*.log files and record their sizes so we
-   * only process new bytes going forward.
-   */
+  /** Start at the current sizes, so only new lines are read. */
   private async getLogDirectoryState() {
     let files: string[];
 
@@ -128,14 +114,12 @@ export default class IINACTLogWatcher extends EventEmitter {
         const stat = await fs.promises.stat(fullPath);
         this.state[fullPath] = { name: fullPath, size: stat.size };
       } catch {
-        // File may have been deleted between readdir and stat.
+        // Deleted between readdir and stat.
       }
     }
   }
 
-  /**
-   * Find the newest Network_*.log file by name (they sort chronologically).
-   */
+  /** The names sort chronologically. */
   private findNewestLogFile(): string {
     const paths = Object.keys(this.state).sort();
     if (paths.length === 0) return '';
@@ -143,12 +127,9 @@ export default class IINACTLogWatcher extends EventEmitter {
     return path.basename(newest);
   }
 
-  /**
-   * Poll the current log file for new bytes. Also checks for new/rotated files.
-   */
   private async pollCurrentFile() {
     try {
-      // Check for new log files (rotation at midnight)
+      // IINACT starts a new file at midnight.
       const files = await fs.promises.readdir(this.logDir);
       const logFiles = files
         .filter((f) => f.startsWith('Network_') && f.endsWith('.log'))
@@ -159,7 +140,6 @@ export default class IINACTLogWatcher extends EventEmitter {
         if (newest !== this.current) {
           console.info('[IINACTLogWatcher] New active log file:', newest);
           this.current = newest;
-          // Initialize state for new file
           const fullPath = path.join(this.logDir, newest);
           if (!this.state[fullPath]) {
             this.state[fullPath] = { name: fullPath, size: 0 };
@@ -188,9 +168,6 @@ export default class IINACTLogWatcher extends EventEmitter {
     }
   }
 
-  /**
-   * Read new bytes from a log file and parse them into lines.
-   */
   private async process(file: string) {
     const fullPath = path.join(this.logDir, file);
 
@@ -209,8 +186,8 @@ export default class IINACTLogWatcher extends EventEmitter {
 
     if (bytesToRead < 1) return;
 
-    // Only advance past complete lines. If IINACT has flushed part of a line,
-    // the remainder is picked up (and parsed whole) on the next read.
+    // IINACT may have written half a line, so only go up to the last complete
+    // one.
     const consumed = await this.parseFileChunk(
       fullPath,
       bytesToRead,
@@ -220,10 +197,7 @@ export default class IINACTLogWatcher extends EventEmitter {
     this.state[fullPath] = { name: fullPath, size: startPosition + consumed };
   }
 
-  /**
-   * Read a chunk of bytes from a file and emit parsed log lines. Returns the
-   * number of bytes consumed, which excludes any trailing partial line.
-   */
+  /** Returns the number of bytes read, without a partial last line. */
   private async parseFileChunk(
     file: string,
     bytes: number,
@@ -247,12 +221,11 @@ export default class IINACTLogWatcher extends EventEmitter {
       await close(handle);
     }
 
-    // Split on the last newline byte, this also avoids ever splitting a
-    // multi-byte UTF-8 character (player names, zone names) in half.
+    // Splitting on the newline byte also avoids cutting a UTF-8 character in
+    // half.
     const lastNewline = buffer.lastIndexOf(0x0a);
 
     if (lastNewline === -1) {
-      // No complete line yet, wait for more data.
       return 0;
     }
 
@@ -273,9 +246,6 @@ export default class IINACTLogWatcher extends EventEmitter {
     return consumed;
   }
 
-  /**
-   * Parse a raw line string and emit it as a typed event.
-   */
   public handleLogLine(line: string) {
     try {
       const logLine = new ACTLogLine(line);
@@ -289,7 +259,7 @@ export default class IINACTLogWatcher extends EventEmitter {
         console.info(`[IINACTLogWatcher] ${this.linesRead} lines processed`);
       }
     } catch (e) {
-      // Skip malformed lines silently.
+      // Malformed line.
     }
   }
 

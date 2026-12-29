@@ -1,30 +1,18 @@
 /**
- * Two things read from a Crystalline Conflict match's IINACT log that
- * PvpStats does not keep: the damage each player's mitigation prevented, and
- * the defensive cooldowns and crowd control used, for the timeline.
+ * Mitigation, amplification, defensives and crowd control in a CC match, from
+ * the IINACT log.
+ * Keep in sync with MitigationData.cs, AmplificationData.cs and
+ * KeyActionData.cs in the plugin.
  *
- * The same rules run inside the PvP Tracker Plus plugin (MitigationData.cs
- * and KeyActionData.cs there); keep the two in step.
+ * Mitigation: the log has the damage after reductions, so unmitigated damage is
+ * D / ((1 - r1)(1 - r2)...). The difference is split between the statuses by
+ * log weight and credited to whoever applied them. Hits nullified by Mesotes
+ * have no damage, so they use the typical amount (typicalDamage.ts).
  *
- * Mitigation: the log only has the damage that got through. Reductions
- * multiply, so with reductions r1, r2... in play a hit of D would have been
- * D / ((1 - r1)(1 - r2)...) without them. The difference is what was
- * prevented, shared between the statuses by their log weight and credited
- * to whoever applied each one. The reductions are the tooltip values, and
- * were checked against a few hundred logged matches: the same action's
- * damage with and without each status differs by exactly that much.
+ * Amplification: the same with D / ((1 + b1)(1 + b2)...), skipping the
+ * attacker's own.
  *
- * A hit that Mesotes nullified outright has no damage number to scale up.
- * The log marks such hits, so each one counts as what that action usually
- * does (typicalDamage.ts) and goes to whoever put Mesotes up.
- *
- * Amplification is the same sum the other way round: with bonuses b1, b2...
- * in play a hit of D would have been D / ((1 + b1)(1 + b2)...) without
- * them, and the difference goes to whoever applied each one. What the
- * attacker's own amplifications added is theirs already and is left out.
- * The bonuses were checked against the logs the same way.
- *
- * Not covered: damage over time.
+ * Values are from the tooltips, checked against logs. DoTs aren't covered.
  */
 import { CCLogActions } from './types';
 import TYPICAL_DAMAGE from './typicalDamage';
@@ -33,27 +21,26 @@ const START = '40000001';
 const END = '40000002';
 
 type Mitigation = {
-  /** Share of damage removed (per stack when `perStack`). */
+  /** Reduction, per stack if `perStack`. */
   r: number;
-  /** Sits on the attacker and lowers the damage they deal. */
+  /** Debuff on the attacker. */
   onAttacker?: boolean;
-  /** Only for hits between the holder and whoever applied it. */
+  /** Only between the holder and whoever applied it. */
   sourceOnly?: boolean;
   perStack?: boolean;
 };
 
 export const GUARD_STATUS = 3054;
-/** Guard while Shield Smite or Chain Stratagem has halved it. */
+/** After Shield Smite or Chain Stratagem. */
 export const GUARD_HALVED = 3673;
 /**
- * A hit this large on a guarding player ignored Guard (Enchanted Riposte,
- * Seiton Tenchu and so on): at 99% off, nothing that respects Guard gets
- * near it.
+ * Anything above this on a guarding player ignored Guard (Enchanted Riposte,
+ * Seiton Tenchu etc.).
  */
 const GUARD_IGNORED_ABOVE = 1200;
 
 export const MITIGATION: Readonly<Record<number, Mitigation>> = {
-  // Damage taken down, on the player being hit.
+  // On the target.
   [GUARD_STATUS]: { r: 0.99 },
   [GUARD_HALVED]: { r: 0.5 },
   2282: { r: 0.08 }, // Embolden
@@ -76,7 +63,7 @@ export const MITIGATION: Readonly<Record<number, Mitigation>> = {
   3210: { r: 0.33 }, // Phalanx
   3162: { r: 0.25 }, // Honing Dance
   3052: { r: 0.25 }, // Relentless Rush
-  // Damage dealt down, on the attacker.
+  // On the attacker.
   3106: { r: 0.1, onAttacker: true, perStack: true }, // Celestial Tide
   3179: { r: 0.5, onAttacker: true, sourceOnly: true }, // Horrid Roar
   4333: { r: 0.33, onAttacker: true }, // Lethargy
@@ -86,15 +73,15 @@ export const MITIGATION: Readonly<Record<number, Mitigation>> = {
 };
 
 type Amplification = {
-  /** Extra damage as a share (per stack when `perStack`). */
+  /** Extra damage, per stack if `perStack`. */
   b: number;
-  /** A buff on the attacker; otherwise a debuff on the player being hit. */
+  /** Buff on the attacker, otherwise debuff on the target. */
   onAttacker?: boolean;
   perStack?: boolean;
 };
 
 export const AMPLIFICATION: Readonly<Record<number, Amplification>> = {
-  // Damage taken up, on the player being hit.
+  // On the target.
   3053: { b: 0.05, perStack: true }, // Relentless Shrapnel
   3154: { b: 0.2 }, // Chain Saw
   3085: { b: 0.2 }, // Miracle of Nature
@@ -105,7 +92,7 @@ export const AMPLIFICATION: Readonly<Record<number, Amplification>> = {
   3113: { b: 0.1 }, // Toxikon
   4303: { b: 0.1 }, // Dokumori
   4111: { b: 0.1 }, // Clawed Muse
-  // Damage dealt up, on the attacker.
+  // On the attacker.
   3105: { b: 0.1, onAttacker: true, perStack: true }, // Celestial River
   3145: { b: 0.1, onAttacker: true }, // Heroes' Fantasia (Final Fantasia)
   3139: { b: 0.05, onAttacker: true }, // Frontline March
@@ -115,35 +102,28 @@ export const AMPLIFICATION: Readonly<Record<number, Amplification>> = {
   2022: { b: 0.1, onAttacker: true }, // Saber Dance
 };
 
-/**
- * Statuses that nullify hits outright instead of reducing them. Mesotes
- * (Sage's limit break) does it for allies in the circle against enemies who
- * are not under its Lype.
- */
+/** Invulnerabilities. Mesotes only works against enemies without Lype. */
 export const NULLIFYING: ReadonlySet<number> = new Set([
   3119, // Mesotes
 ]);
 
 export enum KeyActionKind {
   Defensive = 0,
-  /** Stun, silence, deep freeze, transformation, forced movement. */
+  /** Stun, silence, deep freeze, transformation, knockback */
   CrowdControl = 1,
-  /** Bind and heavy. */
   Hinder = 2,
   Guard = 3,
-  /** Shield Smite or Chain Stratagem halving an enemy's Guard. */
+  /** Shield Smite or Chain Stratagem on Guard */
   GuardCrack = 4,
-  /** A debuff that raises the damage an enemy takes. */
+  /** Damage taken debuff on an enemy */
   Vulnerability = 5,
-  /** Raises the damage allies deal. (6 is the plugin's medicine kits.) */
+  /** Damage buff on allies. 6 is medicine kits in the plugin. */
   Amplification = 7,
 }
 
 /**
- * Debuffs that raise damage taken: any action that lands one on an enemy
- * goes on the timeline. Miracle of Nature does too but is crowd control
- * first, and Relentless Shrapnel comes from a limit break, which the
- * timeline already has.
+ * Damage taken debuffs. Miracle of Nature is left out since it's crowd control,
+ * and Relentless Shrapnel since it's from a limit break.
  */
 const VULNERABILITIES: ReadonlySet<number> = new Set([
   3154, // Chain Saw
@@ -156,23 +136,19 @@ const VULNERABILITIES: ReadonlySet<number> = new Set([
   4111, // Clawed Muse
 ]);
 
-/**
- * Used on an enemy in Guard these halve it, and do not apply their usual
- * effect.
- */
+/** These halve Guard instead of applying their usual effect. */
 const GUARD_CRACK_ACTIONS: ReadonlySet<number> = new Set([
   41430, // Shield Smite
   29716, // Chain Stratagem
 ]);
-/** How long before a Guard turns halved the action that did it can have landed. */
+/** Max time between the hit and Guard being halved. */
 const GUARD_CRACK_MS = 1000;
 /**
- * An action is logged when it is used and again when it lands. Only the
- * first has the full animation lock.
+ * Actions are logged on use and on hit. Only the first has the full animation
+ * lock.
  */
 const USE_ANIMATION_LOCK = 0.5;
 
-/** Defensive cooldowns, listed by hand. */
 const DEFENSIVES: ReadonlySet<number> = new Set([
   29066, // Guardian
   29067, // Holy Sheltron
@@ -201,18 +177,20 @@ const DEFENSIVES: ReadonlySet<number> = new Set([
   39212, // Tempera Grassa
 ]);
 
-/** Hits enemies, but its damage reduction goes to the dancer and their Dance Partner. */
+/**
+ * Hits enemies, but the damage reduction goes to the dancer and their Dance
+ * Partner.
+ */
 const FAN_DANCE = 29428;
 const FAN_DANCE_STATUS = 2052;
 
-/** Gives allies nearby the damage of Star Prism, just after it hits. */
+/** Buff for nearby allies, right after Star Prism hits. */
 const STAR_PRISM_ALLIES = 39217;
 const STAR_PRISM = 39216;
 const SABER_DANCE_STATUS = 2022;
 /**
- * Actions that raise the damage allies deal, and the status that does it.
- * Celestial River and Final Fantasia do too, but the timeline already has
- * limit breaks.
+ * Action -> damage buff it gives allies. Celestial River and Final Fantasia are
+ * already shown as limit breaks.
  */
 const AMPLIFIES: ReadonlyMap<number, number> = new Map([
   [29236, 3093], // Expedient
@@ -221,14 +199,14 @@ const AMPLIFIES: ReadonlyMap<number, number> = new Map([
   [41472, SABER_DANCE_STATUS], // Dance of the Dawn
   [STAR_PRISM_ALLIES, 4119],
 ]);
-/** These hit enemies, and the Dance Partner gets the status shortly after. */
+/** The Dance Partner gets the status shortly after the hit. */
 const SABER_DANCE_MS = 2500;
 
 const GUARD_ACTIONS: ReadonlySet<number> = new Set([29054, 29735, 29056]);
 
 /**
- * Crowd control is not listed by action: anything that lands one of these
- * on an enemy counts, so new or reworked actions need no change here.
+ * Crowd control is detected by status, so new actions don't need to be added
+ * here.
  */
 const HARD_CONTROL: ReadonlySet<number> = new Set([
   1343, // Stun
@@ -244,26 +222,23 @@ const SOFT_CONTROL: ReadonlySet<number> = new Set([
   1344, // Heavy
   1345, // Bind
 ]);
-/** Knockback and draw-in action effects. */
+/** Knockbacks and draw-ins. */
 const isDisplacement = (type: number) => type >= 32 && type <= 35;
 
-/** Limit breaks are on the timeline already, from PvpStats. */
+/** Already on the timeline from PvpStats. */
 const LIMIT_BREAKS: ReadonlySet<number> = new Set([
   29069, 29083, 29097, 29130, 29131, 29469, 29230, 41502, 29255, 29266, 29267,
   29485, 29497, 29498, 29499, 29515, 29516, 29537, 29553, 39190, 29401, 29415,
   29432, 29662, 29673, 29675, 29678, 29680, 41498, 39215,
 ]);
 
-/** Lines closer together than this from one player's one action are one use. */
+/** Same player and action within this time is one use. */
 const MERGE_MS = 1500;
 
 type StatusOn = { src: string; stacks: number; until: number };
 type Share = { src: string; status: number; amount: number };
 
-/**
- * Damage the statuses in play prevented, split between whoever applied
- * them. `onAttacker` is undefined when the attacker's statuses are unknown.
- */
+/** `onAttacker` is undefined if unknown. */
 export const splitMitigation = (
   damage: number,
   attacker: string,
@@ -307,10 +282,7 @@ export const splitMitigation = (
   return out;
 };
 
-/**
- * The part of a hit that the amplifications in play added, split between
- * whoever applied them. The attacker's own are left out.
- */
+/** Skips the attacker's own buffs. */
 export const splitAmplification = (
   damage: number,
   attacker: string,
@@ -348,7 +320,6 @@ export const splitAmplification = (
 const isPlayer = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));
 
-/** Damage a 21/22 line did to its target, 0 if none. */
 const damageOf = (f: string[]): number => {
   let sum = 0;
   for (let i = 8; i < 24; i += 2) {
@@ -372,10 +343,8 @@ const damageOf = (f: string[]): number => {
 };
 
 /**
- * How a 21/22 line's damage landed: 'nullified' when an invulnerability
- * stopped it (no damage, and the game's marker for it), 'plain' when nothing
- * odd happened to any of it. A hit a barrier soaked whole, or one that Guard
- * cut, is neither.
+ * 'nullified' is 0 damage and flagged as invulnerable. Fully absorbed or
+ * guarded hits are neither.
  */
 const hitKind = (f: string[]): 'nullified' | 'plain' | undefined => {
   let nullified = false;
@@ -410,22 +379,21 @@ type KeyEvent = {
 export type MitigationStat = {
   total: number;
   by: Record<string, number>;
-  /** Of `total`, what Guard (whole or halved) prevented. */
+  /** Part of `total` from Guard. */
   guard: number;
-  /** The names in `by` that are Guard. */
   guardNames: string[];
 };
 
 export type AmplificationStat = {
   total: number;
-  /** Status name -> extra damage it added to other players' hits. */
+  /** Status name -> extra damage on other players' hits. */
   by: Record<string, number>;
 };
 
 export default class ActionTracker {
   private names = new Map<string, string>();
 
-  /** Pet or turret id -> the player it belongs to. */
+  /** Pet or turret id -> owner. */
   private owners = new Map<string, string>();
 
   private statuses = new Map<string, Map<number, StatusOn>>();
@@ -436,12 +404,12 @@ export default class ActionTracker {
 
   private amplification = new Map<string, AmplificationStat>();
 
-  /** Action -> [damage, hits] seen this match, for actions not in the table. */
+  /** Action -> [damage, hits] this match. Fallback for typicalDamage.ts. */
   private seen = new Map<number, [number, number]>();
 
   private events: KeyEvent[] = [];
 
-  /** Shield Smite and Chain Stratagem seen on players lately. */
+  /** Recent Shield Smites and Chain Stratagems. */
   private crackHits: {
     t: number;
     actor: string;
@@ -500,17 +468,14 @@ export default class ActionTracker {
     });
   }
 
-  /**
-   * Damage a barrier soaked for `owner`. It never shows up as a hit, but
-   * was cut by the same statuses first.
-   */
+  /** Absorbed damage was mitigated too, but never shows up as a hit. */
   absorbed(owner: string, hp: number, t: number) {
     const on = this.live(owner, t);
     if (!on || on.size === 0) return;
     this.credit(splitMitigation(hp, '', owner, on));
   }
 
-  /** A hit on `target` was nullified: value it at what the action usually does. */
+  /** Nullified hits have no damage, so use the typical amount. */
   private nullified(target: string, action: number, t: number) {
     const seen = this.seen.get(action);
     const typical =
@@ -526,19 +491,16 @@ export default class ActionTracker {
     }
   }
 
-  /**
-   * A Guard was just halved: the Shield Smite or Chain Stratagem that landed
-   * on them last did it.
-   */
+  /** Credits the last Shield Smite or Chain Stratagem that landed. */
   private guardCracked(tgt: string, name: string, t: number) {
     if (!this.counting || this.ended) return;
-    // The log can repeat a status that is already up.
+    // The log can repeat active statuses.
     if (this.live(tgt, t)?.has(GUARD_HALVED)) return;
     const hits = this.crackHits.filter(
       (h) => h.tgt === tgt && t - h.t <= GUARD_CRACK_MS,
     );
     if (hits.length === 0) return;
-    // Someone else's may have been used, but not landed yet, in between.
+    // Prefer one that landed, others may still be in flight.
     const hit =
       [...hits].reverse().find((h) => h.landed) ?? hits[hits.length - 1];
     this.events.push({
@@ -571,7 +533,7 @@ export default class ActionTracker {
       }
       if (damage > 0) {
         const onTarget = this.live(tgt, t) ?? new Map<number, StatusOn>();
-        // A pet does not carry its owner's debuffs.
+        // Pets don't have their owner's debuffs.
         const onAttacker = isPlayer(src) ? this.live(src, t) : undefined;
         if (onTarget.size > 0 || (onAttacker?.size ?? 0) > 0) {
           this.credit(
@@ -672,7 +634,7 @@ export default class ActionTracker {
       const wasVulnerability = ev.kind === KeyActionKind.Vulnerability;
       if (kind < ev.kind) ev.kind = kind;
       if (kind === KeyActionKind.Vulnerability) {
-        // Its status only labels an event that is nothing more.
+        // Only use the debuff's status if there's nothing else.
         if (wasVulnerability && ev.status === 0) ev.status = control;
       } else if (
         HARD_CONTROL.has(control) ||
@@ -696,7 +658,6 @@ export default class ActionTracker {
     } else if (landed) on(f[7]);
   }
 
-  /** A Dance Partner got the damage of the dancer's Saber Dance. */
   private saberDanced(actor: string, partner: string, t: number) {
     const ev = [...this.events]
       .reverse()
@@ -734,7 +695,7 @@ export default class ActionTracker {
           this.events = [];
           this.counting = true;
         } else if (f[3] === END && t > this.matchStart - 20_000) {
-          // (An end before our start is the previous match finishing.)
+          // Ignore the end of the previous match.
           this.ended = true;
         }
         break;
@@ -777,7 +738,7 @@ export default class ActionTracker {
         m.set(status, {
           src: f[5],
           stacks: parseInt(f[9], 16) || 0,
-          // In case the line saying it wore off is missing.
+          // Fallback if the "wears off" line is missing.
           until: dur > 0 && dur < 3600 ? t + dur * 1000 + 1500 : Infinity,
         });
         break;
@@ -785,7 +746,7 @@ export default class ActionTracker {
       case '30': {
         const status = parseInt(f[2], 16);
         const on = this.statuses.get(f[7])?.get(status);
-        // A status re-granted by someone else is not removed by the old one.
+        // Someone else has re-applied it since.
         if (on && on.src === f[5]) this.statuses.get(f[7])!.delete(status);
         break;
       }
@@ -793,7 +754,7 @@ export default class ActionTracker {
     }
   }
 
-  /** Mitigation by character name. */
+  /** By character name. */
   mitigated(): Record<string, MitigationStat> {
     const out: Record<string, MitigationStat> = {};
     const guardNames = [
@@ -819,7 +780,7 @@ export default class ActionTracker {
     return out;
   }
 
-  /** Extra damage each player's amplifications added, by character name. */
+  /** By character name. */
   amplified(): Record<string, AmplificationStat> {
     const out: Record<string, AmplificationStat> = {};
     this.amplification.forEach((s, name) => {
@@ -833,7 +794,6 @@ export default class ActionTracker {
     return out;
   }
 
-  /** Timeline events, packed: names are indexed, times are epoch ms. */
   actions(): CCLogActions {
     const names: string[] = [];
     const index = (name: string) => {

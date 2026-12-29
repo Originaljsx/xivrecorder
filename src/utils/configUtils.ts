@@ -227,8 +227,8 @@ const validateBaseConfig = async (config: BaseConfig) => {
       );
     }
 
-    // A common trap: Documents is redirected to OneDrive, so the configured
-    // folder exists but IINACT is writing somewhere else.
+    // Documents may be redirected to OneDrive, so the folder exists but IINACT
+    // writes somewhere else.
     if (!hasNetworkLogs(iinactLogPath)) {
       const detected = detectIINACTLogPath();
       if (detected && detected !== iinactLogPath && hasNetworkLogs(detected)) {

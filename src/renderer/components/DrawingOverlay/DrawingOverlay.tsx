@@ -17,7 +17,7 @@ interface DrawingOverlayProps {
   appState: AppState;
 }
 
-// Convert the current language to a language code supported by Excalidraw.
+// App language -> Excalidraw language code.
 const langCodeMap = {
   [Language.ENGLISH]: 'en',
   [Language.KOREAN]: 'ko-KR',
@@ -57,7 +57,6 @@ const DrawingCanvas: React.FC<
   };
 
   const clear = () => {
-    // Undoable with Ctrl+Z.
     api?.updateScene({
       elements: [],
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
@@ -76,8 +75,7 @@ const DrawingCanvas: React.FC<
         excalidrawAPI={setApi}
         onChange={(elements: readonly any[], state: ExcalidrawAppState) => {
           onDrawingChange(elements);
-          // Mirror Excalidraw's state so the toolbar stays in sync, e.g. after
-          // using a keyboard shortcut. Same values don't cause a re-render.
+          // Keep the toolbar in sync with keyboard shortcuts.
           setTool(state.activeTool.type);
           setColor(state.currentItemStrokeColor);
           setStrokeWidth(state.currentItemStrokeWidth);

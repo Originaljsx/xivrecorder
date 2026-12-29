@@ -48,9 +48,8 @@ const configuration: webpack.Configuration = {
     // There is no need to add aliases here, the paths in tsconfig get mirrored
     plugins: [new TsconfigPathsPlugins()],
     alias: {
-      // Our TypeScript compiles to require(), which would pick three's
-      // deprecated CommonJS build and load a second copy next to the ES
-      // module its own addons import.
+      // Force the ES module build, otherwise require() pulls in the CommonJS
+      // one and three gets loaded twice.
       three$: path.resolve(
         webpackPaths.rootPath,
         'node_modules/three/build/three.module.js',

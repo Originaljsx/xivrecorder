@@ -255,7 +255,7 @@ describe('FFXIVLogHandler', () => {
 
     it('wins when we pushed the crystal furthest towards the enemy goal', () => {
       setupMatch();
-      // Enemy pushed it a bit towards us, then we pushed it most of the way.
+      // Pushed towards us first, then most of the way to the enemy.
       crystalAt(20, -20);
       crystalAt(-60, 60);
       crystalAt(-30, 30);
@@ -320,7 +320,7 @@ describe('FFXIVLogHandler', () => {
   });
 
   describe('real custom match replay (Clockwork Castletown, 2026-09-19)', () => {
-    // The log is real, so it isn't in the repo. Without it the test is skipped.
+    // Real log, so it's not in the repo.
     const file = path.join(
       __dirname,
       '../../../tests/logs/ffxiv/cc_castletown_custom_loss.log',
@@ -328,9 +328,8 @@ describe('FFXIVLogHandler', () => {
     const run = fs.existsSync(file) ? it : it.skip;
 
     run('reproduces the loss PvpStats recorded for this match', () => {
-      // Real IINACT log, filtered to the lines the handler consumes and with
-      // player names anonymised. PvpStats recorded: local player on Umbra,
-      // Astra won 100.0 to 0.6.
+      // PvpStats has this as a 100.0 to 0.6 win for Astra, with the local
+      // player on Umbra.
       const lines = fs.readFileSync(file, 'utf-8').split('\n');
       for (const line of lines) {
         if (line.trim()) feed(line.trim());
@@ -389,7 +388,7 @@ describe('FFXIVLogHandler', () => {
       expect(match.combatantMap.size).toBe(10);
       expect(match.playerEntityId).toBe('1032524C');
 
-      // Verify teams (1 = local player's spawn cluster, 2 = the other)
+      // 1 = local player's team
       const friendly = Array.from(match.combatantMap.values()).filter(
         (c) => c.teamId === 1,
       );
@@ -401,12 +400,12 @@ describe('FFXIVLogHandler', () => {
       expect(friendly.map((c) => c.name)).toContain('Kai Sumeragi');
       expect(enemy.map((c) => c.name)).toContain('Sui Ca');
 
-      // Crystal pushed towards the enemy spawn (-X, +Y) = our team winning.
+      // Pushed to the enemy spawn (-X, +Y), so our team wins.
       feed('03|2026-03-06T10:31:51.9220000-08:00|40000724|Tactical Crystal|00|1|0000|00||11350|14470|100|100|100|10000|||0.00|0.00|1.00|-0.00|hash');
       feed('270|2026-03-06T10:33:10.0000000-08:00|40000724|-1.5709|0000|001E|25.0|-25.0|4.0436|hash');
       feed('270|2026-03-06T10:34:50.0000000-08:00|40000724|-1.5709|0000|001E|-80.0641|79.9839|4.0436|hash');
 
-      // Match end + both TEAM_RESULT lines exactly as in the real log.
+      // Match end and both TEAM_RESULT lines from a real log.
       feed('33|2026-03-06T10:34:51.5080000-08:00|80039C5D|40000002|12|00|00|00|hash');
       feed('33|2026-03-06T10:34:51.5080000-08:00|80039C5D|40000007|00|00|00|00|hash');
       feed('33|2026-03-06T10:34:51.5080000-08:00|80039C5D|40000007|01|00|00|00|hash');

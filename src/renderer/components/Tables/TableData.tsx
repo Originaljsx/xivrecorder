@@ -44,7 +44,6 @@ const useTable = (
   videoState: RendererVideo[],
   appState: AppState,
   setVideoState: Dispatch<SetStateAction<RendererVideo[]>>,
-  /** Open the CC Stats match details for the row that was just clicked. */
   onOpenMatchStats?: () => void,
 ) => {
   const { category, language, videoFilterTags, dateRangeFilter } = appState;

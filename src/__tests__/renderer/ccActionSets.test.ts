@@ -13,15 +13,15 @@ const row = (id: number, n: number, isStatus = false) => ({
 });
 
 test('puts related actions on one line and leaves the rest', () => {
-  // Honing Dance: one part is cast and the other hits. Saber Dance: the
-  // status of the same action only adds what it did.
+  // Honing Dance counts casts from one part and hits from the other. Saber
+  // Dance's status only adds totals.
   const list = combineActions([
     row(29422, 1),
     row(29558, 6),
     row(29420, 2),
     row(2022, 3, true),
     row(12345, 4),
-    // An action that shares the status's number is not part of the set.
+    // Action with the same id as the status. Not part of the set.
     row(2022, 5),
   ]);
   expect(list).toHaveLength(4);

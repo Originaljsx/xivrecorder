@@ -1,11 +1,6 @@
 /**
- * The arena floor plan for the replay views.
- *
- * XIV Recorder has no game data, so the plan comes from the game's own map
- * texture on XIVAPI (public game data; only the zone's numeric id is sent).
- * The 2D view shows it as it is, only dimmed; the 3D view restyles it for its
- * floor. If that is unavailable, a plan is drawn from where
- * the players walked instead.
+ * Floor plan for the replay, from the game's map texture on XIVAPI.
+ * Falls back to one drawn from where players walked.
  */
 import { useEffect, useState } from 'react';
 import { Terrain } from './replayModel';
@@ -15,17 +10,17 @@ const CACHE_KEY = 'xivr.ccreplay.maps.v1';
 const MAP_PX = 2048;
 
 export type ArenaMap = {
-  /** Floor plan; transparent where there is no floor. */
+  /** Transparent where there's no floor. */
   canvas: HTMLCanvasElement;
-  /** The game's own map, the same size as `canvas`, for the 2D view. */
+  /** The original map for the 2D view, same size as `canvas`. */
   picture?: HTMLCanvasElement;
-  /** World position of the canvas' top-left pixel, and pixels per yalm. */
+  /** World position of the top left pixel, and pixels per yalm. */
   originX: number;
   originY: number;
   scale: number;
-  /** World bounds of the floor: [minX, minY, maxX, maxY]. */
+  /** [minX, minY, maxX, maxY] */
   bounds: [number, number, number, number];
-  /** True when drawn from the game's map rather than player movement. */
+  /** False if drawn from player movement. */
   fromGame: boolean;
 };
 
@@ -38,7 +33,7 @@ type MapRow = {
 
 const FLOOR = [58, 64, 78];
 const EDGE = [136, 146, 170];
-/** How bright the game's map is drawn, as in the plugin and on the website. */
+/** Same brightness as in the plugin and on the website. */
 const PICTURE_LIGHT = 0x9a / 0xff;
 
 const readCache = (): Record<string, MapRow> => {
@@ -82,10 +77,7 @@ const loadImage = (url: string) =>
     img.src = url;
   });
 
-/**
- * Majority filter: drops JPEG speckle and smooths the ragged edge left by
- * thresholding the map's soft shadows.
- */
+/** Majority filter to remove JPEG noise and smooth the edges. */
 const smooth = (floor: Uint8Array, w: number, h: number) => {
   const out = new Uint8Array(floor.length);
   for (let y = 1; y < h - 1; y++) {
@@ -107,7 +99,6 @@ const smooth = (floor: Uint8Array, w: number, h: number) => {
   return out;
 };
 
-/** World bounds of the floor pixels. */
 const floorBounds = (
   floor: Uint8Array,
   w: number,
@@ -137,7 +128,7 @@ const floorBounds = (
   ];
 };
 
-/** Paint floor pixels and outline them; `floor` is 1 per walkable pixel. */
+/** `floor` is 1 per walkable pixel. */
 const paintPlan = (
   canvas: HTMLCanvasElement,
   floor: Uint8Array,
@@ -170,7 +161,6 @@ const paintPlan = (
   ctx.putImageData(out, 0, 0);
 };
 
-/** The game's map, dimmed so that players stand out on it. */
 const dimmed = (img: HTMLImageElement) => {
   const canvas = document.createElement('canvas');
   canvas.width = MAP_PX;
@@ -183,8 +173,8 @@ const dimmed = (img: HTMLImageElement) => {
 };
 
 /**
- * The game's maps are parchment: floor is drawn lighter (and bluer) than the
- * paper around it. Returns null if that does not pick out a sensible area.
+ * On the game's maps the floor is lighter and bluer than the paper. Null if
+ * that doesn't give a sensible area.
  */
 const planFromGameMap = (
   img: HTMLImageElement,
@@ -226,7 +216,7 @@ const planFromGameMap = (
   };
 };
 
-/** Floor plan from the cells players stood on, widened a little. */
+/** From the cells players stood on, widened a little. */
 export const planFromTerrain = (t: Terrain): ArenaMap => {
   const scale = 4;
   const w = Math.round(t.w * t.cell * scale);
@@ -260,7 +250,7 @@ export const planFromTerrain = (t: Terrain): ArenaMap => {
     }
   }
   paintPlan(canvas, floor, w, h);
-  // Cell (0,0) is centred on minX/minY.
+  // Cell (0,0) is centered on minX/minY.
   const originX = t.minX - t.cell / 2;
   const originY = t.minY - t.cell / 2;
   return {
@@ -295,10 +285,7 @@ const loadGameMap = (zone: number) => {
   return loaded.get(zone)!;
 };
 
-/**
- * Floor plan for a zone: the walked-area plan straight away, replaced by the
- * game's map once it has loaded.
- */
+/** Uses the walked area until the game's map has loaded. */
 export const useArenaMap = (zone: number | undefined, terrain?: Terrain) => {
   const [game, setGame] = useState<{ zone: number; map: ArenaMap } | null>(
     null,

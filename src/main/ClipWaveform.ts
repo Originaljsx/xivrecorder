@@ -1,13 +1,13 @@
 import { spawn } from 'child_process';
 import ffmpegPath from './ffmpegPath';
 
-/** Loudness values per second of video. */
+/** Per second of video. */
 export const PEAKS_PER_SECOND = 50;
 
 const SAMPLE_RATE = 4000;
 const SAMPLES_PER_PEAK = SAMPLE_RATE / PEAKS_PER_SECOND;
 
-/** The loudest moment in each slice of 16 bit mono samples, 0 to 255. */
+/** Peak of each slice of 16-bit mono samples, 0-255. */
 export const toPeaks = (pcm: Buffer): Uint8Array => {
   const samples = Math.floor(pcm.length / 2);
   const peaks = new Uint8Array(Math.ceil(samples / SAMPLES_PER_PEAK));
@@ -20,9 +20,8 @@ export const toPeaks = (pcm: Buffer): Uint8Array => {
 };
 
 /**
- * The sound of a video as a list of loudness values, for the clip editor to
- * draw. Reads the first track, the one the player plays. Null if the video
- * has no readable sound.
+ * Waveform for the clip editor, from the first audio track. Null if there's no
+ * readable audio.
  */
 export const getWaveform = (videoPath: string): Promise<Uint8Array | null> =>
   new Promise((resolve) => {

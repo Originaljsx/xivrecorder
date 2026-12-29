@@ -1,7 +1,4 @@
-/*
- * Dalamud "standard" ImGui look, used to render the PvpStats (CCStats)
- * windows the same way the in-game plugin draws them.
- */
+/* Dalamud's default ImGui style. */
 
 .im-root {
   --im-text: #ffffff;
@@ -66,10 +63,12 @@
   background: transparent;
 }
 
-/* ---------- Window ---------- */
+/* Window */
 .im-window {
-  /* The app's own title bar is an OS drag region, which swallows clicks on
-     anything drawn over it unless that is marked as not draggable. */
+  /*
+   * The app's title bar is a drag region, which swallows clicks on anything
+   * over it.
+   */
   -webkit-app-region: no-drag;
   background: var(--im-window-bg);
   border: 1px solid var(--im-border);
@@ -122,7 +121,7 @@
   min-height: 0;
 }
 
-/* ---------- Text ---------- */
+/* Text */
 .im-disabled {
   color: var(--im-text-disabled);
 }
@@ -142,7 +141,7 @@
   white-space: nowrap;
 }
 
-/* ---------- Widgets ---------- */
+/* Widgets */
 .im-button {
   background: var(--im-button);
   color: var(--im-text);
@@ -274,7 +273,7 @@
   color: var(--im-text-disabled);
 }
 
-/* ---------- Tabs ---------- */
+/* Tabs */
 .im-tabbar {
   display: flex;
   gap: 4px;
@@ -297,7 +296,7 @@
   background: var(--im-tab-active);
 }
 
-/* ---------- Tables ---------- */
+/* Tables */
 .im-table {
   border-collapse: separate;
   border-spacing: 0;
@@ -344,7 +343,7 @@
   color: var(--im-text-disabled);
 }
 
-/* ---------- Popups / tooltip ---------- */
+/* Popups and tooltips */
 .im-popup {
   position: fixed;
   z-index: 1000;
@@ -382,7 +381,7 @@
   color: #fff;
 }
 
-/* ---------- Icons ---------- */
+/* Icons */
 .im-job-icon {
   display: inline-block;
   flex-shrink: 0;

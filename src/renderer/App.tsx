@@ -84,7 +84,6 @@ const XIVRecorder = () => {
     // The disk storage status.
     diskStatus: { usage: 0, limit: 0 },
 
-    // Whether the side drawer (viewpoints / match stats) is open.
     drawerOpen: false,
 
     // The preferred viewpoint for activities with multiple viewpoints.
@@ -107,8 +106,7 @@ const XIVRecorder = () => {
       [VideoCategory.Clips]: 0,
     };
 
-    // Don't count the same video twice. Still count different points of
-    // view of the same activity multiple times.
+    // Count each video once, but different points of view separately.
     const seen: string[] = [];
 
     videoState.forEach((rv) => {

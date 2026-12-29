@@ -1,12 +1,9 @@
-/**
- * The real arena for the 3D replay: terrain and scenery converted from the
- * player's own game files by the main process (see src/main/ArenaModels.ts).
- */
+/** Arena model for the 3D replay, see src/main/ArenaModels.ts. */
 import { useEffect, useState } from 'react';
 import { Mesh, MeshStandardMaterial, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-/** undefined while loading, null if this PC cannot provide it. */
+/** Undefined while loading, null if not available on this PC. */
 export type Scenery = Object3D | null | undefined;
 
 const loaded = new Map<number, Promise<Object3D | null>>();
@@ -28,7 +25,7 @@ const load = (zone: number) => {
           gltf.scene.traverse((o) => {
             const mesh = o as Mesh;
             if (!mesh.isMesh) return;
-            // Vertex colours carry the game's baked shading.
+            // The game's baked shading.
             (mesh.material as MeshStandardMaterial).vertexColors = true;
             mesh.frustumCulled = false;
           });

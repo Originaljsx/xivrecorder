@@ -1,7 +1,3 @@
-/**
- * Top-down replay of a CC match on the arena map. Drag to pan, wheel to
- * zoom, click a player to select them.
- */
 import React, { useEffect, useRef, useState } from 'react';
 import { ImButton, Tooltip } from '../imgui';
 import {
@@ -61,11 +57,11 @@ const Replay2D = (props: ViewProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
-  /** World position at the centre of the view, and pixels per yalm. */
+  /** World position of the view's center, and pixels per yalm. */
   const view = useRef({ cx: 0, cy: 0, zoom: 4, fitted: false });
   const [hint, setHint] = useState<{ x: number; y: number; text: string }>();
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  /** Screen position of each player in the last frame, for picking. */
+  /** Screen positions in the last frame, for clicking. */
   const hits = useRef<{ index: number; x: number; y: number; r: number }[]>([]);
 
   const fit = () => {
@@ -147,7 +143,7 @@ const Replay2D = (props: ViewProps) => {
         );
       }
 
-      /* ---------- crystal ---------- */
+      // Crystal
       const crystal = model.crystal >= 0 ? states[model.crystal] : undefined;
       if (crystal?.seen) {
         const x = sx(crystal.x);
@@ -173,7 +169,7 @@ const Replay2D = (props: ViewProps) => {
         ctx.stroke();
       }
 
-      /* ---------- arena events ---------- */
+      // Arena events
       if (options.arena ?? true) {
         const small = Math.min(9, Math.max(5, v.zoom * 0.8));
         const big = Math.min(13, Math.max(8, v.zoom * 1.2));
@@ -200,7 +196,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#000000';
           ctx.stroke();
         };
-        // The circles actions leave on the ground, under everything else.
+        // Ground circles, below everything else.
         model.limitCircles.forEach((c) => {
           if (t < c.start || t >= c.end) return;
           const r = v.zoom * c.radius;
@@ -219,8 +215,8 @@ const Replay2D = (props: ViewProps) => {
             `${c.name} ${Math.ceil((c.end - t) / 1000)}s`,
           );
         });
-        // Heat wave: a geyser in the middle of both sandpits. Its healing
-        // circles are markers of their own.
+        // Geysers in the middle of the sandpits. Healing circles are separate
+        // markers.
         if (heatWaveAt(model, t) !== undefined) {
           SANDPITS.forEach(([gx, gy]) => {
             ctx.beginPath();
@@ -251,12 +247,12 @@ const Replay2D = (props: ViewProps) => {
           }
           if (t < m.start) return;
           if (m.kind === 'Cast') {
-            // A ring that fills until it lands.
+            // Ring that fills during the cast.
             if (t > m.end) return;
             const x = sx(m.x);
             const y = sy(m.y);
             const done = (t - m.start) / Math.max(1, m.end - m.start);
-            // What it will hit.
+            // Area of effect.
             if (m.radius) {
               const rgb = m.by === 'Acutender' ? '80, 208, 80' : '224, 69, 60';
               ctx.beginPath();
@@ -286,14 +282,14 @@ const Replay2D = (props: ViewProps) => {
             const name = m.label ?? '';
             label(
               x,
-              // The antlion's two casts are in the same place.
+              // Both antlion casts are in the same spot.
               y + big + 16 + (name === 'Devour' ? 13 : 0),
               `${name} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`,
             );
             return;
           }
           if (m.kind === 'GeyserCircle') {
-            // Fills from the middle, then flashes as it heals.
+            // Fills up, then flashes on heal.
             const heals = m.end + GEYSER_HEAL_MS;
             if (t > heals + GEYSER_FLASH_MS) return;
             const r = v.zoom * GEYSER_RADIUS;
@@ -318,7 +314,7 @@ const Replay2D = (props: ViewProps) => {
             case 'Bomb': {
               const fuse = m.start + BOMB_FUSE_MS - t;
               const impact = m.start + BOMB_IMPACT_MS - t;
-              // The circle is on the ground from the start: the bomb lands in it.
+              // Landing circle.
               if (impact > -400) {
                 ctx.beginPath();
                 ctx.arc(x, y, v.zoom * BOMB_IMPACT_RADIUS, 0, Math.PI * 2);
@@ -328,10 +324,8 @@ const Replay2D = (props: ViewProps) => {
                 ctx.strokeStyle = 'rgba(255, 160, 48, 0.75)';
                 ctx.stroke();
               }
-              // Then it explodes in a line east-west and a line north-south,
-              // right across the arena and through walls. Shown faintly from
-              // the start, as where it will go, and stronger once the game
-              // shows it.
+              // Cross explosion. Faint at first, stronger once the game shows
+              // the telegraph.
               if (fuse > -600) {
                 const half = v.zoom * BOMB_LINE_HALF_WIDTH;
                 let alpha = 0.7;
@@ -348,7 +342,7 @@ const Replay2D = (props: ViewProps) => {
               break;
             }
             case 'TrickFloor': {
-              // A square mat: it flips 5s after someone steps on it.
+              // Flips 5s after being stepped on.
               const half = v.zoom * TRICK_FLOOR_HALF;
               ctx.lineWidth = 1.5;
               ctx.strokeStyle = 'rgba(232, 224, 200, 0.45)';
@@ -356,7 +350,7 @@ const Replay2D = (props: ViewProps) => {
               break;
             }
             case 'Flip': {
-              // The mat flipping: red, fading out.
+              // Red, fading out.
               const half = v.zoom * TRICK_FLOOR_HALF;
               const fade = Math.min(
                 1,
@@ -374,7 +368,7 @@ const Replay2D = (props: ViewProps) => {
               break;
             case 'Feather': {
               const launch = m.start + FEATHER_MS - t;
-              // Older recordings only have where it first was.
+              // No path in older recordings.
               if (!m.path) break;
               if (launch <= 0 && m.holder) {
                 label(x, y - big - 8, m.holder.name, m.holder.color);
@@ -393,7 +387,7 @@ const Replay2D = (props: ViewProps) => {
               dot(x, y, small, '#f0d830');
               break;
             default: {
-              // These wait off the field until their event.
+              // Hide until they start moving.
               if (Math.hypot(px - m.x, py - m.y) < 3) break;
               const text: Record<string, string> = {
                 Yojimbo: 'Yo',
@@ -406,7 +400,7 @@ const Replay2D = (props: ViewProps) => {
         });
       }
 
-      /* ---------- medicine kits ---------- */
+      // Medicine kits
       if (
         (options.kits ?? true) &&
         model.kits &&
@@ -421,7 +415,7 @@ const Replay2D = (props: ViewProps) => {
           const left = kitCooldown(kit, t);
           const icon = kitIconImage();
           if (icon) {
-            // The elixir icon, dimmed while the kit is away.
+            // Dimmed on cooldown.
             ctx.globalAlpha = left > 0 ? 0.35 : 1;
             ctx.drawImage(icon, x - r, y - r, r * 2, r * 2);
             ctx.globalAlpha = 1;
@@ -443,7 +437,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.fillText(String(Math.ceil(left)), x + 1, y + 1.5);
           ctx.fillStyle = '#ffffff';
           ctx.fillText(String(Math.ceil(left)), x, y + 0.5);
-          // Who took it, for a few seconds.
+          // Show who picked it up for 5s.
           if (KIT_RESPAWN_MS / 1000 - left < 5) {
             const taken = [...kit.pickups].reverse().find((p) => p.t <= t);
             if (taken) {
@@ -457,7 +451,7 @@ const Replay2D = (props: ViewProps) => {
         });
       }
 
-      /* ---------- trails ---------- */
+      // Trails
       if (options.trails) {
         model.players.forEach((i) => {
           const a = model.actors[i];
@@ -481,7 +475,7 @@ const Replay2D = (props: ViewProps) => {
         });
       }
 
-      /* ---------- target lines ---------- */
+      // Target lines
       model.players.forEach((i) => {
         const s = states[i];
         const mine = i === selected;
@@ -500,7 +494,7 @@ const Replay2D = (props: ViewProps) => {
         ctx.globalAlpha = 1;
       });
 
-      /* ---------- action lines ---------- */
+      // Action lines
       const numbers: [number, number, string, string, number][] = [];
       if (options.effects) {
         const acts = model.actions;
@@ -536,7 +530,7 @@ const Replay2D = (props: ViewProps) => {
         }
       }
 
-      /* ---------- players ---------- */
+      // Players
       const R = Math.max(9, Math.min(15, v.zoom * 1.1));
       const order = [...model.players].sort(
         (a, b) =>
@@ -556,7 +550,7 @@ const Replay2D = (props: ViewProps) => {
         ctx.globalAlpha = s.dead ? 0.45 : 1;
 
         if (!s.dead) {
-          // Facing.
+          // Facing
           const hx = Math.sin(s.h);
           const hy = Math.cos(s.h);
           ctx.beginPath();
@@ -610,7 +604,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#ff5a4d';
           ctx.lineWidth = 2;
           ctx.stroke();
-          // The limit gauge is kept through a knockout.
+          // Limit gauge is kept on death.
           if (gauge !== undefined) {
             const bw = R * 2.6;
             ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
@@ -626,7 +620,6 @@ const Replay2D = (props: ViewProps) => {
             ctx.lineWidth = 2.5;
             ctx.stroke();
           }
-          // HP, MP and limit gauge.
           const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
           const by = y - R - 11 - extra;
@@ -653,7 +646,6 @@ const Replay2D = (props: ViewProps) => {
           const elixir = isCastingElixirAt(model, i, t) && kitIconImage();
           const mini =
             (options.arena ?? true) && isMiniAt(model, i, t) && miniIconImage();
-          // Side by side when they have both.
           if (mini) ctx.drawImage(mini, x - (elixir ? 19 : 9), by - 27, 18, 24);
           if (elixir) {
             ctx.drawImage(elixir, mini ? x + 1 : x - 12, by - 27, 24, 24);
@@ -688,7 +680,7 @@ const Replay2D = (props: ViewProps) => {
         ctx.globalAlpha = 1;
       });
 
-      /* ---------- damage / heal numbers ---------- */
+      // Damage and heal numbers
       ctx.font = 'bold 12px "Segoe UI", Tahoma, sans-serif';
       ctx.textBaseline = 'middle';
       numbers.forEach(([x, y, text, color, alpha]) => {
@@ -710,8 +702,7 @@ const Replay2D = (props: ViewProps) => {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  // React's wheel listener is passive, so attach our own to stop the window
-  // scrolling while zooming.
+  // React's wheel listener is passive and can't stop the page from scrolling.
   useEffect(() => {
     const canvas = canvasRef.current!;
     const wheel = (e: WheelEvent) => {

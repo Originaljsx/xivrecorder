@@ -51,18 +51,13 @@ import { ToggleGroup, ToggleGroupItem } from './components/ToggleGroup/ToggleGro
 
 const ipc = window.electron.ipcRenderer;
 
-/**
- * Is this source the per-application capture of the FFXIV game? Matching is by
- * executable, so the window title / class part of the device string can vary.
- */
+/** Match by executable, since the title and class can vary. */
 const isGameAudioSource = (src: AudioSource) =>
   src.type === AudioSourceType.PROCESS &&
   typeof src.device === 'string' &&
   src.device.toLowerCase().endsWith(`:${ffxivExecutable}`);
 
-/**
- * The name OBS gives the FFXIV window in its window list.
- */
+/** As shown in OBS' window list. */
 const gameAudioFriendlyName = `[${ffxivExecutable}]: FINAL FANTASY XIV`;
 let debounceTimer: NodeJS.Timeout | undefined;
 
@@ -559,8 +554,8 @@ const AudioSourceControls = (props: IProps) => {
         let text = src.device;
 
         if (isGameAudioSource(src)) {
-          // The game isn't running so OBS doesn't list its window, but we
-          // match on the executable so it will still be captured.
+          // The game isn't running, so OBS doesn't list it. It will still be
+          // captured.
           text = gameAudioFriendlyName;
         } else if (src.type !== AudioSourceType.PROCESS) {
           text = `⚠ ${getLocalePhrase(language, Phrase.UnknownDevice)}: ${
@@ -671,7 +666,7 @@ const AudioSourceControls = (props: IProps) => {
 
   const toggleMute = (src: AudioSource) => {
     const muted = !src.muted;
-    // Unmuting a source left at 0% would look like nothing happened.
+    // Unmuting at 0% would do nothing.
     const volume = !muted && src.volume === 0 ? 1 : src.volume;
     updateSource(src, { muted, volume });
     ipc.setAudioSourceVolume(src.id, muted ? 0 : volume);
@@ -679,7 +674,6 @@ const AudioSourceControls = (props: IProps) => {
 
   const setSourceVolume = (src: AudioSource, percent: number) => {
     const volume = percent / 100;
-    // Moving the slider unmutes, like most volume mixers.
     updateSource(src, { volume, muted: false });
     ipc.setAudioSourceVolume(src.id, volume);
   };
@@ -771,8 +765,7 @@ const AudioSourceControls = (props: IProps) => {
     let friendly: string | undefined;
 
     if (gameAudio) {
-      // Capture only the FFXIV game. This works even if the game is not
-      // currently running, as OBS matches on the executable name.
+      // Works even if the game isn't running yet.
       device = ffxivAudioWindow;
       friendly = gameAudioFriendlyName;
       ipc.setAudioSourceWindow(name, device);

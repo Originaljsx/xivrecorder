@@ -1,7 +1,6 @@
 /**
- * Side-drawer scoreboard for a Crystalline Conflict recording, drawn like
- * the top of PvpStats' match window (header, roster, scoreboard). The full
- * window (Timeline / Graphs / Actions) opens from the "Match Details" button.
+ * Side drawer version of the PvpStats match window (header, roster and
+ * scoreboard only).
  */
 import React from 'react';
 import { ExternalLink } from 'lucide-react';

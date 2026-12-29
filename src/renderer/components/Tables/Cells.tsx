@@ -71,9 +71,8 @@ export const populateDateCell = (info: CellContext<RendererVideo, unknown>) => {
 };
 
 /**
- * A button that opens the match's CC Stats details over the page. The click
- * is left to reach the row as well, so the row is selected and the details
- * window (which follows the selected recording) shows this match.
+ * The click also has to reach the row, since the details window follows the
+ * selected recording.
  */
 export const populateMatchStatsCell = (
   info: CellContext<RendererVideo, unknown>,
@@ -140,7 +139,6 @@ export const populateDetailsCell = (
         const state = [...prev];
 
         state.forEach((rv) => {
-          // A video is uniquely identified by its name.
           const match = toProtect.find((v) => v.videoName === rv.videoName);
 
           if (match) {

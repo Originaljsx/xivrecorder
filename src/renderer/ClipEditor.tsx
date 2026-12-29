@@ -1,8 +1,3 @@
-/**
- * Picks the part of a recording to save as a clip. The frame the clip opens
- * on and the one it ends on are always on screen, next to a close-up of that
- * part of the recording with its sound drawn on it.
- */
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Play, Plus, Scan } from 'lucide-react';
 import { SliderMark } from 'main/types';
@@ -22,7 +17,7 @@ import { secToMmSs } from './rendererutils';
 
 export const CLIP_EDITOR_HEIGHT = 208;
 
-/** How much the "Hear" buttons play. */
+/** Seconds played by the "Hear" buttons. */
 const SNIPPET = 2;
 const START_COLOR = '#22c55e';
 const STOP_COLOR = '#f43f5e';
@@ -31,28 +26,24 @@ const TRACK_HEIGHT = 72;
 type Edge = keyof Range;
 
 type Props = {
-  /** The player showing the recording. */
   getVideo: () => HTMLVideoElement | null;
-  /** The recording's address, for the two preview frames. */
   src: string;
-  /** The recording's path on disk, for its sound. */
   path: string;
   duration: number;
   fps: number;
-  /** Where the recording is when the editor opens. */
+  /** Playback time when the editor opens. */
   initial: number;
   marks: SliderMark[];
   playing: boolean;
   setPlaying: (playing: boolean) => void;
-  /** Play and volume buttons. */
   controls: ReactNode;
   onSave: (clip: Range) => void;
   onCancel: () => void;
 };
 
 /**
- * Seeking a video again before it has finished the last seek makes it freeze
- * until the dragging stops. This waits, then goes to the newest position.
+ * Seeking again before the last seek has finished freezes the video, so wait
+ * and then go to the latest position.
  */
 const useSeek = (getVideo: () => HTMLVideoElement | null) => {
   const wanted = useRef<number | null>(null);
@@ -77,7 +68,7 @@ const useSeek = (getVideo: () => HTMLVideoElement | null) => {
   );
 };
 
-/** The single frame the clip starts or ends on. */
+/** Preview of the first or last frame. */
 const EdgeFrame = ({
   src,
   at,
@@ -85,7 +76,7 @@ const EdgeFrame = ({
 }: {
   src: string;
   at: number;
-  /** The time the frame on screen is stamped with in the recording. */
+  /** Reports the timestamp of the frame shown. */
   onFrame: (stamp: number) => void;
 }) => {
   const ref = useRef<HTMLVideoElement>(null);
@@ -144,7 +135,7 @@ const ClipEditor = ({
   const overview = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  // For the listeners below, which outlive a render.
+  // For listeners that outlive a render.
   const clipRef = useRef(clip);
   clipRef.current = clip;
   const viewRef = useRef(view);
@@ -152,11 +143,10 @@ const ClipEditor = ({
   const headRef = useRef(head);
   headRef.current = head;
 
-  /** Where playback stops. Null to carry on past the end of the clip. */
+  /** Null to keep playing past the end of the clip. */
   const stopAt = useRef<number | null>(null);
   const dragging = useRef(false);
 
-  /** The frames the two previews are showing. */
   const shown = useRef<Partial<Range>>({});
   const onStartFrame = useCallback((stamp: number) => {
     shown.current.start = stamp;
@@ -167,7 +157,6 @@ const ClipEditor = ({
 
   const seek = useSeek(getVideo);
 
-  /** The last frame that is part of the clip. */
   const lastFrame = useCallback(
     (c: Range) => Math.max(c.start, c.stop - frame),
     [frame],
@@ -207,7 +196,7 @@ const ClipEditor = ({
     return () => observer.disconnect();
   }, []);
 
-  // Follow the player, and stop it on the clip's last frame.
+  // Stop playback on the last frame of the clip.
   useEffect(() => {
     const video = getVideo();
     if (!video) return undefined;
@@ -232,14 +221,14 @@ const ClipEditor = ({
       if (stopAt.current !== null) return;
       const { start, stop } = clipRef.current;
       const at = headRef.current;
-      if (at > stop + frame) return; // Looking at what comes after the clip.
+      if (at > stop + frame) return; // Watching past the end of the clip.
       if (at >= stop - frame * 1.5) video.currentTime = start;
       stopAt.current = stop;
     };
     const onPause = () => {
       stopAt.current = null;
     };
-    // Seeks from elsewhere: the arrow keys, the match window.
+    // Seeks from elsewhere, e.g. arrow keys or the match window.
     const onSeeked = () => {
       if (video.paused && !dragging.current) setHead(video.currentTime);
     };
@@ -266,7 +255,6 @@ const ClipEditor = ({
     setPlaying(true);
   };
 
-  /** Apply a change to one edge and show the frame it landed on. */
   const change = useCallback(
     (next: Range, edge: Edge) => {
       setClip(next);
@@ -286,7 +274,7 @@ const ClipEditor = ({
 
   const setHere = useCallback(
     (edge: Edge) => {
-      // The frame on screen should be in the clip, whichever edge it is.
+      // Keep the previewed frame inside the clip.
       const at = headRef.current + (edge === 'stop' ? frame : 0);
       setClip(setEdge(clipRef.current, edge, at, duration));
     },
@@ -305,7 +293,6 @@ const ClipEditor = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [setHere]);
 
-  /** Drag an edge or the playhead along the close-up. */
   const drag = (e: React.PointerEvent, what: Edge | 'head') => {
     const el = track.current;
     if (!el || e.button !== 0) return;
@@ -322,7 +309,7 @@ const ClipEditor = ({
       const along = Math.max(0, Math.min(1, (x - box.left) / box.width));
       return v.start + along * (v.stop - v.start);
     };
-    // Keeps the edge from jumping to the middle of the pointer.
+    // Keep the offset between the pointer and the edge.
     const grab = what === 'head' ? 0 : clip[what] - timeAt();
     const apply = () => {
       if (what === 'head') showAt(timeAt());
@@ -334,7 +321,7 @@ const ClipEditor = ({
     };
     if (what === 'head') apply();
 
-    // Held past either side, the close-up scrolls along.
+    // Scroll while dragging past the sides.
     const scroll = window.setInterval(() => {
       const over = x < box.left ? x - box.left : Math.max(0, x - box.right);
       if (over === 0) return;
@@ -364,7 +351,6 @@ const ClipEditor = ({
     window.addEventListener('pointercancel', onUp);
   };
 
-  /** Move the close-up to another part of the recording. */
   const pan = (e: React.PointerEvent) => {
     const el = overview.current;
     if (!el || e.button !== 0) return;
@@ -394,7 +380,7 @@ const ClipEditor = ({
   const left = (t: number) => `${((t - view.start) / span) * 100}%`;
   const inView = (t: number) => t >= view.start && t <= view.stop;
 
-  // The sound, brighter inside the clip.
+  // Waveform, brighter inside the clip.
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext('2d');
@@ -517,7 +503,7 @@ const ClipEditor = ({
         className="absolute inset-y-0 z-20 flex w-[14px] cursor-ew-resize items-center justify-center"
         style={{
           left: left(clip[edge]),
-          // Sits outside the clip, its inner side on the exact time.
+          // Outside the clip, with the inner side on the exact time.
           transform: isStart ? 'translateX(-100%)' : undefined,
           background: color,
           borderRadius: isStart ? '4px 0 0 4px' : '0 4px 4px 0',
@@ -594,7 +580,7 @@ const ClipEditor = ({
               .filter((m) => inView(m.value))
               .map((m, i) => (
                 <span
-                  // Two can share a time, and they never reorder.
+                  // Markers can share a time but never reorder.
                   // eslint-disable-next-line react/no-array-index-key
                   key={`${m.value}-${i}`}
                   className="absolute top-0 -translate-x-1/2"

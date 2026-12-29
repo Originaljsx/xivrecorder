@@ -1,11 +1,8 @@
 /**
- * What each PvP action typically hits a player for: the median of its direct
- * hits over a few hundred logged Crystalline Conflict matches, leaving out
- * hits that were guarded or nullified. Used to put a number on a hit that an
- * invulnerability nullified, where the log has no damage at all.
- *
- * Generated from combat logs. The PvP Tracker Plus plugin carries the same
- * table (TypicalDamageData.cs); keep the two in step.
+ * Median damage per PvP action from combat logs, without guarded or nullified
+ * hits.
+ * Used for nullified hits, which are logged as 0.
+ * Keep in sync with TypicalDamageData.cs in the plugin.
  */
 const TYPICAL_DAMAGE: Readonly<Record<number, number>> = {
   28725: 27000, // Elemental Impact

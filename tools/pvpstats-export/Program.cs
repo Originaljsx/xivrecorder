@@ -1,13 +1,11 @@
-// pvpstats-export: dumps Crystalline Conflict matches (and optional timelines)
-// from the PvpStats Dalamud plugin's LiteDB database as JSON, for XIV Recorder.
+// Dumps CC matches from the PvpStats plugin's LiteDB database as JSON.
 //
 // Usage:
 //   pvpstats-export <pvpstats-dir> <output.json> [sinceUnixMs] [--include-timelines]
 //   pvpstats-export --timeline <pvpstats-dir> <timelineId> <output.json>
 //
-// The database is copied (data.db + data-log.db) to a temp folder before
-// opening so we never contend with the plugin's own file handle, and so the
-// write-ahead log is applied to the copy rather than the live file.
+// Works on a temp copy of data.db and data-log.db, so the plugin's files are
+// never locked.
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiteDB;
@@ -221,7 +219,7 @@ static JsonObject? ConvertMatch(BsonDocument doc)
                     player["damageDealt"] = st["DamageDealt"].IsNumber ? st["DamageDealt"].AsInt64 : 0;
                     player["damageTaken"] = st["DamageTaken"].IsNumber ? st["DamageTaken"].AsInt64 : 0;
                     player["hpRestored"] = st["HPRestored"].IsNumber ? st["HPRestored"].AsInt64 : 0;
-                    // TimeOnCrystal is a .NET TimeSpan (ticks, 100ns).
+                    // TimeSpan ticks (100ns).
                     var toc = st["TimeOnCrystal"].IsNumber ? st["TimeOnCrystal"].AsInt64 / 10_000_000.0 : 0;
                     player["timeOnCrystal"] = toc;
                     teamCrystalTime += toc;
@@ -291,7 +289,6 @@ static JsonObject? ConvertMatch(BsonDocument doc)
         }
     }
 
-    // Local player's team, derived from the roster.
     var local = o["localPlayer"]?.GetValue<string>();
     if (local != null)
     {
@@ -328,7 +325,7 @@ static JsonArray ConvertProgressArray(BsonValue arrVal, double divisor)
     return arr;
 }
 
-// How a player was at a moment: HP, MP, shield and statuses.
+// HP, MP, shield and statuses.
 static JsonObject? Snapshot(BsonValue v)
 {
     if (!v.IsDocument) return null;
@@ -341,7 +338,7 @@ static JsonObject? Snapshot(BsonValue v)
         {
             if (!s.IsDocument || !s.AsDocument["StatusId"].IsNumber) continue;
             var id = s.AsDocument["StatusId"].AsInt64;
-            // The plugin leaves these out too: food, world and queue statuses.
+            // Food, world and queue statuses. The plugin skips these too.
             if (id is (>= 360 and <= 368) or 48 or 902 or 1078 or 1411 or 3190 or (>= 4086 and <= 4089)) continue;
             var stacks = s.AsDocument["Param"].IsNumber ? s.AsDocument["Param"].AsInt64 : 0;
             statuses.Add((JsonNode)new JsonArray(id, stacks));
@@ -358,7 +355,7 @@ static JsonObject? Snapshot(BsonValue v)
     };
 }
 
-// By player name, without the world. Whoever is in `into` already stays.
+// By player name without the world. Doesn't overwrite existing entries.
 static void AddSnapshots(JsonObject into, BsonValue v)
 {
     if (!v.IsDocument) return;
@@ -371,7 +368,7 @@ static void AddSnapshots(JsonObject into, BsonValue v)
 
 static JsonObject ConvertTimeline(BsonDocument tdoc)
 {
-    // Secondary LB action IDs that PvpStats folds into the primary cast.
+    // PvpStats merges these into the main cast.
     const long SkyShatter = 29498;
     const long SkyShatter2 = 29499;
     const long TerminalTrigger = 29131;
@@ -380,7 +377,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
     const long SouthernCross = 41498;
     const long EverlastingFlight = 29680;
 
-    // 1. Limit Breaks (combining casts + matched impact effects)
+    // Limit breaks
     var lbEffects = new List<(long ActionId, string ActorAlias, long Ts, List<string> TargetNames, BsonValue Snapshots)>();
     if (tdoc["LimitBreakEffects"].IsArray)
     {
@@ -441,7 +438,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 }
             }
 
-            // Find matching impact effect within 8s after cast.
+            // Matching impact within 8s of the cast.
             long? effectTs = null;
             var castSnapshots = new JsonObject();
             var effectSnapshots = new JsonObject();
@@ -458,7 +455,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 }
             }
 
-            // Merge secondary impact targets for SkyShatter and TerminalTrigger.
+            // Add the targets of the second hit.
             if (effectTs != null && (actionId == SkyShatter || actionId == TerminalTrigger))
             {
                 var secondaryId = actionId == SkyShatter ? SkyShatter2 : TerminalTrigger2;
@@ -498,7 +495,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         }
     }
 
-    // 2. Kills / Knockouts
+    // Knockouts
     var killsArray = new JsonArray();
     if (tdoc["Kills"].IsArray)
     {
@@ -527,7 +524,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         }
     }
 
-    // 3. Map events
+    // Map events
     var mapEventsArray = new JsonArray();
     if (tdoc["MapEvents"].IsArray)
     {
@@ -545,7 +542,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         }
     }
 
-    // 4. Crystal & team progress graphs
+    // Crystal and team progress
     var crystalPos = ConvertProgressArray(tdoc["CrystalPosition"], 10.0);
 
     var teamProgress = new JsonObject();
@@ -566,7 +563,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         }
     }
 
-    // 5. Key casts & per-player action analytics
+    // Action analytics
     var keyCastsObj = new JsonObject();
     var actionsObj = new JsonObject();
     var medkitsByAlias = new Dictionary<string, (int Impacts, long Heal)>();
@@ -622,7 +619,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                         statusHits += aa["StatusHits"].IsNumber ? aa["StatusHits"].AsInt32 : 0;
                         statusMisses += aa["StatusMisses"].IsNumber ? aa["StatusMisses"].AsInt32 : 0;
                         var dmg = aa["Damage"].IsNumber ? aa["Damage"].AsInt64 : 0;
-                        // Subtract self-reflect damage to match PvpStats.
+                        // PvpStats doesn't count reflected damage to yourself.
                         if (!(targetMapKey == "PlayerAnalytics" && tkv.Key == playerAlias && !isStatus))
                         {
                             damage += dmg;
@@ -651,7 +648,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
     SummarizeTargetedMap(tdoc["PlayerTargetedActionAnalytics"], false);
     SummarizeTargetedMap(tdoc["PlayerTargetedStatusAnalytics"], true);
 
-    // Add medkits into actions and build per-player keyCasts summary
+    // Add medkits and count key casts per player
     var allPlayerAliases = new HashSet<string>(actionsObj.Select(kv => kv.Key));
     foreach (var k in medkitsByAlias.Keys) allPlayerAliases.Add(k);
     foreach (var k in lbCountByAlias.Keys) allPlayerAliases.Add(k);
@@ -705,7 +702,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         };
     }
 
-    // Medicine kits picked up, kept with the plugin's replay recording.
+    // Medicine kit pickups, from the replay
     var pickupsArray = new JsonArray();
     if (tdoc["Replay"].IsDocument)
     {
@@ -743,8 +740,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         ["keyCasts"] = keyCastsObj,
         ["actions"] = actionsObj,
     };
-    // Arena events (eruption, turbulence, pneumatic parade, heat wave,
-    // sandpit creatures) for the timeline.
+    // Arena events
     string[] arenaKinds = { "Eruption", "BombCore", "Feathers", "Turbulence", "PneumaticParade", "Tsujigiri", "Onmyojutsu", "HeatWave", "Antlion", "Sabotender", "Acutender", "TatamiTwist" };
     string[] markerKinds = { "Bomb", "BombOrb", "Feather", "Tornado", "SwiftOrb", "Yojimbo", "Onmyoji", "Gold", "Antlion", "Sabotender", "Acutender", "Cast", "TrickFloor", "Flip", "GeyserCircle" };
     static string? KindName(BsonValue v, string[] names) =>
@@ -779,7 +775,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         result["arenaEvents"] = arenaArray;
     }
 
-    // What the arena events put on the map, kept with the plugin's replay.
+    // Replay markers
     if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["Markers"].IsArray)
     {
         var replay = tdoc["Replay"].AsDocument;
@@ -797,7 +793,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 var marker = new JsonObject
                 {
                     ["kind"] = kind,
-                    // LiteDB keeps a property called Id as _id.
+                    // LiteDB stores Id as _id.
                     ["id"] = d["_id"].IsNumber ? d["_id"].AsInt64 : 0,
                     ["start"] = At(d["Start"]),
                     ["end"] = At(d["End"]),
@@ -806,7 +802,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                 };
                 if (d["Path"].IsArray)
                 {
-                    // time, x, z repeated; times become epoch ms.
+                    // time, x, z repeated. Converted to epoch ms.
                     var path = new JsonArray();
                     var raw = d["Path"].AsArray;
                     for (int i = 0; i + 2 < raw.Count; i += 3)
@@ -823,8 +819,8 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         result["markers"] = markersArray;
     }
 
-    // Everyone's limit gauge: epoch ms and percent, repeated. Players whose
-    // gauge the plugin could not read are missing.
+    // Limit gauges: epoch ms and percent, repeated. Players that couldn't be
+    // read are missing.
     if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["LimitGauge"].IsDocument)
     {
         var replay = tdoc["Replay"].AsDocument;
@@ -835,7 +831,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
             foreach (var (alias, packed) in replay["LimitGauge"].AsDocument)
             {
                 if (!packed.IsBinary) continue;
-                // 3 bytes a sample: tenths of a second, then percent.
+                // 3 bytes per sample: time in 0.1s, then percent.
                 var bytes = packed.AsBinary;
                 var samples = new JsonArray();
                 for (int i = 0; i + 2 < bytes.Length; i += 3)
@@ -850,7 +846,7 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
         }
     }
 
-    // Left out for matches recorded before the plugin kept pickups.
+    // Missing for older matches.
     if (tdoc["Replay"].IsDocument && tdoc["Replay"].AsDocument["Pickups"].IsArray)
     {
         result["pickups"] = pickupsArray;

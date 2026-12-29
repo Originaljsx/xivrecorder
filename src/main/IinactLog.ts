@@ -1,8 +1,6 @@
 /**
- * Shared reading of IINACT network logs.
- *
- * Logs are large (~0.5 MB/min, hundreds of MB per file), so a file is binary
- * searched by timestamp and only the wanted time window is read.
+ * Reads a time window from the IINACT logs. Files can be hundreds of MB, so the
+ * start is found by binary search.
  */
 import fs from 'fs';
 import path from 'path';
@@ -12,14 +10,14 @@ export type LogFile = { file: string; start: number; end: number };
 
 const LOG_NAME = /^Network_\d+_\d{8}\.log$/;
 
-/** "2026-12-12T01:31:53.3800000-05:00" -> epoch ms. */
+/** "2026-12-12T01:31:53.3800000-05:00" -> epoch ms */
 export const parseTs = (s: string | undefined): number => {
   if (!s || s.length < 27) return NaN;
-  // Trim the 7-digit fraction to milliseconds so Date can parse it.
+  // Date.parse only takes milliseconds, so cut the 7-digit fraction.
   return Date.parse(s.slice(0, 23) + s.slice(27));
 };
 
-/** Timestamp of the first complete line in `buf` (skipping a partial one). */
+/** First complete line in `buf`. */
 const firstTs = (buf: Buffer, skipPartial: boolean): number => {
   let i = 0;
   if (skipPartial) {
@@ -43,7 +41,7 @@ const readAt = async (
 
 const fileIndex = new Map<string, LogFile & { key: string }>();
 
-/** Time span of every network log in the folder, oldest first. */
+/** Oldest first. */
 export const listLogFiles = async (dir: string): Promise<LogFile[]> => {
   const names = (await fs.promises.readdir(dir)).filter((n) =>
     LOG_NAME.test(n),
@@ -81,7 +79,7 @@ export const listLogFiles = async (dir: string): Promise<LogFile[]> => {
   return out.sort((a, b) => a.start - b.start);
 };
 
-/** Byte offset at or shortly before the first line at/after `target`. */
+/** At or shortly before the first line at `target`. */
 const seek = async (
   fh: fs.promises.FileHandle,
   size: number,
@@ -100,10 +98,7 @@ const seek = async (
   return lo;
 };
 
-/**
- * Visit each line of the given types in [from, to] of one log file. The
- * callback gets the line split on '|' and its timestamp.
- */
+/** Calls back for each line of the given types in [from, to], split on '|'. */
 export const scanLog = async (
   file: string,
   from: number,
@@ -126,7 +121,7 @@ export const scanLog = async (
       const lines = (carry + decoder.write(buf.subarray(0, n))).split('\n');
       carry = lines.pop() ?? '';
       if (first) {
-        lines.shift(); // partial line at the seek point
+        lines.shift(); // partial line
         first = false;
       }
       for (const line of lines) {

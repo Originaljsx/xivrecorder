@@ -1,51 +1,39 @@
 /**
- * Where each player's HP Restored came from, read from the IINACT log. The
- * scoreboard only has the total.
+ * Splits HP Restored by source, using the IINACT log.
+ * Keep in sync with HealingData.cs and CrystallineConflictMatchManager.cs in
+ * the plugin.
  *
- * The same rules run inside the PvP Tracker Plus plugin (HealingData.cs and
- * CrystallineConflictMatchManager.cs); keep the two in step.
+ * Rules, checked against ~4,800 player-matches (83% match the scoreboard
+ * exactly):
+ * - Heals count in full for the caster, including overheal. Pet heals go to the
+ *   owner.
+ * - Heals that return to the attacker (Chaotic Spring etc.) count for the
+ *   attacker.
+ * - Sacred Claim's 3,000 counts for the claimed player.
+ * - Sole Survivor's heal isn't counted for anyone.
+ * - HoT ticks arrive as one number per player with no source, so they're split
+ *   between the player's HoTs by their usual amount.
  *
- * Checked against the scoreboard over about 4,800 logged player-matches,
- * 83% of which add up to the game's number exactly:
- *  - A heal counts in full, overheal included, for whoever cast it. A pet's
- *    heals go to its owner.
- *  - Heals that come back to the attacker (Chaotic Spring and the like)
- *    count for the attacker.
- *  - The 3,000 a Sacred Claim hit gives back counts for the player who was
- *    claimed, not for the Paladin or the attacker.
- *  - Sole Survivor's heal counts for nobody.
- *  - Ordinary heal-over-time ticks arrive as one number per player with no
- *    source, so each tick is split between the heal-over-time statuses on
- *    that player, by what each usually does.
+ * Overheal is worked out from the HP on the result line (37), or on the heal's
+ * own line if there is none.
  *
- * The effective part leaves out overheal. Every heal is followed by a result
- * line (37) with the HP it left the player on: below max HP means none of it
- * was wasted, otherwise it filled whatever was missing just before. Heals
- * with no result line use the HP on the heal's own line.
- *
- * Healing reduced is what Sole Survivor, Biolytic and Clawed Muse took off
- * the heals that landed on their targets, for whoever applied them. Each
- * takes 15% and they multiply (a 16,000 Recuperate lands for 13,600 under
- * one, 11,560 under two). Over a few hundred logged matches:
- *  - Only heals with a set potency are cut. Heals that come from damage
- *    dealt or a share of max HP (Bloodcoil, the Elixir, Sacred Claim, Sole
- *    Survivor's own heal) are not, so only actions seen being cut count.
- *  - A heal over time keeps the reductions its target had when it was
- *    applied, whatever the target has when it ticks.
+ * Healing reductions (Sole Survivor, Biolytic, Clawed Muse) are 15% each and
+ * multiply.
+ * Only heals with a potency are reduced, not ones based on damage dealt or max
+ * HP.
+ * HoTs snapshot the reductions when applied.
  */
 
-/** PvP Recuperate. */
 export const RECUPERATE = 0x740f;
-/** Standard-issue Elixir. */
 export const ELIXIR = 0x717f;
-/** What every job has, which the scoreboard option can leave out. */
+/** Every job has these. */
 const COMMON = new Set([RECUPERATE, ELIXIR]);
 
 const SACRED_CLAIM = 3025;
 const SACRED_CLAIM_HEAL = 3000;
 const SOLE_SURVIVOR = 1306;
 
-/** Statuses that cut the healing their holder receives, 15% each. */
+/** 15% each */
 const HEALING_DOWN = new Set([
   SOLE_SURVIVOR,
   3090, // Biolytic
@@ -53,13 +41,13 @@ const HEALING_DOWN = new Set([
 ]);
 const HEALING_DOWN_AMOUNT = 0.15;
 
-/** What a heal that landed for this much lost to that many reductions. */
+/** HP lost to healing reductions. */
 export const healingReduced = (amount: number, reductions: number) =>
   reductions <= 0
     ? 0
     : amount * ((1 / (1 - HEALING_DOWN_AMOUNT)) ** reductions - 1);
 
-/** Heals the reductions were seen to cut. */
+/** Heals affected by the reductions above. */
 const REDUCIBLE = new Set([
   RECUPERATE,
   29224, // Cure II
@@ -85,7 +73,7 @@ const REDUCIBLE = new Set([
   41455, // Tendo Kaeshi Setsugekka
 ]);
 
-/** Statuses that heal on a tick of their own and are cut the same way. */
+/** These have their own tick and are reduced the same way. */
 const OWN_TICKS = new Set([
   4296, // Catharsis of Corundum
   3111, // Haimatinon
@@ -94,10 +82,7 @@ const OWN_TICKS = new Set([
   3230, // Everlasting Flight
 ]);
 
-/**
- * Statuses that heal on the shared tick, and what one tick usually restores.
- * The amount only matters when a player has two at once.
- */
+/** Usual heal per tick. Only matters when a player has more than one. */
 export const HOT_TICKS: Readonly<Record<number, number>> = {
   2038: 4000, // Temperance
   3099: 3000, // Diurnal Benefic
@@ -105,24 +90,23 @@ export const HOT_TICKS: Readonly<Record<number, number>> = {
   3037: 5000, // Salted Earth
   3230: 4000, // Everlasting Flight
   3189: 5000, // Meisui
-  3752: 5000, // Oasal Balm (the Red Sands oasis, nobody's heal)
+  3752: 5000, // Oasal Balm (Red Sands oasis), no caster
   3753: 7500, // Oasal Balm
 };
 
-/** Names for statuses that tick without ever being announced in the log. */
+/** Statuses that tick but never show up as gained in the log. */
 const STATUS_NAMES: Readonly<Record<number, string>> = {
   2604: 'Kardia',
 };
 
 const START = '40000001';
 const END = '40000002';
-/** A tick can land just after the status that caused it is gone. */
+/** Ticks can land just after the status is gone. */
 const GRACE_MS = 1500;
 
 const isPlayer = (id: string | undefined) =>
   Boolean(id && id.length === 8 && id.startsWith('10'));
 
-/** A 21/22 effect's amount. */
 const amountOf = (value: string): number => {
   const v = value.padStart(8, '0');
   if (v[4] === '4') {
@@ -138,20 +122,18 @@ export type HealingStat = {
   total: number;
   /** Action or status name -> HP restored. */
   by: Record<string, number>;
-  /** Of `total`, what Recuperate and Standard-issue Elixir restored. */
+  /** Part of `total` from Recuperate and Standard-issue Elixir. */
   recuperate: number;
-  /** The names in `by` that are Recuperate and the Elixir. */
   recuperateNames: string[];
-  /** Action or status name -> HP restored without the overheal. */
+  /** Same without overheal. */
   effectiveBy: Record<string, number>;
-  /** Status name -> healing on others this player's reductions took away. */
+  /** Status name -> healing on others prevented by this player. */
   reducedBy: Record<string, number>;
 };
 
-/** A healing reduction on a player. */
 type Reduction = { src: string; status: number; until: number };
 
-/** One target's share of an action, waiting for its result line. */
+/** One target of an action, waiting for its result line. */
 type Pending = {
   hp: number;
   maxHp: number;
@@ -163,7 +145,6 @@ type StatusOn = { src: string; until: number };
 export default class HealTracker {
   private names = new Map<string, string>();
 
-  /** Pet id -> the player it belongs to. */
   private owners = new Map<string, string>();
 
   private statuses = new Map<string, Map<number, StatusOn>>();
@@ -172,18 +153,17 @@ export default class HealTracker {
 
   private healing = new Map<string, HealingStat>();
 
-  /** Last HP seen per player, and heals whose result is still to come. */
+  /** Last HP per player, and heals waiting for their result line. */
   private hp = new Map<string, number>();
 
   private pending = new Map<string, Pending[]>();
 
-  /** The last damage tick per player; it lands just before a heal tick. */
+  /** The last DoT tick per player. It lands just before the HoT tick. */
   private dots = new Map<string, { t: number; amount: number }>();
 
-  /** Healing reductions on each player. */
   private down = new Map<string, Map<number, Reduction>>();
 
-  /** `target|status` -> the reductions a heal over time was applied under. */
+  /** `target|status` -> reductions active when the HoT was applied. */
   private applied = new Map<string, Reduction[]>();
 
   private counting = false;
@@ -238,7 +218,6 @@ export default class HealTracker {
     return [...on.values()].filter((r) => r.until >= t);
   }
 
-  /** The reductions a heal over time on this player was applied under. */
   private reductionsFor(id: string, status: number, t: number): Reduction[] {
     return this.applied.get(`${id}|${status}`) ?? this.reductionsOn(id, t);
   }
@@ -256,7 +235,7 @@ export default class HealTracker {
     });
   }
 
-  /** Shares out the HP that was missing between the heals that filled it. */
+  /** Splits the missing HP between the heals that filled it. */
   private settle(p: Pending, missing: number) {
     const sum = p.heals.reduce((s, h) => s + h.amount, 0);
     const part = Math.min(1, Math.max(0, missing) / sum);
@@ -269,7 +248,7 @@ export default class HealTracker {
     return p.hp > 0 ? p.maxHp - p.hp : 0;
   }
 
-  /** A 37 line: where an action left the player's HP. */
+  /** Line 37: HP after an action. */
   private result(f: string[]) {
     const id = f[2];
     if (!isPlayer(id) || !f[5]) return;
@@ -308,7 +287,7 @@ export default class HealTracker {
       const value = (f[i + 1] ?? '').padStart(8, '0');
       const amount = amountOf(value);
       if (!Number.isFinite(amount)) continue;
-      // The heal went to the caster rather than the target.
+      // Heal went to the caster instead of the target.
       const reflected = (parseInt(value[4], 16) & 0x8) !== 0;
       const healed = reflected ? src : tgt;
       const add = (id: string, label: string) => {
@@ -364,7 +343,7 @@ export default class HealTracker {
     };
     const status = parseInt(f[5], 16);
     if (status) {
-      // A tick of its own, with its source.
+      // Tick with its own source.
       if (status !== SOLE_SURVIVOR) {
         credit(f[17], this.statusName(status), amount);
       }
@@ -414,7 +393,7 @@ export default class HealTracker {
           this.pending.clear();
           this.counting = true;
         } else if (f[3] === END && t > this.matchStart - 20_000) {
-          // (An end before our start is the previous match finishing.)
+          // Ignore the end of the previous match.
           this.ended = true;
         }
         break;
@@ -470,7 +449,7 @@ export default class HealTracker {
         const dur = Number(f[4]);
         m.set(status, {
           src: f[5],
-          // In case the line saying it wore off is missing.
+          // Fallback if the "wears off" line is missing.
           until: dur > 0 && dur < 3600 ? t + dur * 1000 + GRACE_MS : Infinity,
         });
         break;
@@ -482,7 +461,7 @@ export default class HealTracker {
           this.down.get(f[7])?.delete(status);
         }
         const on = this.statuses.get(f[7])?.get(status);
-        // A status re-granted by someone else is not removed by the old one.
+        // Someone else has re-applied it since.
         if (on && on.src === f[5]) on.until = Math.min(on.until, t + GRACE_MS);
         break;
       }
@@ -490,9 +469,9 @@ export default class HealTracker {
     }
   }
 
-  /** Healing by character name. */
+  /** By character name. */
   healed(): Record<string, HealingStat> {
-    // Anything still waiting never got a result line.
+    // These never got a result line.
     this.pending.forEach((queue) =>
       queue.forEach((p) => this.settle(p, HealTracker.missingOnLine(p))),
     );

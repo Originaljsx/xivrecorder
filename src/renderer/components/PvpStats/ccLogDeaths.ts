@@ -1,12 +1,11 @@
 /**
- * Knockout details that come from the IINACT log rather than PvpStats: the
- * MP a player had when they went down and whether their Guard was ready.
- * See src/main/CCLogDeaths.ts for how they are read.
+ * MP and Guard cooldown on knockouts, from the IINACT log. See
+ * src/main/CCLogDeaths.ts.
  */
 import { useEffect, useState } from 'react';
 import { CCLogDeath, PvpStatsKill, PvpStatsMatch } from 'main/types';
 
-/** Recuperate's MP cost in PvP; at or above this a heal went unused. */
+/** Cost of Recuperate. */
 export const RECUPERATE_MP = 2500;
 export const GUARD_RECAST_S = 30;
 export const GUARD_ACTION_ID = 29054;
@@ -19,9 +18,8 @@ const request = (m: PvpStatsMatch) =>
     : null;
 
 /**
- * Log knockouts for each match id (null = no IINACT log covers it). Stays
- * undefined while loading; the first load of a large history reads the logs
- * once and is cached by the main process after that.
+ * By match id, null if no log covers it. Undefined while loading, which can be
+ * slow the first time.
  */
 export const useLogDeaths = (
   matches: PvpStatsMatch[],
@@ -50,9 +48,8 @@ export const useLogDeaths = (
 };
 
 /**
- * How far the log's clock (the game server's) runs ahead of PvpStats' (the
- * PC's), in ms: the offset most same-name knockout pairs agree on. Undefined
- * when the match has no knockout to line the two up by.
+ * How far the log's clock (server) is ahead of PvpStats' (PC) in ms, by
+ * comparing knockouts. Undefined if there are none to compare.
  */
 export const logClockOffset = (
   kills: PvpStatsKill[],
@@ -77,9 +74,8 @@ export const logClockOffset = (
 };
 
 /**
- * Pair PvpStats knockouts with log knockouts. The log uses the game server's
- * clock and PvpStats the PC's, so first find the offset between them, then
- * match each knockout to the nearest log entry.
+ * Match PvpStats knockouts to the nearest one in the log, after correcting for
+ * the clock offset.
  */
 export const alignLogDeaths = (
   kills: PvpStatsKill[],
@@ -112,21 +108,18 @@ export const alignLogDeaths = (
 
 export const guardReady = (d: CCLogDeath) => d.guardAgo === undefined;
 
-/** Seconds of Guard cooldown left at death (0 when ready). */
+/** In seconds, 0 if ready. */
 export const guardLeft = (d: CCLogDeath) =>
   d.guardAgo === undefined ? 0 : Math.max(0, GUARD_RECAST_S - d.guardAgo);
 
-/* ------------------------------------------------------------------ */
-/* Aggregates                                                          */
-/* ------------------------------------------------------------------ */
+// Aggregates
 
 export type DeathAgg = {
-  /** Deaths found in the log. */
   deaths: number;
-  /** Of those, how many had an MP reading. */
+  /** Deaths with an MP reading. */
   mpDeaths: number;
   mpTotal: number;
-  /** Deaths with enough MP left for at least one Recuperate. */
+  /** Deaths with enough MP left for Recuperate. */
   recuperate: number;
   guardReady: number;
 };
@@ -156,7 +149,6 @@ export const recuperateRate = (a: DeathAgg) =>
 export const guardReadyRate = (a: DeathAgg) =>
   a.deaths ? a.guardReady / a.deaths : NaN;
 
-/** Log knockouts of one player (by character name) in one match. */
 export const deathsOf = (
   logs: LogDeathMap | undefined,
   matchId: string,

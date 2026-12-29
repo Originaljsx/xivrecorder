@@ -1,7 +1,7 @@
 name: Build and release
 
 # Builds every push to master and claude/** branches.
-# On master, a version in package.json that has no release yet is published, and the app then offers it as an update.
+# On master, a new version in package.json is also published, and the app offers it as an update.
 # To release: change the version in package.json and release/app/package.json (and both lock files),
 # and write the release notes in the body of that commit.
 
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: 'Test only: make a draft release that the app never sees'
+        description: 'Test only: make a draft release the app ignores'
         type: boolean
         default: true
 
@@ -27,7 +27,7 @@ defaults:
 
 jobs:
   build:
-    # Not windows-latest: node-gyp 11 can't find that image's newer Visual Studio, which the recording engine is compiled with.
+    # node-gyp 11 can't find the Visual Studio on windows-latest.
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -80,7 +80,7 @@ jobs:
           exe="XIVRecorder-Setup-${{ steps.plan.outputs.version }}.exe"
           test -f "$exe" && test -f "$exe.blockmap"
           grep -qx "version: ${{ steps.plan.outputs.version }}" latest.yml
-          # The app refuses an update whose checksum differs from latest.yml.
+          # The app checks this against latest.yml.
           sum=$(openssl dgst -sha512 -binary "$exe" | base64 -w0)
           grep -qF "$sum" latest.yml
           # About 144 MB is normal. Much smaller means the recording engine is missing.
@@ -100,7 +100,7 @@ jobs:
         run: |
           if [ "$DRAFT" = true ]; then tag="test-$GITHUB_RUN_ID"; title="Test build $VERSION"; else tag="v$VERSION"; title="v$VERSION"; fi
           exe="release/build/XIVRecorder-Setup-$VERSION.exe"
-          # Everything is uploaded before the release goes public, so the app never sees half of it.
+          # Publish after uploading so the app never sees a half-finished release.
           gh release create "$tag" "$exe" "$exe.blockmap" release/build/latest.yml \
             --draft --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
           if [ "$DRAFT" != true ]; then gh release edit "$tag" --draft=false --latest; fi

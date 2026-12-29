@@ -1,10 +1,8 @@
 /**
- * How to encode a clip. Copying the video is instant but can only start on a
- * keyframe, so the clip would begin up to a second before the chosen point.
- * Encoding it again starts and ends on the exact frame.
- *
- * Returns the FFmpeg video options to try in order: the graphics card the
- * recording was made with, then the processor, which always works.
+ * Stream copy can only start on a keyframe, up to a second early, so clips are
+ * re-encoded.
+ * Returns FFmpeg options to try in order: the recording's GPU encoder, then
+ * x264.
  */
 const X264 = ['-c:v libx264', '-preset veryfast', '-crf 18'];
 

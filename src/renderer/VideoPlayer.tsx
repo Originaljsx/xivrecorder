@@ -70,7 +70,6 @@ const playbackRates = [0.25, 0.5, 1, 2];
 const style = { backgroundColor: 'black' };
 const progressInterval = 100;
 
-/** The address the player loads a video from. */
 const getPlayableUrl = (source: string) =>
   source.startsWith('https://') ? source : `vod://xivr/${source}`;
 
@@ -99,11 +98,8 @@ const sliderBaseSx = {
 
 export interface VideoPlayerRef {
   // Exposes external seeking of the video player.
-  // For example from by clicking a timestamp in chat or the match timeline.
   seekAllPlayersTo: (seconds: number) => void;
-  /** Seek using a real UTC epoch millisecond timestamp from match metadata / PvpStats. */
   seekToMatchEpoch: (epochMs: number) => void;
-  /** The inverse: the UTC epoch ms the video is showing right now. */
   getMatchEpoch: () => number | undefined;
 }
 
@@ -190,7 +186,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [duration, setDuration] = useState<number>(0);
 
-  // In clipping mode the controls make way for the clip editor.
   const [clipMode, setClipMode] = useState<boolean>(false);
   const clipModeRef = useRef(clipMode);
   clipModeRef.current = clipMode;
@@ -208,7 +203,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
   // point.
   const timestamp = `#t=${persistentProgress.current}`;
 
-  // The video on disk that is currently selected.
   const diskVideo: RendererVideo | undefined = videos[0];
   const clippable = !multiPlayerMode && diskVideo !== undefined;
 
@@ -292,16 +286,13 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
     };
   };
 
-  /**
-   * Return a Limit Break marker appropriate for the MUI slider component.
-   */
   const getLimitBreakMark = (marker: VideoMarker): SliderMark => {
     const iconColor =
       marker.team === 'own'
-        ? '#facc15' // gold for local player LB
+        ? '#facc15' // local player
         : marker.team === 'friendly'
-          ? '#38bdf8' // sky blue for friendly LB
-          : '#fb7185'; // rose red for enemy LB
+          ? '#38bdf8' // friendly
+          : '#fb7185'; // enemy
 
     return {
       value: marker.time,
@@ -318,9 +309,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
     };
   };
 
-  /**
-   * Return a Match Event marker (checkpoint, overtime, map hazard) for the slider.
-   */
   const getMatchEventMark = (marker: VideoMarker): SliderMark => {
     const iconColor =
       marker.team === 'friendly'
@@ -385,7 +373,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
         .forEach((m) => marks.push(m));
     }
 
-    // PvpStats Limit Break & match event markers (optional, when linked).
     if (config.linkPvpStats && videos[0].pvpStats?.timeline) {
       const lbConfig = convertNumToLimitBreakMarkers(config.limitBreakMarkers);
       if (lbConfig !== LimitBreakMarkers.NONE) {
@@ -1008,9 +995,6 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
     </Tooltip>
   );
 
-  /**
-   * Returns the Match Detail / Scoreboard pop-up button when PvpStats data is linked.
-   */
   const renderMatchDetailButton = () => {
     if (!onOpenMatchDetail || !videos[0]?.pvpStats) return null;
     return (
@@ -1073,7 +1057,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
       return;
     }
 
-    // Finding the edge of a clip needs smaller steps.
+    // Smaller steps for finding the edge of a clip.
     const step = clipModeRef.current ? 1 : 5;
 
     if (e.key === 'k' || e.key === ' ') {
