@@ -12,7 +12,7 @@ import { CC, withAlpha } from '../ccData';
 import { Hover, ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
 import { iconUrl } from '../xivGameData';
 import { useArenaMap } from './arenaMap';
-import { useArenaPicture, useArenaScenery } from './arenaScenery';
+import { useArenaPicture, useArenaScenery, useThings } from './arenaScenery';
 import {
   ActorState,
   ReplayModel,
@@ -386,6 +386,17 @@ const ReplayPlayer = ({
     terrain.minY + ((terrain.h - 1) * terrain.cell) / 2,
   );
 
+  const names = useMemo(() => {
+    const kinds = [
+      ...(model.creatures ?? []).map((c) => c.kind),
+      ...(model.markers ?? [])
+        .map((m) => m.kind)
+        .filter((kind) => kind === 'Yojimbo' || kind === 'Onmyoji'),
+    ];
+    return ['crystal', ...new Set(kinds.map((k) => k.toLowerCase()))];
+  }, [model]);
+  const things = useThings(wanted ? names : []);
+
   const View = mode === '3D' ? Replay3D : Replay2D;
 
   return (
@@ -564,6 +575,7 @@ const ReplayPlayer = ({
             options={options}
             scenery={scenery}
             picture={picture}
+            things={things}
             hideRoof={hideRoof}
           />
           <CrystalGauge

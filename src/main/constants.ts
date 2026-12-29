@@ -45,6 +45,16 @@ export const arenaFiles: Record<number, string> = {
   1358: 'ArcheiaHarmonias',
 };
 
+/** The other models on the website. */
+export const replayModels = [
+  'crystal',
+  'yojimbo',
+  'onmyoji',
+  'antlion',
+  'sabotender',
+  'acutender',
+];
+
 /** Set of all CC territory IDs for fast lookup. */
 export const ccTerritoryIds = new Set(Object.keys(ccTerritories).map(Number));
 

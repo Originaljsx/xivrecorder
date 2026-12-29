@@ -63,3 +63,12 @@ test('ignores pages that are not models, and unknown zones', async () => {
   expect(await arenas.get(1)).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test('downloads the crystal and the creatures, and nothing else', async () => {
+  const arenas = new ArenaModels();
+  fetch.mockResolvedValueOnce(answer(200));
+  expect(text(await arenas.getModel('crystal'))).toBe(model.toString());
+  expect(fetch.mock.calls[0][0]).toMatch(/\/models\/crystal\.glb$/);
+  expect(await arenas.getModel('../arenas/Palaistra')).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

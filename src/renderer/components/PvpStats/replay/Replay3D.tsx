@@ -29,6 +29,7 @@ import {
   hoverSpots,
   kitCooldown,
   limitGaugeAt,
+  markerHeading,
   markerPosition,
   newActorState,
   onSpot,
@@ -38,7 +39,7 @@ import {
   spansAt,
   startView,
 } from './replayModel';
-import { addLights } from './arenaScenery';
+import { addLights, thingScale } from './arenaScenery';
 import {
   CRYSTAL,
   DAMAGE,
@@ -66,11 +67,14 @@ const TRAIL_POINTS = 21;
 /** Larger than life so they're visible from far away. */
 const PAWN_SCALE = 2.2;
 const LABEL_W = 256;
-const LABEL_H = 104;
+const LABEL_H = 146;
+/** From the top: the cast, the buff icons, the bars and the name. */
+const BARS_Y = 82;
+const NAME_Y = 128;
 /** Fraction of the view height. */
 const LABEL_SIZE = 0.1;
 /** Fraction of the view height. */
-const ICON_SIZE = 0.015;
+const ICON_SIZE = 0.018;
 /** Fits 6 icons. */
 const ICONS_W = 320;
 const ICONS_H = 64;
@@ -312,6 +316,34 @@ const Replay3D = (props: ViewProps) => {
     crystalGroup.add(crystal, crystalRing, crystalLight);
     crystalGroup.visible = false;
     scene.add(crystalGroup);
+
+    // Models of the crystal and the creatures. Their geometry and materials are
+    // shared between views, so they aren't disposed.
+    const { fov } = camera;
+    const added = new Map<THREE.Group, THREE.Object3D>();
+    /** Top of the model in yalms, or undefined if it isn't here. */
+    const showThing = (group: THREE.Group, name: string, h: number) => {
+      const thing = propsRef.current.things?.get(name.toLowerCase());
+      if (!thing) return undefined;
+      let object = added.get(group);
+      if (!object) {
+        object = thing.object.clone();
+        added.set(group, object);
+        group.add(object);
+      }
+      const far = camera.position.distanceTo(group.position);
+      const zoom =
+        wrap.clientHeight /
+        2 /
+        Math.tan(THREE.MathUtils.degToRad(fov / 2)) /
+        far;
+      const scale = thingScale(thing, zoom);
+      object.rotation.y = h;
+      object.scale.setScalar(scale);
+      return thing.top * scale;
+    };
+    /** Yalms between a model and its label. */
+    const LABEL_GAP = 0.6;
 
     // Medicine kits and arena events
     type Mark = {
@@ -687,8 +719,11 @@ const Replay3D = (props: ViewProps) => {
         ),
       );
       icons.scale.set((ICON_SIZE * ICONS_W) / ICONS_H, ICON_SIZE, 1);
-      // Under the HP bar, from its left edge, at any distance.
-      icons.center.set((0.34 * LABEL_SIZE) / icons.scale.x, 1);
+      // Above the HP bar, from its left edge, at any distance.
+      icons.center.set(
+        (0.34 * LABEL_SIZE) / icons.scale.x,
+        (-LABEL_SIZE * (LABEL_H - BARS_Y)) / LABEL_W / ICON_SIZE,
+      );
       icons.position.copy(label.position);
       icons.renderOrder = 11;
       icons.visible = false;
@@ -818,7 +853,7 @@ const Replay3D = (props: ViewProps) => {
       const iw = 30;
       const total = iw + (text ? 6 + tw : 0);
       let x = (LABEL_W - total) / 2;
-      const cy = 52;
+      const cy = NAME_Y;
       ctx.beginPath();
       ctx.arc(x + iw / 2, cy, iw / 2, 0, Math.PI * 2);
       ctx.fillStyle = s.dead ? '#3a3a3a' : info.color;
@@ -846,35 +881,35 @@ const Replay3D = (props: ViewProps) => {
         ctx.font = 'bold 18px "Segoe UI", Tahoma, sans-serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 4;
-        ctx.strokeText('KO', LABEL_W / 2, 86);
+        ctx.strokeText('KO', LABEL_W / 2, BARS_Y + 12);
         ctx.fillStyle = '#ff5a4d';
-        ctx.fillText('KO', LABEL_W / 2, 86);
+        ctx.fillText('KO', LABEL_W / 2, BARS_Y + 12);
         // Limit gauge is kept on death.
         if (gauge !== undefined) {
           const bw = 170;
           const bx = (LABEL_W - bw) / 2;
           ctx.globalAlpha = 1;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-          ctx.fillRect(bx - 2, 96, bw + 4, 8);
+          ctx.fillRect(bx - 2, BARS_Y + 22, bw + 4, 8);
           ctx.fillStyle = limitGaugeColor(gauge);
-          ctx.fillRect(bx, 98, bw * gauge, 4);
+          ctx.fillRect(bx, BARS_Y + 24, bw * gauge, 4);
         }
       } else {
         const bw = 170;
         const bx = (LABEL_W - bw) / 2;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-        ctx.fillRect(bx - 2, 74, bw + 4, gauge === undefined ? 22 : 28);
+        ctx.fillRect(bx - 2, BARS_Y, bw + 4, gauge === undefined ? 22 : 28);
         ctx.fillStyle = info.barColor;
-        ctx.fillRect(bx, 76, bw * hp, 12);
+        ctx.fillRect(bx, BARS_Y + 2, bw * hp, 12);
         if (s.shield > 0) {
           ctx.fillStyle = SHIELD;
-          ctx.fillRect(bx, 76, bw * Math.min(1, s.shield / 100), 5);
+          ctx.fillRect(bx, BARS_Y + 2, bw * Math.min(1, s.shield / 100), 5);
         }
         ctx.fillStyle = MP;
-        ctx.fillRect(bx, 90, bw * Math.min(1, s.mp / 10000), 4);
+        ctx.fillRect(bx, BARS_Y + 16, bw * Math.min(1, s.mp / 10000), 4);
         if (gauge !== undefined) {
           ctx.fillStyle = limitGaugeColor(gauge);
-          ctx.fillRect(bx, 96, bw * gauge, 4);
+          ctx.fillRect(bx, BARS_Y + 22, bw * gauge, 4);
         }
       }
       ctx.globalAlpha = 1;
@@ -891,6 +926,8 @@ const Replay3D = (props: ViewProps) => {
     const heal = new THREE.Color(HEAL);
     const select = new THREE.Color(SELECT);
     const grey = new THREE.Color(0x4a4a4a);
+    /** Where the labels go, by creature. */
+    const tops = new Map<string, number>();
     let raf = 0;
 
     const frame = () => {
@@ -919,6 +956,9 @@ const Replay3D = (props: ViewProps) => {
       crystalGroup.visible = Boolean(cs?.seen);
       if (cs?.seen) {
         crystalGroup.position.set(cs.x, cs.z, cs.y);
+        const real = showThing(crystalGroup, 'crystal', cs.h) !== undefined;
+        crystal.visible = !real;
+        crystalLight.visible = !real;
         crystal.position.y = 3.2 + Math.sin(t / 600) * 0.35;
         crystal.rotation.y = t / 900;
         crystalRing.position.y = 0.15;
@@ -1075,9 +1115,18 @@ const Replay3D = (props: ViewProps) => {
         fill.scale.setScalar(Math.max(0.01, GEYSER_RADIUS * k));
         fill.material = k < 1 ? circleFill : circleFlash;
       });
+      const showNpc = (mark: Mark, kind: string, h: number) => {
+        const top = showThing(mark.group, kind, h);
+        mark.mat.visible = top === undefined;
+        if (top === undefined) return;
+        mark.label!.sprite.position.y = top + LABEL_GAP;
+        tops.set(kind, top + LABEL_GAP);
+      };
       creatureMarks.forEach(({ c, mark }) => {
         mark.group.visible = showArena && t >= c.start && t <= c.end;
-        if (mark.group.visible) setLabel(mark, c.kind);
+        if (!mark.group.visible) return;
+        setLabel(mark, c.kind);
+        showNpc(mark, c.kind, 0);
       });
       limitMarks.forEach(({ c, mark, group }) => {
         const on = showArena && t >= c.start && t < c.end;
@@ -1132,6 +1181,8 @@ const Replay3D = (props: ViewProps) => {
               mark,
               `${m.label ?? ''} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`.trim(),
             );
+            const top = m.by && tops.get(m.by);
+            if (top) mark.label!.sprite.position.y = top;
           }
           return;
         }
@@ -1190,6 +1241,7 @@ const Replay3D = (props: ViewProps) => {
           }
         } else if (NPC_TEXT[m.kind]) {
           setLabel(mark, NPC_TEXT[m.kind]);
+          showNpc(mark, m.kind, markerHeading(m, t));
         }
       });
 
@@ -1239,8 +1291,10 @@ const Replay3D = (props: ViewProps) => {
         .find((s) => {
           const h = heightAt(terrain, s.x, s.y);
           if (!s.r) {
+            const [middle, near] = s.tall ? [3, 3.5] : [1.6, 2];
             return (
-              raycaster.ray.distanceToPoint(hit.set(s.x, h + 1.6, s.y)) < 2
+              raycaster.ray.distanceToPoint(hit.set(s.x, h + middle, s.y)) <
+              near
             );
           }
           ground.constant = -h;

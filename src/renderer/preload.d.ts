@@ -106,6 +106,7 @@ declare global {
         }): Promise<CCReplay | null>;
         getWaveform(videoPath: string): Promise<Uint8Array | null>;
         getPvpStatsArenaModel(zone: number): Promise<Uint8Array | null>;
+        getPvpStatsReplayModel(name: string): Promise<Uint8Array | null>;
         backfillPvpStats(): Promise<number>;
       };
     };

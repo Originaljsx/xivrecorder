@@ -16,6 +16,7 @@ import {
   PURPLE_MS,
   TAKER_MS,
   TRICK_FLOOR_HALF,
+  markerHeading,
   markerPosition,
   KIT_SPAWN_MS,
   firstEventAt,
@@ -49,6 +50,7 @@ import {
   shortName,
   shortNumber,
 } from './replayDraw';
+import { thingScale } from './arenaScenery';
 
 const BG = '#101114';
 const FONT = '11px "Segoe UI", Tahoma, sans-serif';
@@ -93,7 +95,7 @@ const Replay2D = (props: ViewProps) => {
 
     const draw = () => {
       raf = requestAnimationFrame(draw);
-      const { model, arena, picture, timeRef, selected, options } =
+      const { model, arena, picture, things, timeRef, selected, options } =
         propsRef.current;
       const W = wrap.clientWidth;
       const H = wrap.clientHeight;
@@ -144,17 +146,37 @@ const Replay2D = (props: ViewProps) => {
         );
       }
 
+      /** False if its model isn't here, so it needs a marker. */
+      const drawThing = (name: string, x: number, y: number, h: number) => {
+        const thing = things?.get(name.toLowerCase());
+        if (!thing?.picture) return false;
+        const size = thing.span * v.zoom * thingScale(thing, v.zoom);
+        ctx.save();
+        ctx.translate(sx(x), sy(y));
+        ctx.rotate(-h);
+        ctx.drawImage(thing.picture, -size / 2, -size / 2, size, size);
+        ctx.restore();
+        return true;
+      };
+
       // Crystal
       const crystal = model.crystal >= 0 ? states[model.crystal] : undefined;
       if (crystal?.seen) {
         const x = sx(crystal.x);
         const y = sy(crystal.y);
-        const r = Math.max(7, v.zoom * 1.6);
         ctx.beginPath();
         ctx.arc(x, y, v.zoom * 5, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(127, 233, 255, 0.35)';
         ctx.lineWidth = 1;
         ctx.stroke();
+      }
+      if (
+        crystal?.seen &&
+        !drawThing('crystal', crystal.x, crystal.y, crystal.h)
+      ) {
+        const x = sx(crystal.x);
+        const y = sy(crystal.y);
+        const r = Math.max(7, v.zoom * 1.6);
         ctx.beginPath();
         ctx.moveTo(x, y - r);
         ctx.lineTo(x + r * 0.7, y);
@@ -238,6 +260,7 @@ const Replay2D = (props: ViewProps) => {
         }
         (model.creatures ?? []).forEach((c) => {
           if (t < c.start || t > c.end) return;
+          if (drawThing(c.kind, c.x, c.y, 0)) return;
           dot(sx(c.x), sy(c.y), big, '#804080');
           label(sx(c.x), sy(c.y), c.kind.slice(0, 2));
         });
@@ -403,6 +426,7 @@ const Replay2D = (props: ViewProps) => {
             default: {
               // Hide until they start moving.
               if (Math.hypot(px - m.x, py - m.y) < 3) break;
+              if (drawThing(m.kind, px, py, markerHeading(m, t))) break;
               const text: Record<string, string> = {
                 Yojimbo: 'Yo',
                 Onmyoji: 'On',
@@ -552,7 +576,7 @@ const Replay2D = (props: ViewProps) => {
           Number(states[b].dead) - Number(states[a].dead),
       );
       hits.current = [];
-      const tall = Math.max(10, R * 0.8);
+      const tall = Math.max(12, R * 0.96);
       ctx.font = FONT;
       ctx.textAlign = 'center';
       order.forEach((i) => {
@@ -630,10 +654,7 @@ const Replay2D = (props: ViewProps) => {
         } else {
           const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
-          // Always leaves room for the icons, so it doesn't move when they come
-          // and go. They may cover the circle's edge.
-          const iconBottom = y - R * 0.7;
-          const by = iconBottom - tall - 6 - extra;
+          const by = y - R - 8 - extra;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
           ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8 + extra);
           if (gauge !== undefined) {
@@ -658,7 +679,7 @@ const Replay2D = (props: ViewProps) => {
             statuses: options.statuses ?? true,
             arena: options.arena ?? true,
           }).filter(({ icon: id }) => gameIcon(id));
-          drawIconRow(ctx, icons, x - bw / 2 - 1, iconBottom, tall);
+          drawIconRow(ctx, icons, x - bw / 2 - 1, by - 2, tall);
           ctx.font = FONT;
         }
 

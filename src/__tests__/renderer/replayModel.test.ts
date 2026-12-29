@@ -6,6 +6,7 @@ import {
   arenaTimerAt,
   castBy,
   kitCooldown,
+  markerHeading,
   markerPosition,
   buildTerrain,
   firstEventAt,
@@ -487,6 +488,21 @@ describe('arena markers', () => {
     const mat = hoverSpots(m, 31_000, { arena: true, kits: false })[0];
     expect(onSpot(mat, 4.9, -4.9, 0)).toBe(true);
     expect(onSpot(mat, 5.1, 0, 0)).toBe(false);
+  });
+
+  it('faces the way it last moved', () => {
+    const m = {
+      kind: 'Yojimbo',
+      id: 1,
+      start: 0,
+      end: 9000,
+      x: 0,
+      y: 0,
+      path: [0, 0, 0, 1000, 4, 0, 2000, 4, 0],
+    };
+    expect(markerHeading(m, 0)).toBe(0);
+    expect(markerHeading(m, 500)).toBeCloseTo(Math.PI / 2);
+    expect(markerHeading(m, 5000)).toBeCloseTo(Math.PI / 2);
   });
 
   it('moves along a path, and jumps a teleport or a long wait', () => {

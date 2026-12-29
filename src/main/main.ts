@@ -470,6 +470,10 @@ ipcMain.handle('pvpstats:getArenaModel', async (_event, zone: number) => {
   return ArenaModels.getInstance().get(Number(zone));
 });
 
+ipcMain.handle('pvpstats:getReplayModel', async (_event, name: string) => {
+  return ArenaModels.getInstance().getModel(String(name));
+});
+
 ipcMain.handle('pvpstats:backfill', async () => {
   return PvpStatsLink.getInstance().linkAllUnlinked();
 });

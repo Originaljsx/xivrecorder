@@ -528,6 +528,19 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   ];
 };
 
+/** The way it last moved, 0 is south. Before that it's 0. */
+export const markerHeading = (m: Marker, t: number) => {
+  const p = m.path ?? [];
+  const [x, y] = markerPosition(m, t);
+  for (let i = p.length - 3; i >= 0; i -= 3) {
+    if (p[i] <= t) {
+      const [dx, dy] = [x - p[i + 1], y - p[i + 2]];
+      if (Math.hypot(dx, dy) > 0.3) return Math.atan2(dx, dy);
+    }
+  }
+  return 0;
+};
+
 /** Times are ms since t0. */
 export type LimitCircle = {
   name: string;
@@ -1250,6 +1263,8 @@ export type HoverSpot = {
   /** In yalms, 0 for dots. */
   r: number;
   square?: boolean;
+  /** The robots and the Red Sands creatures. */
+  tall?: boolean;
   text: string;
 };
 
@@ -1298,7 +1313,7 @@ export const hoverSpots = (
     }
     model.creatures?.forEach((c) => {
       if (t < c.start || t > c.end) return;
-      spots.push({ x: c.x, y: c.y, r: 0, text: TIPS[c.kind] });
+      spots.push({ x: c.x, y: c.y, r: 0, tall: true, text: TIPS[c.kind] });
     });
     model.markers?.forEach((m) => {
       const text = TIPS[m.kind];
@@ -1314,14 +1329,17 @@ export const hoverSpots = (
       if (m.kind === 'Feather' && !m.path) return;
       const [x, y] = markerPosition(m, t);
       // Hide until they start moving.
-      if (
-        (m.kind === 'Yojimbo' || m.kind === 'Onmyoji') &&
-        Math.hypot(x - m.x, y - m.y) < 3
-      ) {
-        return;
-      }
+      const tall = m.kind === 'Yojimbo' || m.kind === 'Onmyoji';
+      if (tall && Math.hypot(x - m.x, y - m.y) < 3) return;
       const mat = m.kind === 'TrickFloor';
-      spots.push({ x, y, r: mat ? TRICK_FLOOR_HALF : 0, square: mat, text });
+      spots.push({
+        x,
+        y,
+        r: mat ? TRICK_FLOOR_HALF : 0,
+        square: mat,
+        tall,
+        text,
+      });
     });
   }
   if (show.kits && t >= model.start + KIT_SPAWN_MS) {

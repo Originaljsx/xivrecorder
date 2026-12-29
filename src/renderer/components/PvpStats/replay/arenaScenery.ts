@@ -1,4 +1,4 @@
-/** Arena model for the replay, see src/main/ArenaModels.ts. */
+/** Models for the replay, see src/main/ArenaModels.ts. */
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -49,6 +49,17 @@ export const addLights = (scene: THREE.Scene) => {
   );
 };
 
+const parse = async (bytes: Uint8Array) => {
+  const buffer = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength,
+  ) as ArrayBuffer;
+  const gltf = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(buffer, '');
+  return gltf.scene as THREE.Object3D;
+};
+
 const loaded = new Map<number, Promise<THREE.Object3D | null>>();
 
 const load = (zone: number) => {
@@ -64,14 +75,8 @@ const load = (zone: number) => {
             loaded.delete(zone);
             return null;
           }
-          const buffer = bytes.buffer.slice(
-            bytes.byteOffset,
-            bytes.byteOffset + bytes.byteLength,
-          ) as ArrayBuffer;
-          const gltf = await new GLTFLoader()
-            .setMeshoptDecoder(MeshoptDecoder)
-            .parseAsync(buffer, '');
-          gltf.scene.traverse((o) => {
+          const scene = await parse(bytes);
+          scene.traverse((o) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
             mesh.frustumCulled = false;
@@ -84,7 +89,7 @@ const load = (zone: number) => {
               mesh.material.vertexColors = false;
             }
           });
-          return gltf.scene as THREE.Object3D;
+          return scene;
         } catch (e) {
           console.warn('[CCReplay] Arena scenery unavailable:', e);
           loaded.delete(zone);
@@ -166,3 +171,141 @@ export const useArenaPicture = (
   y: number,
 ): ArenaPicture | null =>
   useMemo(() => (scenery ? takePicture(scenery, x, y) : null), [scenery, x, y]);
+
+/** The crystal or a creature. It faces south. */
+export type Thing = {
+  name: string;
+  object: THREE.Object3D;
+  /** Largest side in yalms. */
+  size: number;
+  /** Top, in yalms above the ground. */
+  top: number;
+  /** From above, `span` yalms wide and high, with its origin in the middle. */
+  picture: HTMLCanvasElement | null;
+  span: number;
+};
+export type Things = ReadonlyMap<string, Thing>;
+
+/**
+ * In pixels. Zoomed out, they're drawn bigger than they are, up to this. Same
+ * as on the website.
+ */
+const THING_PX = 48;
+/** The crystal is in the way at its real size. */
+const CRYSTAL_SCALE = 0.5;
+const CRYSTAL_PX = 30;
+export const thingScale = (thing: Thing, zoom: number) =>
+  thing.name === 'crystal'
+    ? Math.max(CRYSTAL_SCALE, CRYSTAL_PX / thing.size / zoom)
+    : Math.max(1, THING_PX / thing.size / zoom);
+
+/** How much they glow, so they stand out from the arena. */
+const GLOW = 0.4;
+const CRYSTAL_GLOW = 1;
+const THING_PICTURE_PX = 512;
+
+const thingPicture = (object: THREE.Object3D, span: number) => {
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (e) {
+    console.warn('[CCReplay] WebGL unavailable:', e);
+    return null;
+  }
+  const scene = new THREE.Scene();
+  addLights(scene);
+  scene.add(object);
+  const half = span / 2;
+  const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0, 100);
+  camera.position.y = 50;
+  camera.rotation.x = -Math.PI / 2;
+  renderer.setPixelRatio(1);
+  renderer.setSize(THING_PICTURE_PX, THING_PICTURE_PX, false);
+  renderer.render(scene, camera);
+  const canvas = document.createElement('canvas');
+  canvas.width = THING_PICTURE_PX;
+  canvas.height = THING_PICTURE_PX;
+  canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+  scene.remove(object);
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return canvas;
+};
+
+const loadedThings = new Map<string, Promise<Thing | null>>();
+
+const loadThing = (name: string) => {
+  if (!loadedThings.has(name)) {
+    loadedThings.set(
+      name,
+      (async () => {
+        try {
+          const bytes =
+            await window.electron.ipcRenderer.getPvpStatsReplayModel(name);
+          if (!bytes) {
+            loadedThings.delete(name);
+            return null;
+          }
+          const object = await parse(bytes);
+          object.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const material = mesh.material as THREE.MeshStandardMaterial;
+            material.emissiveMap = material.map;
+            material.emissive.setScalar(
+              name === 'crystal' ? CRYSTAL_GLOW : GLOW,
+            );
+          });
+          const box = new THREE.Box3().setFromObject(object);
+          const { x, y, z } = box.getSize(new THREE.Vector3());
+          const span =
+            2 *
+            Math.max(
+              Math.abs(box.min.x),
+              Math.abs(box.min.z),
+              box.max.x,
+              box.max.z,
+            );
+          return {
+            name,
+            object,
+            size: Math.max(x, y, z),
+            top: box.max.y,
+            picture: thingPicture(object, span),
+            span,
+          };
+        } catch (e) {
+          console.warn('[CCReplay] Model unavailable:', name, e);
+          loadedThings.delete(name);
+          return null;
+        }
+      })(),
+    );
+  }
+  return loadedThings.get(name)!;
+};
+
+/** The ones that have loaded, by name. */
+export const useThings = (names: string[]): Things => {
+  const [things, setThings] = useState<Things>(new Map());
+  const key = names.join();
+  useEffect(() => {
+    let live = true;
+    setThings(new Map());
+    key
+      .split(',')
+      .filter(Boolean)
+      .forEach((name) =>
+        loadThing(name).then(
+          (thing) =>
+            live &&
+            thing &&
+            setThings((others) => new Map(others).set(name, thing)),
+        ),
+      );
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return things;
+};
