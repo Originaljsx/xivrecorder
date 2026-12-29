@@ -1,14 +1,13 @@
 /**
- * Related actions the Actions tab puts on one line: combos, follow-ups and
- * the second half of an action. The same list as ActionSet.cs in the plugin;
- * keep the two in step.
+ * Actions grouped on one line in the Actions tab. Keep in sync with
+ * ActionSet.cs in the plugin.
  */
 import { PvpStatsActionSummary } from 'main/types';
 
-/** Added to a status id, to tell it from an action. */
+/** Offset to tell status ids from action ids. */
 const STATUS = 1_000_000;
 
-/** Name, icon, then each part: id, and whether its casts and hits count. */
+/** Name, icon, then [id, counts casts, counts hits] for each part. */
 export const ACTION_SETS: [string, number, number[][]][] = [
   [
     'Royal Authority Combo',
@@ -545,7 +544,6 @@ const PART_OF = new Map(
   ),
 );
 
-/** The parts of a set as an action or status id. */
 export const setParts = (set: number) =>
   ACTION_SETS[set][2].map(([id]) =>
     id >= STATUS

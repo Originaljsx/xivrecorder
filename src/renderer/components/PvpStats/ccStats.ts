@@ -1,6 +1,5 @@
 /**
- * Match filtering and aggregate statistics for the CC Stats tracker.
- * Ported from PvpStats' CrystallineConflictStatsManager / list classes.
+ * Ported from CrystallineConflictStatsManager and the list classes in PvpStats.
  */
 import { PvpStatsMatch, PvpStatsPlayer, PvpStatsTeam } from 'main/types';
 import {
@@ -22,9 +21,7 @@ import {
   newShieldAgg,
 } from './ccLogShields';
 
-/* ------------------------------------------------------------------ */
-/* Filters                                                             */
-/* ------------------------------------------------------------------ */
+// Filters
 
 export const QUEUES = ['Casual', 'Ranked', 'Custom', 'Unknown'] as const;
 export const TIME_RANGES = [
@@ -192,9 +189,7 @@ export const filterMatches = (
   });
 };
 
-/* ------------------------------------------------------------------ */
-/* Aggregates                                                          */
-/* ------------------------------------------------------------------ */
+// Aggregates
 
 export type Agg = { matches: number; wins: number; losses: number };
 
@@ -203,7 +198,6 @@ const newAgg = (): Agg => ({ matches: 0, wins: 0, losses: 0 });
 export const winRate = (a: Agg) => (a.matches ? a.wins / a.matches : NaN);
 export const winDiff = (a: Agg) => a.wins - a.losses;
 
-/** Increment from the local player's point of view. */
 const addLocal = (a: Agg, m: PvpStatsMatch) => {
   a.matches += 1;
   const r = matchResult(m);
@@ -211,7 +205,6 @@ const addLocal = (a: Agg, m: PvpStatsMatch) => {
   else if (r === 'LOSS') a.losses += 1;
 };
 
-/** Increment from a given team's point of view. */
 const addTeam = (a: Agg, m: PvpStatsMatch, team: TeamName) => {
   a.matches += 1;
   if (m.winner === team) a.wins += 1;
@@ -271,7 +264,7 @@ export const teamBoard = (t?: PvpStatsTeam): Board => {
       sum[k] += b[k];
     });
   }
-  // Prefer the scoreboard's own team totals where present.
+  // Prefer the scoreboard's own totals.
   if (t.kills !== undefined) sum.kills = t.kills;
   if (t.deaths !== undefined) sum.deaths = t.deaths;
   if (t.assists !== undefined) sum.assists = t.assists;
@@ -285,7 +278,7 @@ export const teamBoard = (t?: PvpStatsTeam): Board => {
 
 const div = (a: number, b: number) => (b ? a / b : 0);
 
-/** CCScoreboardTally derived metrics. */
+/** CCScoreboardTally */
 export const derived = (b: Board, teamKills?: number) => ({
   kda: div(b.kills + b.assists, Math.max(b.deaths, 1)),
   damagePerKA: div(b.damageDealt, b.kills + b.assists),
@@ -308,9 +301,9 @@ export type StatBlock = {
   statMatches: number;
   minutes: number;
   jobCounts: Record<string, number>;
-  /** MP / Guard at knockout, over matches covered by an IINACT log. */
+  /** Only matches with an IINACT log. */
   deathLog: DeathAgg;
-  /** Shields given / absorbed, over matches covered by an IINACT log. */
+  /** Only matches with an IINACT log. */
   shieldLog: ShieldAgg;
   favoredJob?: string;
   world?: string;
@@ -363,7 +356,7 @@ const addPlayer = (
   const pb = playerBoard(p);
   const tb = teamBoard(m.teams[team]);
   if (!withRecuperate && sh) {
-    // Only matches with a log can have Recuperate taken off.
+    // Recuperate can only be subtracted if there's a log.
     const off = (name: string) => sh[name]?.healedRecuperate ?? 0;
     pb.hpRestored = Math.max(0, pb.hpRestored - off(p.name));
     const teamOff = (m.teams[team]?.players ?? []).reduce(
@@ -420,7 +413,6 @@ const sourceOk = (
   return src.opponents;
 };
 
-/** CC Jobs tab. */
 export const computeJobStats = (
   matches: PvpStatsMatch[],
   src: StatSources,
@@ -441,7 +433,6 @@ export const computeJobStats = (
   return JOBS.map((j) => ({ job: j.abbr, ...finish(map.get(j.abbr)!) }));
 };
 
-/** CC Players tab. */
 export const computePlayerStats = (
   matches: PvpStatsMatch[],
   src: StatSources,
@@ -469,9 +460,7 @@ export const computePlayerStats = (
   return [...map.entries()].map(([alias, b]) => ({ alias, ...finish(b) }));
 };
 
-/* ------------------------------------------------------------------ */
-/* Summary                                                             */
-/* ------------------------------------------------------------------ */
+// Summary
 
 export type SimpleAgg = Agg & { job?: string; name?: string; world?: string };
 
@@ -566,9 +555,7 @@ export const computeSummary = (matches: PvpStatsMatch[]) => {
   };
 };
 
-/* ------------------------------------------------------------------ */
-/* Records                                                             */
-/* ------------------------------------------------------------------ */
+// Records
 
 export type RecordGroup = { match: PvpStatsMatch; items: [string, string][] };
 
@@ -582,7 +569,7 @@ const loserProgress = (m: PvpStatsMatch) => {
   return m.teams[loser]?.progress ?? 0;
 };
 
-/** CrystallineConflictRecords superlatives, grouped per match. */
+/** Grouped by match. */
 export const computeRecords = (matches: PvpStatsMatch[]): RecordGroup[] => {
   const ordered = [...matches].sort((a, b) => matchTime(a) - matchTime(b));
   type Rec = { m?: PvpStatsMatch; v: number };
@@ -714,9 +701,7 @@ export const computeRecords = (matches: PvpStatsMatch[]): RecordGroup[] => {
   return groups;
 };
 
-/* ------------------------------------------------------------------ */
-/* Credit graph                                                        */
-/* ------------------------------------------------------------------ */
+// Credit graph
 
 export type CreditSeg = {
   start: number;

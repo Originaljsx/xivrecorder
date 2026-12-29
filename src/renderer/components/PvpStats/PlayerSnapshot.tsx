@@ -1,7 +1,6 @@
 /**
- * How a player was at a moment on the timeline: HP with the shield over it,
- * MP, then their buffs and debuffs. Laid out like the plugin's
- * WindowManager.DrawPlayerSnapshot.
+ * HP, shield, MP and statuses at a point in time. Same layout as
+ * WindowManager.DrawPlayerSnapshot in the plugin.
  */
 import React from 'react';
 import { PvpStatsSnapshot } from 'main/types';
@@ -14,7 +13,7 @@ const PlayerSnapshot = ({ snapshot }: { snapshot: PvpStatsSnapshot }) => {
   const share = (n: number, of: number) =>
     Math.min(100, (100 * n) / Math.max(1, of));
   const hp = share(snapshot.hp, snapshot.maxHp);
-  // What does not fit after the HP starts again from the left.
+  // Shield that doesn't fit after the HP wraps around to the left.
   const after = Math.min(snapshot.shield, 100 - hp);
   const before = Math.min(100, snapshot.shield - after);
   const bar = (left: number, width: number, background: string) => (

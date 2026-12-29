@@ -30,7 +30,6 @@ import { send } from './main';
 import { Readable } from 'stream';
 import { ESupportedEncoders } from './obsEnums';
 import Recorder from './Recorder';
-// FFXIV constants
 import { defaultIINACTLogPath } from './constants';
 
 /**
@@ -607,9 +606,7 @@ const markForVideoForDelete = async (videoPath: string) => {
     metadata.delete = true;
     await writeMetadataFile(videoPath, metadata);
   } catch (error) {
-    // This isn't a total disaster, the video may reappear in the UI until
-    // it is deleted. Just log it so it's diagnosable, a user could fix it
-    // easily with a manual delete.
+    // The video may show up in the UI again until it's deleted by hand.
     console.error(
       '[Util] Failed to mark a video for deletion',
       videoPath,
@@ -861,9 +858,6 @@ const runFirstTimeSetupActionsObs = () => {
   }
 };
 
-/**
- * Does a directory contain at least one IINACT network log?
- */
 const hasNetworkLogs = (dir: string): boolean => {
   try {
     return fs
@@ -875,14 +869,12 @@ const hasNetworkLogs = (dir: string): boolean => {
 };
 
 /**
- * Work out where IINACT is actually writing its logs.
- *
- * The naive %USERPROFILE%\Documents\IINACT guess is wrong whenever Windows
- * redirects Documents to OneDrive, so we prefer, in order:
- *   1. The LogFilePath in IINACT's own Dalamud config.
- *   2. Electron's notion of the Documents folder (follows the redirect).
- *   3. The plain and OneDrive profile paths.
- * Directories that already contain a Network_*.log win over empty ones.
+ * Find where IINACT writes its logs. Documents may be redirected to OneDrive,
+ * so check:
+ * 1. LogFilePath in IINACT's Dalamud config
+ * 2. Electron's Documents folder
+ * 3. The default and OneDrive paths Folders with a Network_*.log win over empty
+ * ones.
  */
 const detectIINACTLogPath = (): string | undefined => {
   const candidates: string[] = [];

@@ -7,7 +7,7 @@ declare module '@excalidraw/excalidraw' {
     readonly EVENTUALLY: 'EVENTUALLY';
   };
 
-  /** The subset of Excalidraw's imperative API that we use. */
+  /** Only the parts we use. */
   export interface ExcalidrawImperativeAPI {
     updateScene: (sceneData: {
       elements?: readonly any[];
@@ -17,7 +17,7 @@ declare module '@excalidraw/excalidraw' {
     setActiveTool: (tool: { type: string; locked?: boolean }) => void;
   }
 
-  /** The subset of Excalidraw's app state that we read in onChange. */
+  /** Only the parts we use. */
   export interface ExcalidrawAppState {
     activeTool: { type: string };
     currentItemStrokeColor: string;

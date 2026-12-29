@@ -9,10 +9,7 @@ using Lumina.Models.Models;
 
 namespace ArenaExport;
 
-/// <summary>
-/// Collects placed models into one mesh per material (transforms baked in)
-/// and writes them as a binary glTF.
-/// </summary>
+// Merges placed models into one mesh per material and writes them as .glb.
 public sealed class SceneBuilder(GameData game)
 {
     private const int MaxTexture = 512;
@@ -63,7 +60,7 @@ public sealed class SceneBuilder(GameData game)
                 batch.Colors.Add(ToByte(c.Z));
                 batch.Colors.Add(255);
             }
-            // A mirrored placement flips the winding.
+            // Mirrored models have flipped winding.
             var flip = world.GetDeterminant() < 0;
             for (var i = 0; i + 2 < mesh.Indices.Length; i += 3)
             {
@@ -108,13 +105,13 @@ public sealed class SceneBuilder(GameData game)
         }
         catch
         {
-            // Untextured is fine.
+            // No texture.
         }
         diffuseOf[path] = found;
         return found;
     }
 
-    /// <summary>Writes the .glb and returns a JSON fragment of counts.</summary>
+    // Returns the counts as a JSON fragment.
     public string Write(string file)
     {
         var bin = new MemoryStream();
@@ -228,7 +225,7 @@ public sealed class SceneBuilder(GameData game)
         {
             gltf["images"] = images;
             gltf["textures"] = textures;
-            // Linear + mipmaps, repeating.
+            // Linear with mipmaps, repeating.
             gltf["samplers"] = new[] { new { magFilter = 9729, minFilter = 9987, wrapS = 10497, wrapT = 10497 } };
         }
 
@@ -257,7 +254,7 @@ public sealed class SceneBuilder(GameData game)
         return $"\"materials\":{materials.Count},\"textures\":{images.Count},\"triangles\":{triangles},\"bytes\":{o.Length}";
     }
 
-    /// <summary>A game texture as PNG, at most MaxTexture pixels a side.</summary>
+    // PNG, scaled down to MaxTexture.
     private byte[]? LoadPng(string path, out bool masked)
     {
         masked = false;
@@ -298,7 +295,8 @@ public sealed class SceneBuilder(GameData game)
                     if (a / n < 128) clear++;
                 }
             }
-            // Cut-out textures (foliage, grates) have a real share of clear pixels.
+            // Cut-out textures (foliage, grates) have a lot of transparent
+            // pixels.
             masked = clear > ow * oh / 50 && clear < (long)ow * oh * 95 / 100;
             if (!masked)
                 for (var i = 0; i < oh; i++)

@@ -50,7 +50,7 @@ const ability = (
 
 const build = () => {
   const b = new ReplayBuilder(S + 40_000);
-  // Someone in the city before the match must not leak into the replay.
+  // Someone in the city before the match.
   add(b, 0, combatant(['10000099', 'City Person'], '13', 0, 0));
   add(b, 5000, '01|ts|472|the Red Sands|hash');
   add(b, 5100, combatant(A, '17', -80, 10));
@@ -119,7 +119,7 @@ const build = () => {
 test('decodes damage, heals and large values', () => {
   expect(decodeEffect(['750003', '1F400000'], 0)).toEqual([8000, 1]);
   expect(decodeEffect(['4', '03E80000'], 0)).toEqual([1000, 2]);
-  // 0x0186A0 = 100000 damage, byte-scrambled.
+  // 0x0186A0 = 100000, byte-scrambled.
   expect(decodeEffect(['750003', '86A14001'], 0)).toEqual([100000, 1]);
   expect(decodeEffect(['F', '10E28000'], 0)).toEqual([0, 0]);
 });
@@ -141,11 +141,11 @@ test('builds a replay of only the match', () => {
   const [alice, bob, crystal] = r.actors;
   expect(alice.job).toBe(0x17);
   expect(crystal.kind).toBe('crystal');
-  // Memory lines only list what changed; the rest carries over.
+  // Memory lines only have what changed.
   expect(alice.pos.slice(5, 10)).toEqual([41_000 - 5100, -70, 10, 1.5, 1.5]);
   expect(alice.tgt).toEqual([41_000 - 5100, 1]);
   expect(crystal.pos.slice(-5)).toEqual([42_000 - 5100, -10, 0, 1.5, -1.57]);
-  // The killing blow shows Bob at 0 HP.
+  // Killing blow.
   expect(bob.vit.slice(-4)).toEqual([47_000 - 5100, 0, 60000, 8000]);
 });
 
@@ -195,7 +195,7 @@ test('records casts, actions, statuses and knockouts', () => {
     },
     { t: at(45_000), k: 's', s: 1, id: 0xbee, n: 'Guard', g: 1, d: 4 },
     { t: at(46_000), k: 'r', s: 1, id: 0xbee },
-    // Both lines of the AoE fold into one event; the no-effect self hit goes.
+    // Both AoE lines are merged, and the self hit without effect is dropped.
     {
       t: at(47_000),
       k: 'a',
@@ -221,7 +221,7 @@ test('puts Doton under the ninja, as its line has no position', () => {
   const extra = (id: string) =>
     `264|ts|${A[0]}|${id}|00000A3B|0||||1.499|${A[0]}|hash`;
   add(c, 50_000, extra('734A'));
-  // Salted Earth has one, so a line without it is not used.
+  // Salted Earth has a position, so lines without one are ignored.
   add(c, 51_000, extra('71A6'));
   expect(c.build()!.events.filter((e) => e.k === 'p')).toEqual([
     { t: 44_900, k: 'p', s: 0, id: 29514, x: -80, y: 10 },
@@ -237,7 +237,7 @@ test('keeps where Mesotes was put and moved to, and Seraph', () => {
   add(c, 50_000, extra('7252', '1', '12.345|-6.000|1.500'));
   add(c, 55_000, extra('7253', '1', '20.000|-8.000|1.500'));
   add(c, 55_500, extra('7235', '1', '3.000|4.000|1.500'));
-  // Leaves no circle, and one without a position.
+  // No circle, then one without a position.
   add(c, 56_000, extra('723A', '1', '1.000|2.000|1.500'));
   add(c, 57_000, extra('7253', '0', '||'));
   expect(c.build()!.events.filter((e) => e.k === 'p')).toEqual([

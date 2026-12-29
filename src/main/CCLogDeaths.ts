@@ -1,13 +1,8 @@
 /**
- * Reads Crystalline Conflict knockouts out of the IINACT network log, for the
- * two things PvpStats can't tell us: how much MP a player had when they went
- * down (its victim snapshot is taken after death, when MP is already 0) and
- * whether their Guard was off cooldown (it only stores per-match totals for
- * non-LB actions).
- *
- * Logs are large (~0.5 MB/min), so each file is binary searched by timestamp
- * and only the match's own window is read. Results are cached on disk per
- * PvpStats match id, since a finished match's log never changes.
+ * Reads knockouts from the IINACT log, for the victim's MP and Guard cooldown.
+ * PvpStats doesn't have these: its snapshot is taken after death, when MP is
+ * already 0.
+ * Cached on disk per match.
  */
 import fs from 'fs';
 import path from 'path';
@@ -21,16 +16,15 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCLogRequest = { id: string; start: number; end: number };
 
-/** PvP Guard (action 29054). */
+/** Guard (29054) */
 const GUARD_ID = '717E';
 const GUARD_RECAST_S = 30;
 /**
- * IINACT stamps lines with the game server's clock while PvpStats uses the
- * PC's, and the two can be tens of seconds apart, so read generously around
- * the match. The renderer lines knockouts up by name and time offset.
+ * The log uses the server's clock and PvpStats the PC's. They can be tens of
+ * seconds apart.
  */
 const PAD_MS = 60_000;
-/** Matches this fresh may still be getting flushed to the log. */
+/** IINACT may still be writing newer matches to the log. */
 const SETTLE_MS = 2 * 60_000;
 const CACHE_VERSION = 20;
 const DEATH_TYPES = new Set(['21', '22', '25', '39']);
@@ -46,7 +40,6 @@ const LINE_TYPES = new Set([
   '38',
 ]);
 
-/** What one match's log pass yields. */
 type Entry = {
   deaths: CCLogDeath[];
   shields: Record<string, CCLogShieldStat>;
@@ -112,7 +105,7 @@ export default class CCLogDeaths {
     files: LogFile[],
     req: CCLogRequest,
   ): Promise<Entry | null> {
-    // Extra lead so a Guard used just before the first death still counts.
+    // Extra lead to catch a Guard used just before the first death.
     const from = req.start - PAD_MS - GUARD_RECAST_S * 1000;
     const to = req.end + PAD_MS;
     const covering = files.filter((f) => f.start <= to && f.end >= from);
@@ -150,8 +143,8 @@ export default class CCLogDeaths {
     for (const lf of covering) {
       // eslint-disable-next-line no-await-in-loop
       await scanLog(lf.file, from, to, LINE_TYPES, (f, t) => {
-        // Before the shields, so a hit's statuses are read as they were when
-        // it landed rather than after its results came in.
+        // Has to run before the shields, so the hit sees the statuses from when
+        // it landed.
         actions.add(f, t);
         shields.add(f, t);
         healing.add(f, t);
@@ -242,8 +235,7 @@ export default class CCLogDeaths {
   }
 
   /**
-   * The log pass for each requested match, or null where no log covers the
-   * match. Calls are serialised so the cache stays coherent.
+   * Null if no log covers the match. Runs one at a time because of the cache.
    */
   private load(reqs: CCLogRequest[]): Promise<Record<string, Entry | null>> {
     const run = async () => {
@@ -297,21 +289,20 @@ export default class CCLogDeaths {
     return out;
   }
 
-  /** Knockouts per match id (null = no IINACT log covers the match). */
+  /** By match id. Null if no log covers the match. */
   public async get(
     reqs: CCLogRequest[],
   ): Promise<Record<string, CCLogDeath[] | null>> {
     return CCLogDeaths.pick(await this.load(reqs), (e) => e.deaths);
   }
 
-  /** Defensive cooldowns and crowd control per match id, for the timeline. */
   public async getActions(
     reqs: CCLogRequest[],
   ): Promise<Record<string, CCLogActions | null>> {
     return CCLogDeaths.pick(await this.load(reqs), (e) => e.actions);
   }
 
-  /** Shield totals per match id, by character name. */
+  /** By character name. */
   public async getShields(
     reqs: CCLogRequest[],
   ): Promise<Record<string, Record<string, CCLogShieldStat> | null>> {

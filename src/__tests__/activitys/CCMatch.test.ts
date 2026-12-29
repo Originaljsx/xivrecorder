@@ -51,7 +51,7 @@ describe('CCMatch', () => {
     const match = new CCMatch(start, 1034);
     match.end(end, true);
 
-    // ~146.7 seconds + 6 second overrun
+    // ~146.7s + 6s overrun
     expect(match.duration).toBeGreaterThan(152);
     expect(match.duration).toBeLessThan(154);
   });

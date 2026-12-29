@@ -1,8 +1,4 @@
-/**
- * Raid/trial encounter pull activity.
- *
- * Each pull (combat engagement to wipe or kill) is a separate activity.
- */
+/** One pull, up to the wipe or kill. */
 import Activity from './Activity';
 import { Metadata } from '../main/types';
 import { VideoCategory } from '../types/VideoCategory';
@@ -22,9 +18,7 @@ export default class RaidEncounter extends Activity {
     this._zoneID = zoneId;
     this._zoneName = zoneName;
     this._pullNumber = pullNumber;
-    // 2-second overrun to capture the moment of kill/wipe.
     this._overrun = 2;
-    // Pre-pull buffer: use countdown duration if available, else default 5s.
     this._bufferSeconds = bufferSeconds;
   }
 

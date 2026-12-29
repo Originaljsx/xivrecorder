@@ -13,9 +13,6 @@ interface IProps {
   appState: AppState;
 }
 
-/**
- * Opens the XIV Recorder project page, for help, bug reports and releases.
- */
 export default function GitHubButton(props: IProps) {
   const { appState } = props;
 

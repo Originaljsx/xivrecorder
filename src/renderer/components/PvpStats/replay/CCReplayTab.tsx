@@ -1,7 +1,4 @@
-/**
- * "Replay" tab of the match details: the whole match played back from the
- * IINACT log, top-down or in 3D, with a roster, an event feed and a scrubber.
- */
+/** "Replay" tab of the match details. */
 import React, {
   useCallback,
   useEffect,
@@ -45,13 +42,11 @@ type Props = {
   match: PvpStatsMatch;
   timeline?: PvpStatsTimeline | null;
   onSeekToEpoch?: (epochMs: number) => void;
-  /** The UTC epoch ms the recording is showing right now, if one is open. */
+  /** Epoch ms the recording is at, if one is open. */
   getVideoEpoch?: () => number | undefined;
-  /** Gets the window out of the way so the recording can be watched. */
   onShowVideo?: () => void;
-  /** Where to open it, on the plugin's clock, instead of where it was left. */
+  /** Start time on the plugin's clock. Overrides the saved position. */
   openAt?: number;
-  /** The window is hidden: stop playing. */
   paused?: boolean;
 };
 
@@ -59,10 +54,7 @@ const SPEEDS = ['0.25x', '0.5x', '1x', '2x', '4x', '8x'] as const;
 type Speed = (typeof SPEEDS)[number];
 type Mode = '2D' | '3D';
 
-/**
- * Where each match's replay was left, so closing the window, or switching
- * to another tab or to the recording, does not send it back to the start.
- */
+/** Saved position by match, so reopening a replay continues where it was. */
 type Place = {
   t: number;
   mode: Mode;
@@ -74,7 +66,7 @@ type Place = {
 };
 const places = new Map<string, Place>();
 
-/** Replay to show before the gates open and after the match ends. */
+/** Shown before the gates open and after the match ends. */
 const LEAD_IN_MS = 3000;
 const LEAD_OUT_MS = 4000;
 
@@ -117,7 +109,6 @@ const Bar = ({
   value: number;
   color: string;
   height: number;
-  /** Drawn over the top of the bar. */
   shield?: number;
 }) => (
   <div
@@ -170,9 +161,9 @@ const ReplayPlayer = ({
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
   const arena = useArenaMap(replay.zone, terrain);
   const scenery = useArenaScenery(replay.zone);
-  /** Off shows the plain floor plan in 3D instead of the game's arena. */
+  /** 3D only. Off uses the plain floor plan. */
   const [gameArena, setGameArena] = useState(place?.gameArena ?? true);
-  /** Cuts the arena off above head height, so a ceiling cannot hide the fight. */
+  /** Cuts off ceilings above head height. */
   const [hideRoof, setHideRoof] = useState(place?.hideRoof ?? true);
 
   const minT = Math.max(0, model.start - LEAD_IN_MS);
@@ -218,7 +209,7 @@ const ReplayPlayer = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, minT, seek]);
 
-  /* Remember the place: settings as they change, the time when leaving. */
+  // Save the position when leaving.
   const placeRef = useRef<Omit<Place, 't'>>();
   placeRef.current = { mode, speed, selected, options, gameArena, hideRoof };
   useEffect(() => {
@@ -242,8 +233,8 @@ const ReplayPlayer = ({
     if (epoch !== undefined) seek(epoch - replay.t0 + model.clockOffset);
   };
 
-  /* The clock: advances the shared time ref every frame; React state only
-     follows a few times a second, for the roster, feed and scrubber. */
+  // The time ref updates every frame, but React state only a few times a
+  // second.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -272,7 +263,7 @@ const ReplayPlayer = ({
     setPlaying(!playing);
   };
 
-  /* ---------- roster ---------- */
+  // Roster
   const states = useMemo(() => {
     const out = new Map<number, ActorState>();
     model.players.forEach((i) =>
@@ -291,7 +282,7 @@ const ReplayPlayer = ({
     );
   };
 
-  /* ---------- feed ---------- */
+  // Feed
   const lbIds = useMemo(
     () => new Set((timeline?.limitBreaks ?? []).map((lb) => lb.actionId)),
     [timeline],
@@ -359,7 +350,7 @@ const ReplayPlayer = ({
   const selectedGauge =
     selected !== null ? limitGaugeAt(model, selected, uiTime) : undefined;
 
-  /* ---------- scrubber ---------- */
+  // Scrubber
   const trackRef = useRef<HTMLDivElement>(null);
   const scrubbing = useRef(false);
   const scrubTo = (clientX: number) => {
@@ -407,7 +398,7 @@ const ReplayPlayer = ({
         else if (e.key === 'ArrowRight') seek(timeRef.current + 5000);
       }}
     >
-      {/* ---------- controls ---------- */}
+      {/* controls */}
       <div
         style={{
           display: 'flex',
@@ -534,7 +525,7 @@ const ReplayPlayer = ({
         )}
       </div>
 
-      {/* ---------- view + side panel ---------- */}
+      {/* view and side panel */}
       <div style={{ display: 'flex', gap: 6, flex: 1, minHeight: 0 }}>
         <div
           style={{
@@ -718,7 +709,7 @@ const ReplayPlayer = ({
         </div>
       </div>
 
-      {/* ---------- scrubber ---------- */}
+      {/* scrubber */}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
         ref={trackRef}

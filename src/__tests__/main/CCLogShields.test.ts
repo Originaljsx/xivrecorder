@@ -7,12 +7,11 @@ const C = ['10000003', 'Cara Cc'];
 const D = ['10000004', 'Dan Dd'];
 const TURRET = ['40000020', 'Bishop Autoturret'];
 
-/** Real barrier statuses (see shieldStatuses.ts). */
 const DIAGNOSIS = 'C25';
 const AEGIS = 'C98';
 const HAIMA = 'C26';
 
-/** An action line; `effects` are flags/value pairs. */
+/** `effects` are flags/value pairs. */
 const action = (
   src: string[],
   tgt: string[],
@@ -34,7 +33,7 @@ const action = (
 };
 const applies = (status: string) => ['100E', `0${status}0000`];
 const HIT = ['750003', '0'];
-/** Result of an action on one combatant: their shield now reads `pct`. */
+/** Result line, with the shield at `pct`. */
 const result = (who: string[], seq: string, pct: number) => [
   '37',
   'ts',
@@ -92,8 +91,7 @@ const run = (lines: [number, string[]][]) => {
   return t.result();
 };
 
-// A reading of N% is taken as N + 0.5, since the game truncates: on 60,000
-// max HP a reading of 20 is 12,300 and a reading of 5 is 3,300.
+// N% counts as N + 0.5. With 60,000 max HP, 20% is 12,300 and 5% is 3,300.
 
 test('credits total and effective shielding to the caster', () => {
   const r = run([
@@ -101,10 +99,10 @@ test('credits total and effective shielding to the caster', () => {
     [1000, action(A, B, 'Eukrasian Diagnosis', '01', applies(DIAGNOSIS))],
     [1100, result(B, '01', 20)],
     [1100, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
-    // Cara's hit is fully absorbed and leaves 5%.
+    // Fully absorbed, 5% left.
     [2000, action(C, B, 'Fire', '02', HIT)],
     [2100, result(B, '02', 5)],
-    // The rest runs out unused.
+    // The rest expires.
     [9000, lose(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
     [9000, statuses(B, 0)],
   ]);
@@ -133,7 +131,7 @@ test('counts a barrier that restores itself when broken', () => {
     [1000, action(A, B, 'Pneuma', '01', applies(HAIMA))],
     [1100, result(B, '01', 6)],
     [1100, gain(HAIMA, 'Haima', A, B)],
-    // Broken and restored at once: the level reads the same throughout.
+    // Breaks and restores itself, so the percentage doesn't change.
     [4000, action(C, B, 'Fire', '02', HIT)],
     [4050, statuses(B, 6)],
     [4050, gain(HAIMA, 'Haima', A, B)],
@@ -148,7 +146,7 @@ test('treats a normal barrier being granted again as a recast, not a break', () 
   const r = run([
     [1000, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
     [1000, statuses(B, 13)],
-    // Recast while untouched: nothing was absorbed, nothing new went up.
+    // Recast without being hit.
     [6000, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
     [6000, statuses(B, 13)],
   ]);
@@ -163,7 +161,7 @@ test('treats a normal barrier being granted again as a recast, not a break', () 
 
 test('uses shields up by priority, not by which is older', () => {
   const r = run([
-    // Radiant Aegis is up first, but Eukrasian Diagnosis ranks above it.
+    // Radiant Aegis is older, but Eukrasian Diagnosis has priority.
     [1000, gain(AEGIS, 'Radiant Aegis', D, B)],
     [1000, statuses(B, 20)],
     [3000, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
@@ -194,7 +192,7 @@ test('credits the shield whose status went away, not just the oldest', () => {
     [1000, statuses(B, 10)],
     [3000, gain(AEGIS, 'Radiant Aegis', D, B)],
     [3000, statuses(B, 20)],
-    // The hit uses up Dan's shield exactly; its status then drops off.
+    // Uses up Dan's shield exactly.
     [5000, action(C, B, 'Fire', '03', HIT)],
     [5100, result(B, '03', 10)],
     [5150, lose(AEGIS, 'Radiant Aegis', D, B)],
@@ -277,7 +275,7 @@ test('ignores shields put up before the gates open', () => {
     [8000, gain(AEGIS, 'Radiant Aegis', A, A)],
     [8000, statuses(A, 20)],
   ]);
-  // The pre-match cast is not "given", but what it absorbs still counts.
+  // Cast before the match, so it's not "given", but the absorbed part counts.
   expect(r['Alice Aa']).toEqual({
     given: 0,
     effective: 12300,
@@ -300,13 +298,13 @@ test('a Tempera Coat swapped for Tempera Grassa was not absorbed', () => {
     [1000, action(A, A, 'Tempera Coat', '01', ['E00F', `${COAT}0000`])],
     [1000, gain(COAT, 'Tempera Coat', A, A)],
     [1000, statuses(A, 22)],
-    // A hit is on its way when the Coat is given up.
+    // Hit in flight when Tempera Coat is swapped out.
     [3000, action(C, A, 'Fire', '02', HIT)],
     [3100, grassa([])],
     [3100, statuses(A, 0)],
     [3100, lose(COAT, 'Tempera Coat', A, A)],
     [3200, result(A, '02', 0)],
-    // The shared barrier goes up a second later and soaks a hit.
+    // The party shield goes up 1s later and absorbs a hit.
     [4100, grassa(applies(GRASSA))],
     [4200, gain(GRASSA, 'Tempera Grassa', A, A)],
     [4200, statuses(A, 15)],
@@ -328,7 +326,7 @@ test('a shield that ran out just before a hit was not absorbed', () => {
     [1000, action(A, B, 'Eukrasian Diagnosis', '01', applies(DIAGNOSIS))],
     [1100, result(B, '01', 20)],
     [1100, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
-    // It lasts 10 seconds. The hit is on its way when it runs out.
+    // Expires after 10s with a hit in flight.
     [11000, action(C, B, 'Fire', '02', HIT)],
     [11100, statuses(B, 0)],
     [11100, lose(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],

@@ -1,11 +1,6 @@
-// Exports a zone's static scenery (terrain plates and placed background
-// models, with their diffuse textures) from a local FFXIV install into one
-// binary glTF file, for XIV Recorder's 3D match replay.
-//
+// Exports a zone's terrain and background models from a local FFXIV install to
+// a .glb, for the 3D replay.
 // Usage: arena-export <sqpack dir> <TerritoryType id> <out.glb>
-//
-// Nothing here ships game assets: it only converts what is already on the
-// player's own disk, and the output stays in the app's local cache.
 using System.Numerics;
 using ArenaExport;
 using Lumina;
@@ -68,7 +63,6 @@ if (lgb != null)
     foreach (var layer in lgb.Layers)
         Walk(layer.InstanceObjects, Matrix4x4.Identity, 0);
 
-// Terrain plates.
 var tera = game.GetFile($"{root}/bgplate/terrain.tera");
 if (tera != null)
 {

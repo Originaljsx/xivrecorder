@@ -38,7 +38,7 @@ const replay: CCReplay = {
       name: 'Alice Aa',
       kind: 'player',
       job: 23,
-      // Walks east, stands still for 10s, steps north, then respawns far away.
+      // Walks east, stands still for 10s, steps north, then respawns.
       pos: [
         0,
         0,
@@ -143,19 +143,19 @@ test('interpolates movement but not standing still or respawns', () => {
   const p = { x: 0, y: 0, z: 0, h: 0 };
   samplePosition(a, 500, p);
   expect(p.x).toBeCloseTo(5);
-  // Stood still for most of the 10s gap, then moved in its last moments.
+  // Stood still for most of the gap.
   samplePosition(a, 6000, p);
   expect([p.x, p.y]).toEqual([10, 0]);
   samplePosition(a, 10_650, p);
   expect(p.y).toBeCloseTo(-2);
   expect(p.z).toBeCloseTo(2);
   expect(p.h).toBeCloseTo(Math.PI / 2);
-  // 80 yalms in a second is a respawn: hold, then jump.
+  // 80y in 1s is a respawn.
   samplePosition(a, 11_900, p);
   expect(p.x).toBe(10);
   samplePosition(a, 12_000, p);
   expect(p.x).toBe(90);
-  // Before the first sample, show the first known position.
+  // Before the first sample.
   expect(samplePosition(a, -50, p)).toBe(true);
   expect(p.x).toBe(0);
 });
@@ -189,15 +189,15 @@ test('builds teams, spans and the clock offset', () => {
     isLocal: false,
   });
   expect(m.actors[0].color).not.toBe(m.actors[1].color);
-  // Log clock is 2s ahead of the PC clock here.
+  // The log's clock is 2s ahead.
   expect(m.clockOffset).toBe(2000);
 
-  // Guard was removed early; Sprint ended by the knockout.
+  // Guard was removed early, Sprint ended on death.
   expect(spansAt(m.statuses[0], 2000).map((s) => s.name)).toEqual(['Guard']);
   expect(spansAt(m.statuses[0], 3200)).toEqual([]);
   expect(spansAt(m.statuses[0], 4500).map((s) => s.name)).toEqual(['Sprint']);
   expect(spansAt(m.statuses[0], 5500)).toEqual([]);
-  // The cast was cancelled half a second in.
+  // Cancelled after 0.5s.
   expect(spansAt(m.casts[1], 2400)).toHaveLength(1);
   expect(spansAt(m.casts[1], 2600)).toEqual([]);
   expect(m.deaths).toHaveLength(1);
@@ -219,7 +219,7 @@ test('learns ground height from where players stood', () => {
   const t = buildTerrain(replay);
   expect(heightAt(t, 0, 0)).toBeCloseTo(1, 0);
   expect(heightAt(t, 90, 0)).toBeGreaterThan(5);
-  // Unvisited ground takes the height of what is nearby.
+  // Unvisited cells use the height nearby.
   expect(heightAt(t, 100, 10)).toBeGreaterThan(4);
   expect(t.visited.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(4);
 });
@@ -259,7 +259,7 @@ describe('medicine kits', () => {
   });
 
   it('places pickups from the plugin on the replay clock, on the nearest kit', () => {
-    // The Red Sands: kits at (-79, -53.5), (0, -50), (0, 50) and (79, 53.5).
+    // Red Sands
     const m = buildModel(replay, undefined, [
       { timestamp: 1_040_000, player: 'Alice Aa', x: 2, z: 47 },
       { timestamp: 1_075_000, player: 'Alice Aa', x: -3, z: 52 },
@@ -345,8 +345,8 @@ describe('arena markers', () => {
           z: 17,
           path: [1_030_000, 0, 17, 1_031_000, 2, 17],
         },
-        // Older data has no action for a cast. The bombs' own are left out:
-        // the fuse shows them. Others are named after whoever is casting.
+        // Older data has no action for casts. Bomb casts are skipped, the rest
+        // are named after the caster.
         {
           kind: 'Cast',
           id: 0,
@@ -378,7 +378,6 @@ describe('arena markers', () => {
     ]);
     expect(m.markers?.[1].path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
     expect(m.heatWaves).toEqual([45_000]);
-    // Only there around its cast.
     expect(m.creatures).toEqual([
       { kind: 'Sabotender', x: 52, y: 8, start: 38_000, end: 44_700 },
     ]);
@@ -472,7 +471,7 @@ describe('arena markers', () => {
     const texts = (t: number, arena = true, kits = true) =>
       hoverSpots(m, t, { arena, kits }).map((s) => s.text.split(':')[0]);
     expect(texts(21_000, true, false)).toEqual(['Bomb core', 'Trick floor']);
-    // Gone off.
+    // Already flipped.
     expect(texts(31_000, true, false)).toEqual(['Trick floor']);
     expect(texts(21_000, false, false)).toEqual([]);
     const mat = hoverSpots(m, 31_000, { arena: true, kits: false })[0];
@@ -548,7 +547,7 @@ describe('Standard-issue Elixir', () => {
 });
 
 describe('limit break circles', () => {
-  /** As logged: the animation, then the circle itself. */
+  /** Logged twice: animation, then the circle. */
   const put = (t: number, id: number, x: number, y: number, after = 900) =>
     [t - after, t].map((at) => ({ t: at, k: 'p', s: 1, id, x, y }) as const);
   const status = (t: number, s: number, id: number) =>
@@ -666,7 +665,7 @@ describe('limit break circles', () => {
         put(35_500, 29267, 9, 1)[1],
       ]),
     ).toEqual([['Mesotes', 5, 5, 6, 20_000, 35_050]]);
-    // Still up, though where it was first put is missing from the log.
+    // Still up, even though the log is missing the first position.
     expect(
       circles([status(20_100, 1, 3118), ...put(26_000, 29267, 9, 1), lost]),
     ).toEqual([['Mesotes', 5, 9, 1, 26_000, 35_050]]);

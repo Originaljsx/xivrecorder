@@ -1,12 +1,11 @@
 /**
- * Defensive cooldowns and crowd control for the match timeline, which
- * PvpStats does not record (it keeps limit breaks only). Read from the
- * IINACT log; see src/main/CCLogActions.ts.
+ * Defensives and crowd control for the timeline, from the IINACT log. See
+ * src/main/CCLogActions.ts.
  */
 import { useEffect, useState } from 'react';
 import { CCLogActions, PvpStatsMatch } from 'main/types';
 
-/** Mirrors KeyActionKind in src/main/CCLogActions.ts. */
+/** Same as KeyActionKind in src/main/CCLogActions.ts. */
 export const KA_DEFENSIVE = 0;
 export const KA_CONTROL = 1;
 export const KA_HINDER = 2;
@@ -15,7 +14,7 @@ export const KA_GUARD_CRACK = 4;
 export const KA_VULNERABILITY = 5;
 export const KA_AMPLIFICATION = 7;
 
-/** Extra damage taken under each vulnerability status, in percent. */
+/** In percent. */
 export const VULNERABILITY_PERCENT: Readonly<Record<number, number>> = {
   3154: 20, // Chain Saw
   4283: 10, // Shield Smite
@@ -27,24 +26,24 @@ export const VULNERABILITY_PERCENT: Readonly<Record<number, number>> = {
   4111: 10, // Clawed Muse
 };
 
-/** Extra damage dealt under each amplification that is not 10%. */
+/** Anything not listed is 10%. */
 export const AMPLIFICATION_PERCENT: Readonly<Record<number, number>> = {
   2282: 8, // Embolden
 };
 
 export type KeyAction = {
-  /** Epoch ms on PvpStats' clock. */
+  /** Epoch ms, PvpStats' clock. */
   t: number;
   actionId: number;
   kind: number;
-  /** Character names, without home world. */
+  /** Without world. */
   actor: string;
   targets: string[];
-  /** The control status landed, 0 if none. */
+  /** 0 if none. */
   status: number;
 };
 
-/** Undefined while loading, null when no IINACT log covers the match. */
+/** Undefined while loading, null if no log covers the match. */
 export const useLogActions = (
   match: PvpStatsMatch,
 ): CCLogActions | null | undefined => {
@@ -69,10 +68,7 @@ export const useLogActions = (
   return data;
 };
 
-/**
- * Unpack the log's events onto PvpStats' clock. `offset` is how far the
- * log's clock runs ahead (see logClockOffset).
- */
+/** `offset` is how far the log's clock is ahead, see logClockOffset. */
 export const unpackActions = (
   a: CCLogActions | null | undefined,
   offset: number,

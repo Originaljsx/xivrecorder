@@ -42,7 +42,7 @@ describe('clipMath', () => {
     const out = framesOf(clip, { start: 99.99, stop: 109.9 }, 0.1);
     expect(out.start).toBeCloseTo(99.94);
     expect(out.stop).toBeCloseTo(109.95);
-    // A preview that has not caught up yet is ignored.
+    // Ignore a preview that hasn't caught up yet.
     const late = framesOf(clip, { start: 80 }, 0.1);
     expect(late.start).toBeCloseTo(99.95);
     expect(late.stop).toBeCloseTo(109.95);

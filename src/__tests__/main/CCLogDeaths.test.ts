@@ -19,7 +19,7 @@ import CCLogDeaths from '../../main/CCLogDeaths';
 
 const S = Date.parse('2026-12-12T06:00:00.000Z');
 
-/** IINACT style timestamp: 7 fractional digits and an explicit offset. */
+/** With 7 fractional digits and an offset, like IINACT. */
 const ts = (ms: number) =>
   new Date(ms).toISOString().replace(/\.(\d{3})Z$/, '.$10000+00:00');
 
@@ -58,7 +58,7 @@ const HIT: [string, string] = ['A209', 'Frost Star'];
 
 beforeAll(() => {
   const lines: string[] = [];
-  // Enough earlier traffic that the reader has to binary search.
+  // Enough lines to need the binary search.
   for (let i = 0; i < 12000; i += 1) {
     lines.push(
       `00|${ts(S - 3_600_000 + i * 250)}|0039||Some unrelated chat line padding|hash`,
@@ -73,14 +73,14 @@ beforeAll(() => {
     ability(S + 150_000, B, HIT, C, [1000, 2000]),
     ability(S + 151_000, B, HIT, C, [0, 0]),
     death(S + 152_000, C, B),
-    // Long after the match: not part of it.
+    // Long after the match.
     death(S + 900_000, B, C),
   );
   fs.writeFileSync(
     path.join(logDir, 'Network_30307_20261212.log'),
     `${lines.join('\n')}\n`,
   );
-  // Not a network log: must be ignored.
+  // Not a network log.
   fs.writeFileSync(path.join(logDir, 'Network_30307_20261212 - Copy.log'), 'x');
 });
 
@@ -91,9 +91,9 @@ test('reads MP and Guard state at each knockout', async () => {
     { id: 'm1', start: S, end: S + 300_000 },
   ]);
   expect(r.m1).toEqual([
-    // Killing blow at +21s; MP from the last hit while alive; Guard 11s ago.
+    // Killed at +21s. MP is from the last hit while alive, Guard was 11s ago.
     { name: 'Alice Aa', t: S + 21_000, mp: 6500, guardAgo: 11 },
-    // Guard used 51s earlier is off cooldown again.
+    // Guard was 51s ago, so it's ready again.
     { name: 'Cara Cc', t: S + 151_000, mp: 2000 },
   ]);
 });

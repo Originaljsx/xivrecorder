@@ -1,7 +1,4 @@
-/**
- * Port of PvpStats' CrystallineConflictMatchDetail window
- * (Windows/Detail/CrystallineConflictMatchDetail.cs).
- */
+/** Port of PvpStats' CrystallineConflictMatchDetail.cs. */
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Film } from 'lucide-react';
 import {
@@ -123,10 +120,10 @@ import {
 } from './ccLogDeaths';
 
 const TEAMS: TeamName[] = ['Astra', 'Umbra'];
-/** Medicine kits are drawn with the Standard-issue Elixir's icon. */
+/** Standard-issue Elixir */
 const KIT_ICON_ACTION = 29055;
 
-/** Arena event kinds, for the timeline's search box. */
+/** For the timeline search. */
 const ARENA_LABELS: Record<string, string> = {
   Eruption: 'Eruption',
   BombCore: 'Bomb Core',
@@ -158,7 +155,7 @@ const LOG_NOTE =
   'last value seen while the player was still alive; orange means at least ' +
   'one Recuperate (2,500 MP) went unused. A faded Guard icon means Guard was ' +
   'still on its 30s cooldown.';
-/** Secondary LB hits that PvpStats folds into their parent cast. */
+/** PvpStats merges these into their parent cast. */
 const SKIPPED_LBS = new Set([29499, 29469, 29267]);
 const NO_SHIELDS: CCLogShieldStat = {
   given: 0,
@@ -172,17 +169,15 @@ type Props = {
   match: PvpStatsMatch;
   onSeekToEpoch?: (epochMs: number) => void;
   onWatchVideo?: () => void;
-  /** Asks the host window for more room (the Replay tab needs it). */
+  /** Requests a wider window for the Replay tab. */
   onWantWide?: () => void;
-  /** The UTC epoch ms the recording is showing right now, if one is open. */
+  /** Epoch ms the recording is at, if one is open. */
   getVideoEpoch?: () => number | undefined;
-  /** Gets the window out of the way so the recording can be watched. */
   onShowVideo?: () => void;
-  /** The window is collapsed to its title bar. */
   collapsed?: boolean;
 };
 
-/** The tab each match was left on, so reopening a match picks up there. */
+/** Last open tab by match id. */
 const lastTab = new Map<string, string>();
 
 type Tab = 'Scoreboard' | 'Timeline' | 'Graphs' | 'Actions' | 'Replay';
@@ -194,7 +189,7 @@ const useTimeline = (match: PvpStatsMatch) => {
   useEffect(() => {
     let live = true;
     setTl(match.timeline);
-    // One kept with a video from before players' HP and statuses were.
+    // Saved before snapshots were recorded.
     const old = match.timeline?.kills.some((k) => !k.victimSnapshot);
     if ((!match.timeline || old) && match.timelineId) {
       window.electron.ipcRenderer
@@ -209,9 +204,7 @@ const useTimeline = (match: PvpStatsMatch) => {
   return tl ?? null;
 };
 
-/* ================================================================== */
-/* Header + roster (shared with the side drawer)                       */
-/* ================================================================== */
+// Header and roster, shared with the side drawer
 
 export const matchDurationSec = (match: PvpStatsMatch) =>
   match.matchStart && match.matchEnd
@@ -350,8 +343,6 @@ export const CCMatchHeader = ({
   );
 };
 
-/* ================================================================== */
-
 const CCMatchDetail = ({
   match,
   onSeekToEpoch,
@@ -365,7 +356,7 @@ const CCMatchDetail = ({
   const [tab, setTabState] = useState<Tab>(
     () => (lastTab.get(match.id) as Tab | undefined) ?? 'Scoreboard',
   );
-  /** The moment clicked in the timeline, until another tab is picked. */
+  /** Time clicked in the timeline. Reset when switching tabs. */
   const [replayAt, setReplayAt] = useState<number>();
   const setTab = (t: Tab) => {
     setReplayAt(undefined);
@@ -374,12 +365,12 @@ const CCMatchDetail = ({
   };
   useEffect(() => {
     if (tab === 'Replay') onWantWide?.();
-    // Only when the window opens.
+    // Only on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const logDeaths = useLogDeaths(useMemo(() => [match], [match]));
   const logShields = useLogShields(useMemo(() => [match], [match]));
-  /** Per character name; undefined when no IINACT log covers the match. */
+  /** By character name, undefined if no log covers the match. */
   const allShields = logShields?.[match.id] ?? undefined;
   const advanced = useAdvancedScoreboard();
   const shields = advanced ? allShields : undefined;
@@ -389,13 +380,13 @@ const CCMatchDetail = ({
   const dmgAmp = useDamageCountsAmplification();
   const dmgShields = useDamageCountsShields();
   const logList = logDeaths?.[match.id];
-  /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
+  /** MP and Guard on knockouts, from the log. */
   const koLog = useMemo(
     () => alignLogDeaths(timeline?.kills ?? [], logList ?? []),
     [timeline, logList],
   );
   const logActions = useLogActions(match);
-  /** Defensive cooldowns and crowd control from the log, on PvpStats' clock. */
+  /** From the log, on PvpStats' clock. */
   const keyActions = useMemo(
     () =>
       unpackActions(
@@ -404,7 +395,7 @@ const CCMatchDetail = ({
       ),
     [logActions, timeline, logList],
   );
-  /** Per character name, over the knockouts found in the log. */
+  /** By character name. */
   const deathAggs = useMemo(() => {
     const m = new Map<string, DeathAgg>();
     koLog.forEach((d) => {
@@ -424,7 +415,7 @@ const CCMatchDetail = ({
   const isLocal = (p?: PvpStatsPlayer) =>
     Boolean(p && playerAlias(p) === match.localPlayer);
 
-  /* ---------- names / icons for actions ---------- */
+  // Action names and icons
   const actionIds = useMemo(() => {
     const ids = new Set<number>(KEY_ACTIONS.map(([id]) => id));
     timeline?.limitBreaks.forEach((lb) => ids.add(lb.actionId));
@@ -463,8 +454,7 @@ const CCMatchDetail = ({
   const actionName = (id: number) =>
     getAction(id)?.name ?? getLimitBreakName(id);
 
-  /* ---------- player rendering (DrawPlayer) ---------- */
-  /** `snapshot` is how they were then, shown when pointed at, or below if `open`. */
+  // Port of DrawPlayer. `snapshot` goes in the tooltip, or below if `open`.
   const playerTag = (
     name?: string,
     highlightLocal = false,
@@ -498,7 +488,7 @@ const CCMatchDetail = ({
     );
   };
 
-  /* ---------- header ---------- */
+  // Header
   const durationSec = matchDurationSec(match);
 
   const copyCsv = () => {
@@ -526,9 +516,7 @@ const CCMatchDetail = ({
     navigator.clipboard?.writeText(csv);
   };
 
-  /* ================================================================ */
-  /* Scoreboard                                                       */
-  /* ================================================================ */
+  // Scoreboard
   const [showPct, setShowPct] = useState(false);
   const [showTeams, setShowTeams] = useState(true);
   const [teamFilter, setTeamFilter] = useState<Record<TeamName, boolean>>({
@@ -543,9 +531,9 @@ const CCMatchDetail = ({
     player?: PvpStatsPlayer;
     b: ReturnType<typeof teamBoard>;
     teamB: ReturnType<typeof teamBoard>;
-    /** Knockouts found in the IINACT log (MP / Guard at death). */
+    /** From the IINACT log. */
     da?: DeathAgg;
-    /** Shields from the IINACT log; absent when no log covers the match. */
+    /** From the IINACT log, missing if no log covers the match. */
     sh?: CCLogShieldStat;
     teamSh?: CCLogShieldStat;
   };
@@ -708,7 +696,6 @@ const CCMatchDetail = ({
   });
 
   const dmgBase = statCol('damageDealt', 'Damage\nDealt', 65);
-  /** Damage Dealt, with what the player's amplifications gave others and what enemy shields absorbed. */
   const dealt = (r: SbRow): number =>
     r.b.damageDealt +
     (dmgAmp && !r.isTeam ? (r.sh?.amplified ?? 0) : 0) +
@@ -1144,9 +1131,7 @@ const CCMatchDetail = ({
     </div>
   );
 
-  /* ================================================================ */
-  /* Timeline                                                         */
-  /* ================================================================ */
+  // Timeline
   const [filtersOpen, setFiltersOpen] = useState<{
     x: number;
     y: number;
@@ -1177,7 +1162,7 @@ const CCMatchDetail = ({
       ? (lb.effectTimestamp ?? lb.timestamp)
       : lb.timestamp;
 
-  /** "4,500 MP [Guard]" after a knockout, from the IINACT log. */
+  /** "4,500 MP [Guard]" */
   const koDetail = (d: CCLogDeath): ReactNode => {
     const recups = Math.floor((d.mp ?? 0) / RECUPERATE_MP);
     const ready = guardReady(d);
@@ -1296,7 +1281,6 @@ const CCMatchDetail = ({
     );
   };
 
-  /** A defensive cooldown or crowd control, from the IINACT log. */
   const describeKa = (a: KeyAction): ReactNode => {
     const [first, ...rest] = a.targets;
     const statusName = a.status ? getStatus(a.status)?.name : undefined;
@@ -1351,7 +1335,7 @@ const CCMatchDetail = ({
     );
   };
 
-  /** An arena event, worded as the plugin words it. */
+  /** Same text as in the plugin. */
   const describeArena = (a: PvpStatsArenaEvent): ReactNode => {
     const [first, ...rest] = a.players;
     const players = first && (
@@ -1498,11 +1482,9 @@ const CCMatchDetail = ({
       .filter((lb) => !SKIPPED_LBS.has(lb.actionId))
       .forEach((lb) => evs.push({ kind: 'lb', t: lbTime(lb), lb }));
     keyActions.forEach((a) => evs.push({ kind: 'ka', t: a.t, a }));
-    // Medicine kits picked up, from the plugin's replay recording.
     (timeline.pickups ?? []).forEach((p) =>
       evs.push({ kind: 'kit', t: p.timestamp, p }),
     );
-    // Arena events, from the plugin.
     (timeline.arenaEvents ?? []).forEach((a) => {
       if (match.matchStart && a.timestamp < match.matchStart) return;
       evs.push({ kind: 'arena', t: a.timestamp, a });
@@ -1929,9 +1911,7 @@ const CCMatchDetail = ({
     );
   };
 
-  /* ================================================================ */
-  /* Graphs                                                           */
-  /* ================================================================ */
+  // Graphs
   const [koIcons, setKoIcons] = useState(true);
   const [lbIcons, setLbIcons] = useState(true);
 
@@ -1974,9 +1954,7 @@ const CCMatchDetail = ({
     </div>
   );
 
-  /* ================================================================ */
-  /* Actions                                                          */
-  /* ================================================================ */
+  // Actions
   const [source, setSource] = useState('ALL');
   const [combine, setCombine] = useState(true);
   const allPlayers = useMemo(
@@ -2219,8 +2197,6 @@ const CCMatchDetail = ({
     );
   };
 
-  /* ================================================================ */
-
   const hasPostMatch = matchPlayers(match).some((p) => p.kills !== undefined);
   const tabs: Tab[] = timeline
     ? [
@@ -2303,17 +2279,11 @@ const CCMatchDetail = ({
   );
 };
 
-/* ================================================================== */
-/* Floating window                                                     */
-/* ================================================================== */
+// Floating window
 
-/** Height of the app's title bar, which nothing clickable may sit under. */
+/** Nothing clickable may be under this. */
 const APP_TITLE_BAR = 34;
 
-/**
- * "Match Details: {id}" window, floating over the app like an ImGui window:
- * drag by the title bar, resize from the corner, Esc or ✕ to close.
- */
 export const CCMatchDetailWindow = ({
   match,
   onClose,
@@ -2325,10 +2295,7 @@ export const CCMatchDetailWindow = ({
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
   const rootRef = useRef<HTMLDivElement>(null);
-  /**
-   * Keep the whole title bar on screen and below the app's own title bar,
-   * so the collapse and close buttons can always be clicked.
-   */
+  /** Keep the title bar on screen, so the buttons can always be clicked. */
   const clampPos = (p: { x: number; y: number }) => {
     const w = rootRef.current?.offsetWidth ?? 780;
     return {
@@ -2354,14 +2321,12 @@ export const CCMatchDetailWindow = ({
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      // Collapsed, Esc belongs to whatever is being watched underneath.
+      // When collapsed, leave Esc to the video.
       if (e.key === 'Escape' && !collapsedRef.current) onClose();
     };
     const move = (e: MouseEvent) => {
       if (!drag.current) return;
-      // The button came up somewhere we never heard about (outside the app,
-      // or over its title bar): stop, or the window would follow the mouse
-      // forever and its buttons could never be reached.
+      // The button was released outside the app, so stop dragging.
       if (e.buttons === 0) {
         drag.current = null;
         return;
@@ -2394,7 +2359,7 @@ export const CCMatchDetailWindow = ({
     };
   }, [onClose]);
 
-  // Collapsing or widening changes the size, so make sure it still fits.
+  // Keep it on screen after a size change.
   useEffect(() => {
     setPos((p) => clampPos(p));
   }, [collapsed, width]);

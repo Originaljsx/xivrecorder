@@ -135,13 +135,13 @@ type Metadata = {
   date?: number; // alias for start, used by some FFXIV activities
   clippedAt?: number; // epoch time of clipping
   result: boolean;
-  /** How the result was determined (CC): pvpstats | crystal | unknown. */
+  /** pvpstats | crystal | unknown */
   resultSource?: string;
-  /** CC: the local player's team name (Astra/Umbra), once linked to PvpStats. */
+  /** CC, from PvpStats */
   localTeam?: string;
-  /** CC: the winning team name (Astra/Umbra), once linked to PvpStats. */
+  /** CC, from PvpStats */
   winner?: string;
-  /** CC: scoreboard imported from the PvpStats Dalamud plugin. */
+  /** CC, from PvpStats */
   pvpStats?: PvpStatsMatch;
   zoneID?: number;
   zoneName?: string;
@@ -152,18 +152,15 @@ type Metadata = {
   tag?: string;
   delete?: boolean; // signals video should be deleted when possible
   uniqueHash?: string; // used to group multiple viewpoints of one activity
-  /** Size of the video file on disk in bytes, recorded when saved. */
+  /** In bytes. */
   size?: number;
-  /** The OBS encoder the video was recorded with. */
+  /** OBS encoder id. */
   encoder?: string;
   protected?: boolean;
   appVersion?: string;
 };
 
-/**
- * One player's line on a Crystalline Conflict scoreboard, as exported from
- * the PvpStats plugin's database by tools/pvpstats-export.
- */
+/** From tools/pvpstats-export. */
 type PvpStatsPlayer = {
   name: string;
   world: string;
@@ -191,7 +188,7 @@ type PvpStatsTeam = {
   damageDealt?: number;
   damageTaken?: number;
   hpRestored?: number;
-  /** Seconds (team total). */
+  /** Seconds, whole team. */
   timeOnCrystal?: number;
 };
 
@@ -202,7 +199,7 @@ type PvpStatsRank = {
   credit: number;
 };
 
-/** How a player was at a moment, as the plugin kept it. */
+/** From the plugin. */
 type PvpStatsSnapshot = {
   hp: number;
   maxHp: number;
@@ -216,15 +213,15 @@ type PvpStatsSnapshot = {
 
 type PvpStatsLimitBreak = {
   actionId: number;
-  /** Epoch ms of cast. */
+  /** Epoch ms. */
   timestamp: number;
-  /** Epoch ms of impact (absent if ghosted). */
+  /** Epoch ms of impact, missing if ghosted. */
   effectTimestamp?: number;
   actor: string;
   actorWorld: string;
   targets: string[];
   ghosted: boolean;
-  /** By player name: when it was cast, and when it landed. */
+  /** By player name, on cast and on impact. */
   castSnapshots?: Record<string, PvpStatsSnapshot>;
   effectSnapshots?: Record<string, PvpStatsSnapshot>;
 };
@@ -239,47 +236,40 @@ type PvpStatsKill = {
   killerSnapshot?: PvpStatsSnapshot;
 };
 
-/** A medicine kit picked up off the ground, from the plugin's replay. */
+/** From the plugin's replay. */
 type PvpStatsPickup = {
-  /** Epoch ms on the plugin's clock. */
+  /** Epoch ms, plugin clock. */
   timestamp: number;
   player: string;
   playerWorld?: string;
-  /** Where the player was standing, in game coordinates (x east, z south). */
+  /** Player position (x east, z south). */
   x: number;
   z: number;
 };
 
-/**
- * An arena event from the plugin: an eruption, turbulence, the pneumatic
- * parade, a heat wave or a sandpit creature. `kind` is the plugin's
- * ArenaEventKind name.
- */
+/** `kind` is the plugin's ArenaEventKind. */
 type PvpStatsArenaEvent = {
-  /** Epoch ms on the plugin's clock. */
+  /** Epoch ms, plugin clock. */
   timestamp: number;
   kind: string;
-  /** Character names it affected, if it singles any out. */
+  /** Affected players, if any. */
   players: string[];
-  /** Hardcore stacks for a bomb core, damage each for the Sabotender. */
+  /** Hardcore stacks (bomb core) or damage per player (Sabotender). */
   value: number;
 };
 
-/**
- * Something an arena event put on the map, from the plugin's replay. `kind`
- * is the plugin's ReplayMarkerKind name.
- */
+/** From the plugin's replay. `kind` is the plugin's ReplayMarkerKind. */
 type PvpStatsMarker = {
   kind: string;
-  /** The action, for a cast. */
+  /** Action id, for casts. */
   id: number;
-  /** Epoch ms first and last seen; for a cast, when it starts and lands. */
+  /** Epoch ms. For casts, start and end of the cast. */
   start: number;
   end: number;
-  /** Game coordinates (x east, z south). */
+  /** x east, z south */
   x: number;
   z: number;
-  /** For things that move: epoch ms, x, z, repeated. */
+  /** Epoch ms, x, z repeated. Only for markers that move. */
   path?: number[];
 };
 
@@ -309,7 +299,7 @@ type PvpStatsActionSummary = {
   id: number;
   isStatus?: boolean;
   isMedkit?: boolean;
-  /** Several related actions put together: which of ACTION_SETS. */
+  /** Index into ACTION_SETS. */
   set?: number;
   casts: number;
   targets: number;
@@ -320,102 +310,83 @@ type PvpStatsActionSummary = {
   statusMisses: number;
 };
 
-/**
- * A knockout as seen in the IINACT network log, used for what PvpStats does
- * not record: the victim's MP while still alive and their Guard cooldown.
- */
+/** From the IINACT log. */
 type CCLogDeath = {
-  /** Character name (the log has no home world). */
+  /** Without world, the log doesn't have it. */
   name: string;
-  /** Epoch ms of the killing blow (or of the death line if none was seen). */
+  /** Epoch ms of the killing blow, or of the death line. */
   t: number;
-  /** Last MP seen while the victim still had HP, if any. */
+  /** Last MP while alive. */
   mp?: number;
-  /** Seconds between the victim's last Guard cast and the death, if < 30. */
+  /** Seconds since their last Guard, if under 30. */
   guardAgo?: number;
 };
 
-/**
- * One player's shields (barriers) in a match, from the IINACT log. All
- * amounts are HP, accurate to about 1% of the shielded player's max HP.
- */
+/** From the IINACT log, in HP. Accurate to ~1% of the target's max HP. */
 type CCLogShieldStat = {
-  /** Shield this player put on anyone, themselves included. */
+  /** To anyone, including themselves. */
   given: number;
-  /** Of `given`, what went on to absorb damage. */
+  /** Part of `given` that absorbed damage. */
   effective: number;
-  /** Damage shields absorbed for this player, whoever cast them. */
+  /** By shields from anyone. */
   absorbed: number;
-  /** Damage this player dealt that enemy shields absorbed. */
+  /** Damage dealt that was absorbed by enemy shields. */
   blocked: number;
   /** Action name -> [given, effective, times cast]. */
   by: Record<string, [number, number, number]>;
-  /**
-   * Damage this player's mitigation prevented, on anyone: their own Guard,
-   * a Phalanx on the party, a Horrid Roar on an enemy. Direct hits only.
-   */
+  /** Damage prevented by this player's mitigation. No DoTs. */
   mitigated?: number;
-  /** Status name -> damage it prevented. */
+  /** By status name. */
   mitigatedBy?: Record<string, number>;
-  /** Of `mitigated`, what Guard (whole or halved) prevented. */
+  /** Part of `mitigated` from Guard. */
   mitigatedGuard?: number;
-  /** The names in `mitigatedBy` that are Guard. */
   mitigatedGuardNames?: string[];
   /**
-   * Extra damage other players dealt because of this player's damage
-   * amplifications (Toxikon on an enemy, Embolden on an ally and so on).
+   * Extra damage other players dealt because of this player's buffs and
+   * debuffs.
    */
   amplified?: number;
-  /** Status name -> its part of `amplified`. */
+  /** By status name. */
   amplifiedBy?: Record<string, number>;
-  /**
-   * Action or status name -> HP it restored for the scoreboard's HP
-   * Restored. Adds up to the game's number, give or take.
-   */
+  /** HP Restored by action or status name. */
   healedBy?: Record<string, number>;
-  /** The same without overheal. */
+  /** Without overheal. */
   healedEffectiveBy?: Record<string, number>;
   /**
-   * Status name -> healing on other players that this player's healing
-   * reductions (Sole Survivor, Biolytic, Clawed Muse) took away.
+   * Healing on others prevented by this player's healing reductions, by status
+   * name.
    */
   healingReducedBy?: Record<string, number>;
-  /** What Recuperate and Standard-issue Elixir restored. */
+  /** Part of HP Restored from Recuperate and Standard-issue Elixir. */
   healedRecuperate?: number;
-  /** The names in `healedBy` that are Recuperate and the Elixir. */
   healedRecuperateNames?: string[];
 };
 
 /**
- * Defensive cooldowns and crowd control in a match, from the IINACT log,
- * for the timeline. Each event is
- * [epoch ms, action id, kind, actor, control status id, ...targets] where
- * actor and targets index `names` (character names, no home world) and
- * kind is 0 defensive, 1 crowd control, 2 bind or heavy, 3 Guard or Purify.
+ * Defensives and crowd control for the timeline, from the IINACT log.
+ * Events are [epoch ms, action id, kind, actor, status id, ...targets]. Actor
+ * and targets index `names`, and kind is KeyActionKind.
  */
 type CCLogActions = {
   names: string[];
   ev: number[][];
 };
 
-/**
- * One combatant in a Crystalline Conflict replay. Tracks are flat number
- * arrays to keep the payload small; times are ms since the replay's `t0`.
- */
+/** Flat arrays to keep it small. Times are ms since `t0`. */
 type CCReplayActor = {
-  /** Log entity id, e.g. "1006007A". */
+  /** From the log, e.g. "1006007A". */
   id: string;
   name: string;
   kind: 'player' | 'crystal';
-  /** Game ClassJob id, when the log showed it. */
+  /** ClassJob id. */
   job?: number;
-  /** [t, x, y, z, heading] per sample. x east, y south, z up. */
+  /** [t, x, y, z, heading]. x east, y south, z up. */
   pos: number[];
-  /** [t, hp, maxHp, mp] per sample. */
+  /** [t, hp, maxHp, mp] */
   vit: number[];
-  /** [t, percent of max HP] per change of the shield. */
+  /** [t, percent of max HP] on change. */
   shield?: number[];
-  /** [t, actorIndex] per target change; -1 for no / unknown target. */
+  /** [t, actorIndex] on change, -1 for no target. */
   tgt: number[];
 };
 
@@ -454,30 +425,24 @@ type CCReplayEvent =
   | { t: number; k: 'r'; s: number; id: number }
   | { t: number; k: 'p'; s: number; id: number; x: number; y: number };
 
-/**
- * Everything needed to play a Crystalline Conflict match back, read from the
- * IINACT network log. Clock times are the log's (game server) clock.
- */
+/** Times are on the log's (server) clock. */
 type CCReplay = {
   v: number;
-  /** TerritoryType row id. */
+  /** TerritoryType id. */
   zone: number;
   zoneName: string;
-  /** Epoch ms that track / event times are relative to. */
+  /** Epoch ms. */
   t0: number;
-  /** ms since t0 of the last sample. */
+  /** ms since t0. */
   length: number;
-  /** ms since t0 when the gates opened / the match ended, if seen. */
+  /** ms since t0, if seen. */
   start?: number;
   end?: number;
   actors: CCReplayActor[];
   events: CCReplayEvent[];
 };
 
-/**
- * Full timeline and action analytics exported from PvpStats' `cctimeline`
- * collection for a single Crystalline Conflict match.
- */
+/** One match from PvpStats' `cctimeline` collection. */
 type PvpStatsTimeline = {
   limitBreaks: PvpStatsLimitBreak[];
   kills: PvpStatsKill[];
@@ -493,17 +458,14 @@ type PvpStatsTimeline = {
   };
   keyCasts: Record<string, PvpStatsKeyCasts>;
   actions: Record<string, PvpStatsActionSummary[]>;
-  /** Missing for matches recorded before the plugin kept these. */
+  /** Missing for older matches. */
   pickups?: PvpStatsPickup[];
   arenaEvents?: PvpStatsArenaEvent[];
   markers?: PvpStatsMarker[];
-  /** Player name -> epoch ms and percent, repeated. */
+  /** Player name -> epoch ms, percent repeated. */
   limitGauge?: Record<string, number[]>;
 };
 
-/**
- * A completed Crystalline Conflict match from PvpStats.
- */
 type PvpStatsMatch = {
   id: string;
   timelineId?: string | null;
@@ -590,16 +552,9 @@ type AudioSource = {
   friendly?: string;
   device?: string | number;
   volume: number;
-  /**
-   * Muted sources stay in the scene but are recorded silent. The volume is
-   * kept so unmuting restores it. Undefined means not muted.
-   */
+  /** Muted sources stay in the scene and keep their volume. */
   muted?: boolean;
-  /**
-   * Bitmask of the OBS audio tracks this source is mixed into. There are
-   * exactly six tracks; track 1 is the one played back in the app. Undefined
-   * means track 1 only.
-   */
+  /** Bitmask of OBS tracks. Defaults to track 1. */
   tracks?: number;
 };
 

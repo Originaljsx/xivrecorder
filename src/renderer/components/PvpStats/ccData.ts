@@ -1,11 +1,10 @@
 /**
- * Colours, job tables and formatting that mirror the PvpStats plugin
- * (https://github.com/wrath16/PvpStats) so the CC Stats screens read the
- * same as the in-game windows.
+ * Colors, job tables and formatting from the PvpStats plugin
+ * (https://github.com/wrath16/PvpStats).
  */
 import { PvpStatsMatch, PvpStatsPlayer, PvpStatsRank } from 'main/types';
 
-/** Dalamud ImGuiColors + PvpStats ColorConfiguration defaults. */
+/** From ImGuiColors and PvpStats' ColorConfiguration. */
 export const CC = {
   white: '#ffffff',
   grey: '#b3b3b3',
@@ -26,9 +25,9 @@ export const CC = {
   playerTeam: '#0099ff',
   enemyTeam: '#b40000',
   favorite: '#ffff66',
-  /** Player-row background alpha (PvpStats `PlayerRowAlpha`). */
+  /** PlayerRowAlpha */
   playerRowAlpha: 0.3,
-  /** Team-row background alpha (PvpStats `TeamRowAlpha`). */
+  /** TeamRowAlpha */
   teamRowAlpha: 0.6,
 };
 
@@ -47,11 +46,11 @@ type JobInfo = {
   abbr: string;
   name: string;
   subRole: SubRole;
-  /** Game icon id (TextureHelper.JobIcons). */
+  /** From TextureHelper.JobIcons. */
   icon: number;
 };
 
-/** Ordered exactly like the PvpStats `Job` enum. */
+/** Same order as PvpStats' Job enum. */
 export const JOBS: JobInfo[] = [
   { abbr: 'PLD', name: 'Paladin', subRole: 'TANK', icon: 62119 },
   { abbr: 'WAR', name: 'Warrior', subRole: 'TANK', icon: 62121 },
@@ -102,7 +101,7 @@ export const subRoleColor = (role?: SubRole) => {
 
 export const jobColor = (abbr?: string) => subRoleColor(getJob(abbr)?.subRole);
 
-/** "Name World" alias as PvpStats stores it. */
+/** "Name World" */
 export const playerAlias = (p: { name: string; world: string }) =>
   `${p.name} ${p.world}`.trim();
 
@@ -116,7 +115,7 @@ export const getLocalPlayer = (m: PvpStatsMatch) =>
     ? matchPlayers(m).find((p) => playerAlias(p) === m.localPlayer)
     : undefined;
 
-/** Find a player by "Name World" alias or bare name. */
+/** By "Name World" or just the name. */
 export const findPlayer = (m: PvpStatsMatch, nameOrAlias?: string) => {
   if (!nameOrAlias) return undefined;
   const all = matchPlayers(m);
@@ -136,7 +135,7 @@ export const matchResult = (m: PvpStatsMatch): MatchResult => {
 export const resultColor = (r: MatchResult) =>
   r === 'WIN' ? CC.win : r === 'LOSS' ? CC.loss : CC.other;
 
-/** PvpStats GetTeamColor: local team blue, enemy red. */
+/** GetTeamColor */
 export const teamColor = (localTeam: TeamName | undefined, team?: TeamName) => {
   if (!team) return CC.grey;
   if (!localTeam) return team === 'Astra' ? CC.playerTeam : CC.enemyTeam;
@@ -156,7 +155,7 @@ export const ARENA_NAMES: Record<string, string> = {
 export const arenaName = (arena?: string) =>
   arena ? (ARENA_NAMES[arena] ?? arena) : 'Unknown';
 
-/** PlayerRank.ToString(). */
+/** PlayerRank.ToString */
 export const rankString = (rank?: PvpStatsRank) => {
   if (!rank) return '';
   let s = rank.tier && rank.tier !== 'None' ? rank.tier : '';
@@ -173,7 +172,7 @@ export const rankString = (rank?: PvpStatsRank) => {
   return s.trim();
 };
 
-/** Player rank (tier + riser) as shown beside names in the match header. */
+/** Tier and riser, as shown in the match header. */
 export const playerRankString = (p: PvpStatsPlayer) => {
   if (!p.rankTier || p.rankTier === 'None') return '';
   if (['Crystal', 'Omega', 'Ultima'].includes(p.rankTier)) return p.rankTier;
@@ -201,7 +200,7 @@ const RISERS: Record<string, number> = {
   Ultima: 0,
 };
 
-/** PlayerRank.TotalCredit (non-crystal ranks map below 0). */
+/** PlayerRank.TotalCredit. Ranks below crystal are negative. */
 export const totalCredit = (rank?: PvpStatsRank): number | undefined => {
   if (!rank) return undefined;
   if (['Crystal', 'Omega', 'Ultima'].includes(rank.tier)) return rank.credit;
@@ -216,7 +215,7 @@ export const totalCredit = (rank?: PvpStatsRank): number | undefined => {
   return (max - totalStars(rank.tier, rank.riser, rank.stars)) * -100;
 };
 
-/** ImGuiHelper.GetTimeSpanString. */
+/** ImGuiHelper.GetTimeSpanString */
 export const timeSpan = (seconds?: number) => {
   if (seconds === undefined || seconds === null || Number.isNaN(seconds)) {
     return '';
@@ -252,7 +251,6 @@ export const localDateTime = (ms?: number) => {
   )}:${p(d.getMinutes())}`;
 };
 
-/** DateTime.ToLocalTime().ToString() style used in the match header. */
 export const localDateTimeLong = (ms?: number) => {
   if (!ms) return '';
   const d = new Date(ms);
@@ -263,10 +261,7 @@ export const localDateTimeLong = (ms?: number) => {
   )} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
 };
 
-/**
- * ImGuiHelper.ColorScale: linear red→green blend, then lightened to full
- * value (Dalamud `Lighten`).
- */
+/** ImGuiHelper.ColorScale */
 export const colorScale = (
   value: number,
   min: number,
@@ -283,7 +278,7 @@ export const colorScale = (
   return `rgb(${Math.round((r / m) * 255)}, ${Math.round((g / m) * 255)}, 0)`;
 };
 
-/** CrystallineConflictStatsManager ranges for colour scaling. */
+/** Color ranges from CrystallineConflictStatsManager. */
 const AVG_MATCH_MIN = 5;
 export const STAT_RANGES = {
   kills: [1, 4],
@@ -300,7 +295,7 @@ export const STAT_RANGES = {
   damagePerLife: [190000, 400000],
   damageTakenPerLife: [150000, 320000],
   hpRestoredPerLife: [120000, 600000],
-  // From the IINACT log (lower is better for all three).
+  // From the IINACT log, lower is better.
   mpOnDeath: [2500, 5000],
   recuperateOnDeath: [0.35, 0.7],
   guardOnDeath: [0.15, 0.45],

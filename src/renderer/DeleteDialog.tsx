@@ -155,7 +155,7 @@ const DeleteDialog = ({
     setVideoState((prev) => {
       return [...prev].filter((rv) => {
         return !toDelete.find(
-          // A video is uniquely identified by its name.
+          // Names are unique.
           (v) => v.videoName === rv.videoName,
         );
       });

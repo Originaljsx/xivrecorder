@@ -86,9 +86,8 @@ export default class Manager {
   private manualHotKeyDisabled = false;
 
   /**
-   * The key code of the manual hotkey while it is held down. Windows repeats
-   * keydown events for a held key, which would otherwise start and stop the
-   * recording over and over.
+   * Set while the hotkey is held. Windows repeats keydown, which would toggle
+   * the recording.
    */
   private manualHotKeyHeld: number | undefined;
 
@@ -132,8 +131,7 @@ export default class Manager {
 
     this.reconfiguring = false;
 
-    // Backfill PvpStats scoreboards for any CC recordings that don't have
-    // one yet (e.g. recorded before the plugin was installed).
+    // Link older CC recordings that don't have PvpStats data yet.
     PvpStatsLink.getInstance()
       .linkAllUnlinked()
       .catch((e) =>
@@ -173,8 +171,7 @@ export default class Manager {
     await DiskClient.getInstance().refreshStatus();
     await DiskClient.getInstance().refreshVideos();
 
-    // Backfill PvpStats scoreboards for any CC recordings that don't have
-    // one yet (e.g. recorded before the plugin was installed).
+    // Link older CC recordings that don't have PvpStats data yet.
     PvpStatsLink.getInstance()
       .linkAllUnlinked()
       .catch((e) =>

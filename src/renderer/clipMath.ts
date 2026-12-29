@@ -1,15 +1,13 @@
-/** The arithmetic behind the clip editor. All times are in seconds. */
+/** All times are in seconds. */
 export type Range = { start: number; stop: number };
 
-/** The shortest clip that can be made. */
 export const MIN_CLIP = 0.25;
-/** The closest the timeline zooms in. */
 export const MIN_VIEW = 4;
 
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 
-/** Move one edge, stopping where it would meet the other. */
+/** Stops at the other edge. */
 export const moveEdge = (
   clip: Range,
   edge: keyof Range,
@@ -21,8 +19,8 @@ export const moveEdge = (
     : { ...clip, stop: clamp(to, clip.start + MIN_CLIP, duration) };
 
 /**
- * Put one edge at the playhead. If that is past the other edge, the whole
- * clip moves there and keeps its length.
+ * If the playhead is past the other edge, move the whole clip and keep its
+ * length.
  */
 export const setEdge = (
   clip: Range,
@@ -43,9 +41,8 @@ export const setEdge = (
 };
 
 /**
- * Where to cut so the clip holds exactly the frames from the first preview to
- * the last one. A time that falls right between two frames could go to
- * either, so this cuts half a frame outside the frames that were shown.
+ * Cut half a frame outside the previewed frames, so rounding can't add or drop
+ * one.
  */
 export const framesOf = (
   clip: Range,
@@ -62,7 +59,7 @@ export const framesOf = (
   };
 };
 
-/** A part of the recording `span` long around `centre`, kept inside it. */
+/** Kept inside the recording. */
 export const viewAround = (
   centre: number,
   span: number,
@@ -73,7 +70,7 @@ export const viewAround = (
   return { start, stop: start + size };
 };
 
-/** The clip with some room on both sides to pull the edges into. */
+/** The clip plus some room on both sides. */
 export const viewOfClip = (clip: Range, duration: number): Range =>
   viewAround(
     (clip.start + clip.stop) / 2,
@@ -81,7 +78,7 @@ export const viewOfClip = (clip: Range, duration: number): Range =>
     duration,
   );
 
-/** Zoom, keeping `at` where it is on screen. */
+/** Keeps `at` in the same place on screen. */
 export const zoomView = (
   view: Range,
   factor: number,
@@ -98,7 +95,7 @@ export const zoomView = (
   return { start, stop: start + size };
 };
 
-/** Seconds between the time labels, so about `count` of them fit. */
+/** Spacing that fits about `count` labels. */
 export const tickStep = (span: number, count: number) =>
   [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => span / s <= count) ??
   600;

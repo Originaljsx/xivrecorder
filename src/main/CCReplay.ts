@@ -1,11 +1,8 @@
 /**
- * Builds a playable replay of a Crystalline Conflict match from the IINACT
- * network log: where everyone (and the crystal) was, their HP/MP, who they
- * were targeting, and every action, cast, status and knockout.
- *
- * Nearly every log line about a combatant carries its position, so players
- * get four or five samples a second without any game plugin. Replays are
- * cached on disk per PvpStats match id, since a finished match never changes.
+ * Builds a replay of a CC match from the IINACT log: positions, HP/MP, targets,
+ * actions, casts, statuses and knockouts.
+ * Most log lines have a position, which gives 4-5 samples a second per player.
+ * Cached on disk per match.
  */
 import fs from 'fs';
 import path from 'path';
@@ -18,12 +15,12 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 export type CCReplayRequest = { id: string; start: number; end: number };
 
 const VERSION = 6;
-/** The log's clock can differ from the PC's, and zone-in is ~35s earlier. */
+/** The log's clock can be off, and zone-in is ~35s before the start. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
-/** A zone change this long after the match began means the match is over. */
+/** A zone change this long after the start ends the match. */
 const ZONE_GRACE_MS = 30_000;
-/** Matches this fresh may still be getting flushed to the log. */
+/** IINACT may still be writing newer matches to the log. */
 const SETTLE_MS = 2 * 60_000;
 const CRYSTAL_NAME = 'Tactical Crystal';
 const NO_TARGET = new Set(['', '0', 'E0000000']);
@@ -49,11 +46,11 @@ const LINE_TYPES = new Set([
   '271',
 ]);
 
-/** Its line has no position: it is always under the ninja. */
+/** Has no position in the log. It's always under the ninja. */
 const DOTON = 29514;
 /**
- * Mesotes, moving it, Advent of Chocobastion, Summon Seraph, Bishop, Salted
- * Earth and Doton.
+ * Mesotes (cast and move), Advent of Chocobastion, Summon Seraph, Bishop,
+ * Salted Earth, Doton
  */
 const GROUND_CIRCLES = new Set([
   29266,
@@ -71,8 +68,8 @@ const isPlayerId = (id: string | undefined) =>
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Amount and kind (1 damage, 2 heal) of an ability's effect on one target.
- * Each effect is a flags/value pair; large values are byte-scrambled.
+ * [amount, 1 damage | 2 heal]. Effects are flags/value pairs, and large values
+ * are byte-scrambled.
  */
 export const decodeEffect = (f: string[], at = 8): [number, number] => {
   let amount = 0;
@@ -94,7 +91,7 @@ export const decodeEffect = (f: string[], at = 8): [number, number] => {
       n = parseInt(v.slice(0, 4), 16);
     }
     if (!Number.isFinite(n)) continue;
-    // Prefer damage if an action somehow does both to the same target.
+    // Damage wins if an action does both.
     if (kind === 0 || (isDamage && kind === 2)) {
       amount = n;
       kind = isDamage ? 1 : 2;
@@ -117,7 +114,6 @@ type Live = {
   targetId?: string;
 };
 
-/** Accumulates log lines of one match into a replay. */
 export class ReplayBuilder {
   private live = new Map<string, Live>();
 
@@ -137,7 +133,7 @@ export class ReplayBuilder {
 
   private done = false;
 
-  /** AoE actions arrive as one line per target; fold them into one event. */
+  /** AoEs are logged as one line per target. Merge them. */
   private openAoe = new Map<string, Extract<CCReplayEvent, { k: 'a' }>>();
 
   constructor(private matchStart: number) {}
@@ -236,7 +232,7 @@ export class ReplayBuilder {
     v.push(rt, nhp, nmax, nmp);
   }
 
-  /** Only the result (37) and status list (38) lines have the shield. */
+  /** Only on lines 37 and 38. */
   private shield(l: Live, t: number, percent: string) {
     if (l.actor.kind !== 'player' || !percent) return;
     const n = Number(percent);
@@ -265,7 +261,7 @@ export class ReplayBuilder {
     ) {
       const x = 'PosX' in fields ? r2(Number(fields.PosX)) : l.x;
       const y = 'PosY' in fields ? r2(Number(fields.PosY)) : l.y;
-      // An "Add" lists only non-zero fields, so a missing axis there is 0.
+      // "Add" leaves out fields that are 0.
       const fx = x ?? (f[2] === 'Add' ? 0 : undefined);
       const fy = y ?? (f[2] === 'Add' ? 0 : undefined);
       if (fx !== undefined && fy !== undefined) {
@@ -287,8 +283,7 @@ export class ReplayBuilder {
       const id = NO_TARGET.has(target) ? undefined : target;
       if (id !== l.targetId) {
         l.targetId = id;
-        // Resolved to an index when the replay is finished, as the target
-        // may not have been seen yet.
+        // Resolved in build(), since the target may not have been seen yet.
         l.actor.tgt.push(this.rel(t), -1);
         this.pendingTargets.push([l.actor.tgt, l.actor.tgt.length - 1, id]);
       }
@@ -442,8 +437,7 @@ export class ReplayBuilder {
         this.memory(f, t);
         break;
       case '264': {
-        // Where an action aimed at the ground went. The second flag says
-        // whether the line has a position.
+        // Target position. The second flag says if there is one.
         const id = parseInt(f[3], 16);
         const l = this.live.get(f[2]);
         if (!l || !GROUND_CIRCLES.has(id)) break;
@@ -466,15 +460,15 @@ export class ReplayBuilder {
     }
   }
 
-  /** The finished replay, or null if the window held no match. */
+  /** Null if there was no match. */
   build(): CCReplay | null {
     this.pendingTargets.forEach(([arr, i, id]) => {
       // eslint-disable-next-line no-param-reassign
       arr[i] = this.idx(id);
     });
     const all = [...this.live.values()];
-    // Players who never moved or fought were only passing by in the log
-    // window (e.g. the city before queueing with no zone line in between).
+    // Drop players who never moved or fought, e.g. seen in the city before
+    // queueing.
     const keep = all.filter(
       (l) =>
         l.actor.pos.length >= 5 &&
@@ -545,12 +539,12 @@ export default class CCReplays {
     return builder.build();
   }
 
-  /** The replay of one match, or null if no IINACT log covers it. */
+  /** Null if no log covers the match. */
   public get(req: CCReplayRequest): Promise<CCReplay | null> {
     const run = async (): Promise<CCReplay | null> => {
       const dir = ConfigService.getInstance().get<string>('iinactLogPath');
       const file = CCReplays.cacheFile(req.id);
-      // From an older version: still shown if its log is gone.
+      // Older version. Still used if the log is gone.
       let old: CCReplay | null = null;
       try {
         const packed = new Uint8Array(await fs.promises.readFile(file));

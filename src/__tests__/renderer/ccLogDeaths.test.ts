@@ -21,7 +21,7 @@ test('aligns log knockouts despite a clock offset', () => {
     kill('B', 1_005_000),
     kill('A', 1_060_000),
   ];
-  // The log's clock runs 11s ahead of PvpStats'.
+  // The log's clock is 11s ahead.
   const log: CCLogDeath[] = [
     { name: 'A', t: 1_011_200, mp: 4000 },
     { name: 'B', t: 1_015_900, mp: 0, guardAgo: 5 },

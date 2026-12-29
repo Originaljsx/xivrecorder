@@ -1,25 +1,16 @@
 /**
- * Application (main process) logging.
- *
- * This works by overriding console log methods. All console log methods will
- * go to both the console if it exists, and a file on disk. Logs are written
- * to a dated file and rotated by index once they reach 1MB, keeping at most
- * 500 files. This only applies to main process logs, not the renderer logs.
+ * Overrides the console methods to also write to a file in the main process.
+ * Files are dated and rotated at 1MB, up to 500 of them.
  */
 import path from 'path';
 import log from 'electron-log/main';
 import fs from 'fs';
 
-/**
- * When packaged, the log directory lives in the unpacked asar. Duplicated
- * from util to avoid an import cycle, as logging is set up first thing.
- */
+/** Duplicated from util to avoid an import cycle. */
 const fixPathWhenPackaged = (p: string) =>
   p.replace('app.asar', 'app.asar.unpacked');
 
-/**
- * Returns a local date string in the format YYYY-MM-DD.
- */
+/** YYYY-MM-DD in local time. */
 const getLocalDate = () => {
   const date = new Date();
 
@@ -37,20 +28,14 @@ const maxTotalLogFiles = 500;
 let dateChangedTimeout: NodeJS.Timeout | undefined = undefined;
 
 /**
- * Get the next log index on startup of the application as logIndex in memory
- * does not persist across restarts. Always selects one more than the max
- * existing index, even if there are gaps.
- *
- * This also means that we will rotate to a new log on each startup of the app,
- * meaning we can rotate the log before it reaches the maximum size, but that's
- * actually a nice feature.
+ * One more than the highest existing index, so every launch starts a new file.
  */
 const getNextLogIndex = () => {
   const dir = getApplicationLogDir();
   logDate = getLocalDate();
 
   try {
-    // We only ever run this on startup so it's OK this is not async.
+    // Only runs on startup, so sync is fine.
     const files = fs.readdirSync(dir);
     const prefix = `${logPrefix}-${logDate}.`;
 
@@ -62,9 +47,7 @@ const getNextLogIndex = () => {
     logIndex = indices.length > 0 ? Math.max(...indices) + 1 : 0;
     console.info('[Logging] Application log index is', logIndex);
   } catch {
-    // This log is early such that won't actually appear in the log files, but
-    // will appear in a terminal if attached. It's unlikely to go wrong (unless
-    // the filesystem is broken).
+    // Too early to end up in the log file, but shows in a terminal.
     console.error('[Logging] Failed to read application log directory', dir);
   }
 };

@@ -213,9 +213,6 @@ const getKillMarkers = (video: RendererVideo, language: Language) => {
   return videoMarkers;
 };
 
-/**
- * Return an array of Limit Break usage markers from PvpStats timeline data.
- */
 const getLimitBreakMarkers = (
   video: RendererVideo,
   mode: LimitBreakMarkers,
@@ -278,10 +275,7 @@ const getLimitBreakMarkers = (
   return videoMarkers;
 };
 
-/**
- * Return match milestone/map event markers (checkpoints, overtime, map hazards)
- * from PvpStats timeline data.
- */
+/** Checkpoints, overtime and map events. */
 const getMatchEventMarkers = (video: RendererVideo): VideoMarker[] => {
   const videoMarkers: VideoMarker[] = [];
   const stats = video.pvpStats;
@@ -292,7 +286,7 @@ const getMatchEventMarkers = (video: RendererVideo): VideoMarker[] => {
     return videoMarkers;
   }
 
-  // Special map events (eruption, wind, parade, heatwave)
+  // Eruption, wind, parade, heat wave
   for (const ev of timeline.mapEvents ?? []) {
     const label =
       ev.type === 'SpecialEvent'
@@ -308,7 +302,7 @@ const getMatchEventMarkers = (video: RendererVideo): VideoMarker[] => {
     });
   }
 
-  // Checkpoint breaches (first time TeamMidProgress reaches 100%)
+  // Checkpoints (TeamMidProgress first reaches 100%)
   for (const teamName of ['Astra', 'Umbra'] as const) {
     const mid = timeline.teamMidProgress?.[teamName] ?? [];
     const breach = mid.find((pt) => pt.p >= 100);
@@ -325,7 +319,7 @@ const getMatchEventMarkers = (video: RendererVideo): VideoMarker[] => {
     }
   }
 
-  // Overtime start (5:00 into match)
+  // Overtime starts at 5:00.
   if (stats.isOvertime && (stats.duration ?? 0) > 300) {
     const otEpoch = (stats.matchStart ?? videoStart) + 300_000;
     videoMarkers.push({

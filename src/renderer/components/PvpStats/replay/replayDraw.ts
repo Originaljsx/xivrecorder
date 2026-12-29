@@ -1,4 +1,4 @@
-/** Bits shared by the 2D and 3D replay views. */
+/** Shared by the 2D and 3D replay. */
 import { MutableRefObject } from 'react';
 import type { Object3D } from 'three';
 import { iconUrl } from '../xivGameData';
@@ -12,45 +12,41 @@ export type ViewOptions = {
   targets: boolean;
   effects: boolean;
   follow: boolean;
-  /** Medicine kits and their cooldowns. */
   kits?: boolean;
-  /** Arena events: bombs, feathers, tornadoes, creatures and so on. */
   arena?: boolean;
 };
 
 export type ViewProps = {
   model: ReplayModel;
   arena: ArenaMap | null;
-  /** The real arena scenery (3D view only), once it has loaded. */
+  /** 3D only. */
   scenery?: Object3D | null;
-  /** Cut the scenery off above head height (3D view only). */
+  /** 3D only. */
   hideRoof?: boolean;
   terrain: Terrain;
-  /** Current replay time in ms since t0; the views read it every frame. */
+  /** ms since t0, read every frame. */
   timeRef: MutableRefObject<number>;
   selected: number | null;
   onSelect: (actor: number | null) => void;
   options: ViewOptions;
 };
 
-/** How long an action's line and number stay on screen (replay ms). */
+/** In ms of replay time. */
 export const EFFECT_MS = 900;
 export const TRAIL_MS = 4000;
 export const DAMAGE = '#ff5a4d';
 export const HEAL = '#5dff7a';
-/** Limit gauge: brighter once the limit break is ready. */
+/** Brighter when full. */
 export const limitGaugeColor = (gauge: number) =>
   gauge >= 1 ? '#ffe34f' : '#dc8c1e';
 export const SELECT = '#ffff66';
 export const CRYSTAL = '#7fe9ff';
-/** Shields are drawn over the top of the HP bar. */
 export const SHIELD = '#ffe97f';
-/** MP bars are teal for both teams, apart from the blue and red HP bars. */
 export const MP = '#22d3c5';
 
 const icons = new Map<string, HTMLImageElement | null>();
 
-/** Job icon as a drawable image, or undefined until (unless) it loads. */
+/** Undefined until loaded. */
 export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
   const info = getJob(job);
   if (!info) return undefined;
@@ -65,7 +61,7 @@ export const jobIconImage = (job: string | undefined, onLoad: () => void) => {
   return undefined;
 };
 
-/** A game icon as a drawable image, or undefined until (unless) it loads. */
+/** Undefined until loaded. */
 const gameIcon = (id: number) => {
   let icon: HTMLImageElement | null | undefined;
   return () => {
@@ -81,15 +77,14 @@ const gameIcon = (id: number) => {
   };
 };
 
-/** The Standard-issue Elixir's icon, which medicine kits are drawn with too. */
+/** Standard-issue Elixir */
 export const kitIconImage = gameIcon(9582);
-/** The Mini status. */
 export const miniIconImage = gameIcon(215581);
 
 export const shortNumber = (n: number) =>
   n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 
-/** "Firstname L." keeps labels readable when ten of them are on screen. */
+/** "Firstname L." */
 export const shortName = (name: string) => {
   const [first, last] = name.split(' ');
   return last ? `${first} ${last[0]}.` : first;

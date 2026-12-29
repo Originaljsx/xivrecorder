@@ -1,7 +1,4 @@
-/**
- * Small set of React widgets that reproduce Dalamud's ImGui look so the
- * CC Stats screens match the PvpStats plugin windows.
- */
+/** React versions of Dalamud's ImGui widgets, for the CC Stats screens. */
 import React, {
   CSSProperties,
   ReactNode,
@@ -15,16 +12,13 @@ import './imgui.css';
 import { CC, getJob, jobColor } from './ccData';
 import { getAction, getStatus, iconUrl } from './xivGameData';
 
-/* ------------------------------------------------------------------ */
-/* Tooltip / popup                                                     */
-/* ------------------------------------------------------------------ */
+// Tooltip / popup
 
 const clampToViewport = (x: number, y: number, w = 300, h = 120) => ({
   left: Math.min(x, window.innerWidth - w - 8),
   top: Math.min(y, window.innerHeight - h - 8),
 });
 
-/** An ImGui tooltip next to the mouse. */
 export const Tooltip = ({
   x,
   y,
@@ -43,7 +37,6 @@ export const Tooltip = ({
     document.body,
   );
 
-/** Wraps children; shows an ImGui tooltip next to the mouse on hover. */
 export const Hover = ({
   tip,
   children,
@@ -83,7 +76,7 @@ export const Hover = ({
   );
 };
 
-/** Floating popup (ImGui.BeginPopup) at a screen position. */
+/** ImGui.BeginPopup */
 export const ImPopup = ({
   x,
   y,
@@ -124,9 +117,7 @@ export const ImPopup = ({
   );
 };
 
-/* ------------------------------------------------------------------ */
-/* Basic widgets                                                       */
-/* ------------------------------------------------------------------ */
+// Basic widgets
 
 export const HelpMarker = ({ text }: { text: ReactNode }) => (
   <Hover tip={text} className="im-help">
@@ -301,9 +292,7 @@ export const ImTabBar = <T extends string>({
   </div>
 );
 
-/* ------------------------------------------------------------------ */
-/* Icons                                                               */
-/* ------------------------------------------------------------------ */
+// Icons
 
 let remoteIconsBroken = false;
 
@@ -394,7 +383,7 @@ export const ActionIcon = ({
   );
 };
 
-/** Medicine kit stand-in (PvpStats draws a cropped world texture). */
+/** PvpStats uses a cropped world texture for this. */
 export const MedkitIcon = ({ size = 24 }: { size?: number }) => (
   <span
     className="im-job-fallback"
@@ -410,9 +399,7 @@ export const MedkitIcon = ({ size = 24 }: { size?: number }) => (
   </span>
 );
 
-/* ------------------------------------------------------------------ */
-/* Window                                                              */
-/* ------------------------------------------------------------------ */
+// Window
 
 export const ImWindow = ({
   title,
@@ -428,7 +415,7 @@ export const ImWindow = ({
 }: {
   title: ReactNode;
   rootRef?: React.Ref<HTMLDivElement>;
-  /** Shows only the title bar; the body stays mounted, so nothing resets. */
+  /** Only hides the body, so its state is kept. */
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onClose?: () => void;
@@ -481,23 +468,20 @@ export const ImWindow = ({
   </div>
 );
 
-/* ------------------------------------------------------------------ */
-/* Table                                                               */
-/* ------------------------------------------------------------------ */
+// Table
 
 export type ImColumn<T> = {
   id: string;
-  /** Header text; `\n` breaks lines like PvpStats headers. */
+  /** `\n` for line breaks. */
   header: string;
-  /** Shown when the header is pointed at. */
   tip?: string;
-  /** Name in the right-click column menu. */
+  /** In the right-click column menu. */
   name?: string;
   align?: 'left' | 'center' | 'right';
   width?: number;
   defaultHide?: boolean;
   noHide?: boolean;
-  /** ImGuiTableColumnFlags.WidthStretch: takes the leftover width. */
+  /** ImGuiTableColumnFlags.WidthStretch */
   stretch?: boolean;
   render: (row: T) => ReactNode;
   sort?: (row: T) => number | string | undefined;
@@ -531,7 +515,7 @@ export function ImTable<T>({
   rowStyle?: (row: T) => CSSProperties | undefined;
   onRowClick?: (row: T) => void;
   onRowContextMenu?: (row: T, e: React.MouseEvent) => void;
-  /** Rows that stay above the sorted body (e.g. team totals). */
+  /** Rows to keep above the sorted ones, e.g. team totals. */
   pinTop?: (row: T) => boolean;
   defaultSort?: SortState;
   sortable?: boolean;

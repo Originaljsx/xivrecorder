@@ -12,7 +12,7 @@ const C = ['10000003', 'Cara Cc'];
 const PET = ['40000020', 'Seraph'];
 
 const hex = (n: number) => n.toString(16).toUpperCase();
-/** Damage effect pair for an amount under 65536. */
+/** Only for amounts under 65536. */
 const dmg = (n: number) => ['750003', `${hex(n).padStart(4, '0')}0000`];
 const applies = (status: number) => [
   '100E',
@@ -95,7 +95,7 @@ describe('splitMitigation', () => {
   });
 
   it('multiplies reductions and shares by weight', () => {
-    // Phalanx 33% and Protect 10%: 10000 -> 6030.
+    // Phalanx 33% and Protect 10%: 10000 -> 6030
     const r = splitMitigation(6030, 'a', 'b', [
       [3210, on('p')],
       [1415, on('w')],
@@ -159,9 +159,8 @@ describe('ActionTracker mitigation', () => {
     const shields = new ShieldTracker(S);
     shields.onAbsorbed = (o, hp, at) => t.absorbed(o, hp, at);
     t.add(gain(4320, 'Forte', B, B), S + 1000);
-    // Called directly: 4000 soaked while Forte halves damage.
+    // 4000 absorbed while Forte halves damage.
     shields.onAbsorbed(B[0], 4000, S + 1500);
-    // And a hit that got through.
     t.add(action(C, B, 29100, dmg(1000)), S + 2000);
     expect(t.mitigated()['Bob Bb']).toEqual({
       total: 5000,
@@ -175,7 +174,7 @@ describe('ActionTracker mitigation', () => {
     const t = tracker();
     t.add(gain(3054, 'Guard', B, B), S + 1000);
     t.add(gain(4320, 'Forte', B, B), S + 1000);
-    // 100 got through 99% and 50%: 19,900 prevented, mostly by Guard.
+    // 99% and 50%: 19,900 prevented, mostly by Guard.
     t.add(action(C, B, 29100, dmg(100)), S + 2000);
     const m = t.mitigated()['Bob Bb'];
     expect(m.total).toBe(19900);
@@ -187,9 +186,9 @@ describe('ActionTracker mitigation', () => {
   it('values a hit Mesotes nullified at what the action usually does', () => {
     const t = tracker();
     t.add(gain(3119, 'Mesotes', A, B), S + 1000);
-    // Phlegma III, marked as nullified: typically 10,000.
+    // Phlegma III, nullified. Typically 10,000.
     t.add(action(C, B, 29259, ['750103', '0']), S + 2000);
-    // Zero because a barrier soaked it: not nullified.
+    // Fully absorbed, not nullified.
     t.add(action(C, B, 29259, ['750003', '0']), S + 2500);
     expect(t.mitigated()['Alice Aa']).toMatchObject({
       total: 10000,
@@ -267,7 +266,7 @@ describe('ActionTracker timeline', () => {
     t.add(action(A, B, 29428, []), S + 1000);
     t.add(gain(2052, 'Fan Dance', A, A, 0, '6.00'), S + 1000);
     t.add(action(A, B, 29428, dmg(6000)), S + 1500);
-    // Nobody in reach the second time.
+    // Nobody in range the second time.
     t.add(action(A, B, 29428, dmg(6000)), S + 20000);
     expect(events(t).map((e) => e.targets)).toEqual([['Cara Cc'], []]);
   });
@@ -277,11 +276,11 @@ describe('ActionTracker timeline', () => {
     t.add(action(A, A, 29236, []), S + 1000);
     t.add(action(A, B, 29236, applies(3093)), S + 1500);
     t.add(action(A, C, 29236, applies(3093)), S + 1500);
-    // Bob is the enemy hit, Cara the Dance Partner.
+    // Bob is hit, Cara is the Dance Partner.
     t.add(action(A, B, 29420, dmg(12000)), S + 5000);
     t.add(gain(2022, 'Saber Dance', A, A), S + 5400);
     t.add(gain(2022, 'Saber Dance', A, C), S + 5400);
-    // The part of Star Prism that hits an enemy, then the one for allies.
+    // Star Prism on an enemy, then on allies.
     t.add(action(A, B, 39216, dmg(16000)), S + 9000);
     t.add(action(A, C, 39217, applies(4119)), S + 10200);
     expect(
@@ -295,7 +294,7 @@ describe('ActionTracker timeline', () => {
 
   it('finds crowd control by the status it lands', () => {
     const t = tracker();
-    // Some action nobody listed, stunning two players.
+    // Unlisted action that stuns two players.
     t.add(action(A, B, 29999, [...dmg(8000), ...applies(1343)]), S + 1000);
     t.add(action(A, C, 29999, [...dmg(8000), ...applies(1343)]), S + 1010);
     const [e, ...rest] = events(t);
@@ -334,7 +333,7 @@ describe('ActionTracker timeline', () => {
     ]);
   });
 
-  /** A Shield Smite or Chain Stratagem line: used (0.6s lock) or landing. */
+  /** On use (0.6s lock) or on hit. */
   const crack = (
     src: string[],
     tgt: string[],
@@ -443,7 +442,7 @@ describe('splitAmplification', () => {
   it('counts stacks, and buffs only on the attacker', () => {
     const r = splitAmplification(13000, 'a', [], [[3105, on('ast', 3)]]);
     expect(r[0].amount).toBeCloseTo(3000);
-    // Embolden on the player being hit amplifies nothing.
+    // On the target, Embolden doesn't amplify.
     expect(splitAmplification(10000, 'a', [[2282, on('rdm')]])).toEqual([]);
   });
 });

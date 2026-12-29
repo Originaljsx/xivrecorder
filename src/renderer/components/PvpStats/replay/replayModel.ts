@@ -1,7 +1,6 @@
 /**
- * Turns a raw CC replay (see src/main/CCReplay.ts) into something that can be
- * asked "what did the match look like at time t": interpolated positions,
- * HP/MP, casts, statuses, and who is on which team.
+ * Turns a raw replay (src/main/CCReplay.ts) into the state of the match at any
+ * time.
  */
 import {
   CCReplay,
@@ -14,7 +13,7 @@ import {
 } from 'main/types';
 import { CC, TeamName, getJob, matchPlayers, teamColor } from '../ccData';
 
-/** Game ClassJob row id -> job abbreviation, for players PvpStats missed. */
+/** ClassJob id -> job, for players missing from PvpStats. */
 const CLASS_JOBS: Record<number, string> = {
   19: 'PLD',
   20: 'MNK',
@@ -39,17 +38,17 @@ const CLASS_JOBS: Record<number, string> = {
   42: 'PCT',
 };
 
-/** Team colour -> HP bar colour (the enemy red is too dark for a thin bar). */
+/** The enemy red is too dark for a thin bar. */
 const BAR_COLORS: Record<string, string> = {
   [CC.playerTeam]: '#1e9bff',
   [CC.enemyTeam]: '#ee3030',
 };
 
-/** Samples further apart than this are a respawn or teleport, not a walk. */
+/** Larger gaps between samples are a respawn or teleport. */
 const TELEPORT_YALMS = 40;
 /**
- * A gap longer than this means they stood still (unchanged positions are not
- * logged) and then moved, with only the last MOVE_MS of it being travel.
+ * Standing still isn't logged, so after a longer gap only the last MOVE_MS is
+ * movement.
  */
 const STILL_MS = 1500;
 const MOVE_MS = 700;
@@ -61,9 +60,9 @@ export type ActorInfo = {
   job?: string;
   team?: TeamName;
   color: string;
-  /** `color`, lightened where needed to stay readable as text. */
+  /** `color`, lightened where needed to be readable. */
   textColor: string;
-  /** HP bar colour: always the team's, so sides read at a glance. */
+  /** Always the team's color. */
   barColor: string;
   isLocal: boolean;
 };
@@ -73,29 +72,24 @@ export type Span = {
   to: number;
   id: number;
   name: string;
-  /** Actor index of whoever applied / is targeted, or -1. */
+  /** Actor index of the source or target, or -1. */
   other: number;
 };
 
 export type ActionEvent = Extract<CCReplayEvent, { k: 'a' }>;
 export type DeathEvent = Extract<CCReplayEvent, { k: 'd' }>;
 
-/**
- * Medicine kits, measured over a few hundred logged matches: the first ones
- * appear this long after the gates open, and one comes back this long after
- * it is picked up.
- */
+/** First kits spawn this long after the gates open. */
 export const KIT_SPAWN_MS = 30_000;
 export const KIT_RESPAWN_MS = 30_000;
 /**
- * Only for an arena with no known spots: pickups closer together than this
- * (yalms) are the same kit.
+ * In yalms. Pickups closer than this are the same kit. Only for arenas missing
+ * from KIT_SPOTS.
  */
 const KIT_RADIUS = 3;
 /**
- * A pickup further than this from every kit is not matched to any. Kits are
- * at least 28 yalms apart, and of 574 recorded pickups 95% were within 8
- * yalms of one and all but one within 17.
+ * Max distance (yalms) to match a pickup to a kit. Kits are at least 28y apart,
+ * and all but one of 574 logged pickups were within 17y.
  */
 const KIT_SNAP = 25;
 
@@ -147,10 +141,9 @@ const ARCHEIA_HARMONIAS: [number, number][] = [
 ];
 
 /**
- * Where every medicine kit is, by TerritoryType id (normal and custom match):
- * game X and Z. Read from combat logs of 661 matches in December 2026: each
- * is where the kit object appeared, the same place every time. Mirrors
- * MedicineKitData.cs in the plugin; keep the two in step.
+ * Kit positions (X, Z) by TerritoryType id (normal and custom), from the logs
+ * of 661 matches (Dec 2026).
+ * Keep in sync with MedicineKitData.cs in the plugin.
  */
 export const KIT_SPOTS: Readonly<Record<number, [number, number][]>> = {
   1032: PALAISTRA,
@@ -172,7 +165,7 @@ export const KIT_SPOTS: Readonly<Record<number, [number, number][]>> = {
 export type Kit = {
   x: number;
   y: number;
-  /** In order; `t` is ms since t0. */
+  /** Sorted by time. `t` is ms since t0. */
   pickups: { t: number; name: string; color: string }[];
 };
 
@@ -185,9 +178,8 @@ type KitPickup = {
 };
 
 /**
- * Put each pickup on the kit nearest the player, one kit per known spot.
- * The nearest wins unless it is still coming back and another in reach is
- * not. A kit nobody took is still there, with no pickups.
+ * Matches each pickup to the nearest kit that isn't on cooldown. Unused kits
+ * are kept.
  */
 export const assignKits = (
   spots: [number, number][],
@@ -202,7 +194,7 @@ export const assignKits = (
         .filter((n) => n.d <= KIT_SNAP)
         .sort((a, b) => a.d - b.d);
       if (near.length === 0) return;
-      // A second of slack for the time the pickup took to reach us.
+      // 1s of slack for latency.
       const free = near.find(({ k }) => {
         const last = k.pickups[k.pickups.length - 1];
         return !last || p.t - last.t >= KIT_RESPAWN_MS - 1000;
@@ -217,9 +209,8 @@ export const assignKits = (
 };
 
 /**
- * Kits for a replay. On an arena with known spots each pickup goes to the
- * nearest one. Anywhere else a kit is put where its first pickup was, and
- * one that is still coming back cannot be the one picked up.
+ * For arenas missing from KIT_SPOTS, places a kit at each new pickup position,
+ * skipping kits on cooldown.
  */
 export const buildKits = (pickups: KitPickup[], zone?: number): Kit[] => {
   const spots = zone === undefined ? undefined : KIT_SPOTS[zone];
@@ -247,7 +238,7 @@ export const buildKits = (pickups: KitPickup[], zone?: number): Kit[] => {
   return kits;
 };
 
-/** Seconds until `kit` is back at `t`, or 0 when it is on the ground. */
+/** In seconds, 0 if the kit is up. */
 export const kitCooldown = (kit: Kit, t: number) => {
   let last: number | undefined;
   for (let i = 0; i < kit.pickups.length && kit.pickups[i].t <= t; i++) {
@@ -257,7 +248,7 @@ export const kitCooldown = (kit: Kit, t: number) => {
   return Math.max(0, (last + KIT_RESPAWN_MS - t) / 1000);
 };
 
-/** Something an arena event put on the map; times are ms since t0. */
+/** Times are ms since t0. */
 export type Marker = {
   kind: string;
   id: number;
@@ -265,66 +256,57 @@ export type Marker = {
   end: number;
   x: number;
   y: number;
-  /** For things that move: t, x, y repeated. */
+  /** t, x, y repeated. Only for markers that move. */
   path?: number[];
-  /** For a cast: what it is called, who casts it and its reach in yalms. */
+  /** Casts only. Radius is in yalms. */
   label?: string;
   by?: string;
   radius?: number;
-  /** For a feather: who caught it. */
+  /** Feathers only: who caught it. */
   holder?: { name: string; color: string };
 };
 
-/** A bomb explodes this long after it appears. */
+/** Spawn to explosion. */
 export const BOMB_FUSE_MS = 8800;
-/** Everyone is launched this long after the feathers appear. */
+/** Feathers spawning to launch. */
 export const FEATHER_MS = 20_000;
-/** The tornadoes are gone this long after the launch. */
+/** Tornadoes despawn this long after the launch. */
 export const TORNADO_MS = 36_000;
-/** A feather someone caught is gone 23s after it appears, any other after 25s. */
+/** Caught feathers despawn after 23s, the rest after 25s. */
 const FEATHER_CAUGHT_MS = 24_000;
-/** The game keeps an orb or a pile of gold this long after someone takes it. */
+/** Orbs and gold stay in the object table this long after pickup. */
 const TAKEN_MS = 3100;
 /**
- * Clockwork Castletown's trick floors: square mats this far (yalms) from
- * middle to edge. One flips about 5s after someone steps on it, but the
- * game tells the plugin nothing of the wait, so only the flip is shown: a
- * `Flip` marker starts at the flip and lasts as long as it is drawn.
+ * Half the side of a mat, in yalms. Floors flip ~5s after being stepped on, but
+ * the client is only told about the flip itself.
  */
 export const TRICK_FLOOR_HALF = 5;
-/** A trick floor is purple this long before it flips. */
+/** Shown in purple this long before the flip. */
 export const PURPLE_MS = 3000;
 
-/** A heat wave, and its geysers at the two sandpits, last this long. */
 export const HEAT_WAVE_MS = 40_000;
-/** The Red Sands sandpits, where the geysers and creatures come up. */
-/** Yalms: the geyser itself, and each healing circle around it. */
+/** Yalms, for the geyser and its healing circles. */
 export const GEYSER_RADIUS = 2;
-/** A healing circle heals this long after the game takes it away. */
+/** End of cast to heal. */
 export const GEYSER_HEAL_MS = 300;
-/** How long a healing circle flashes once it heals. */
 export const GEYSER_FLASH_MS = 500;
 export const SANDPITS: [number, number][] = [
   [52, 8],
   [-52, -8],
 ];
-/**
- * A bomb lands first, hitting a small circle around itself this long after
- * it appears.
- */
+/** Spawn to landing. */
 export const BOMB_IMPACT_MS = 3700;
 export const BOMB_IMPACT_RADIUS = 5;
 /**
- * The explosion is a cross: one line east-west and one north-south through
- * the bomb, right across the arena and through walls. Players hit stood
- * within about this far (yalms) of a line's middle.
+ * In yalms. The explosion is a cross (N-S and E-W) through the bomb that
+ * ignores walls. Width estimated from who got hit.
  */
 export const BOMB_LINE_HALF_WIDTH = 5;
-/** How long before each the game shows where it will hit: their cast time. */
+/** Cast time of both hits. */
 export const BOMB_TELEGRAPH_MS = 3000;
 
 type CastInfo = { by: string; name: string; radius: number };
-/** The arena's casts by action: who casts it and how far it reaches. */
+/** By action id. */
 const CASTS: Record<number, CastInfo> = {
   32365: { by: 'Yojimbo', name: 'Tsujigiri', radius: 15 },
   32366: { by: 'Onmyoji', name: 'Onmyojutsu', radius: 0 },
@@ -335,8 +317,8 @@ const CASTS: Record<number, CastInfo> = {
 };
 
 /**
- * A cast whose action is not known, by who is casting. The antlion casts two
- * at once, told apart by their length.
+ * Fallback for casts without an action id. The antlion's two casts are told
+ * apart by length.
  */
 export const castBy = (caster: string, ms: number): CastInfo | undefined =>
   Object.values(CASTS).find(
@@ -346,8 +328,8 @@ export const castBy = (caster: string, ms: number): CastInfo | undefined =>
   );
 
 /**
- * Names each cast and says how far it reaches, and leaves out the bombs' own
- * casts: their fuse already counts them down.
+ * Adds names and ranges, and skips bomb casts since the fuse already shows the
+ * timer.
  */
 export const nameCasts = (markers: Marker[]): Marker[] =>
   markers.flatMap((m) => {
@@ -357,8 +339,7 @@ export const nameCasts = (markers: Marker[]): Marker[] =>
       info = CASTS[m.id];
       if (!info) return [];
     } else {
-      // The creatures stay in the sandpit after their event, so the last of
-      // them to arrive is the one casting.
+      // Creatures stay around after their event, so use the latest one.
       let caster: Marker | undefined;
       let arrived = -Infinity;
       markers.forEach((o) => {
@@ -386,10 +367,8 @@ export const nameCasts = (markers: Marker[]): Marker[] =>
   });
 
 const CREATURES = ['Antlion', 'Sabotender', 'Acutender'];
-/** The creatures are shown from this long before they cast until it lands. */
 const CREATURE_BEFORE_MS = 2000;
 
-/** A sandpit creature, while it is part of the match. */
 export type Creature = {
   kind: string;
   x: number;
@@ -398,7 +377,7 @@ export type Creature = {
   end: number;
 };
 
-/** The sandpit creatures, going by their casts: they wait around otherwise. */
+/** These NPCs are always there, so only show them around their casts. */
 export const creaturesOf = (markers: Marker[]): Creature[] => {
   const found: Creature[] = [];
   markers.forEach((m) => {
@@ -423,7 +402,7 @@ export const creaturesOf = (markers: Marker[]): Creature[] => {
   return found;
 };
 
-/** Who caught each feather: of those given the boost, the one on it. */
+/** Of the players who got the boost, the one closest to the feather. */
 const withHolders = (
   markers: Marker[],
   launches: { t: number; players: string[] }[],
@@ -452,7 +431,7 @@ const withHolders = (
       : m;
   });
 
-/** When each set of feathers appears. The launch comes after. */
+/** Times the feathers spawn. */
 const windsOf = (markers: Marker[]) => {
   const found: number[] = [];
   markers
@@ -466,7 +445,7 @@ const windsOf = (markers: Marker[]) => {
   return found;
 };
 
-/** What to count down under the clock at `t`, if anything. */
+/** Countdown shown under the clock. */
 export const arenaTimerAt = (model: ReplayModel, t: number) => {
   const heat = heatWaveAt(model, t);
   if (heat !== undefined) {
@@ -494,7 +473,7 @@ export const arenaTimerAt = (model: ReplayModel, t: number) => {
   };
 };
 
-/** When heat waves began, for a replay that only has their healing circles. */
+/** For replays that only have the healing circles. */
 const heatFrom = (markers: Marker[]) => {
   const found: number[] = [];
   markers
@@ -510,11 +489,10 @@ const heatFrom = (markers: Marker[]) => {
   return found;
 };
 
-/** When the heat wave going on at `t` began, if there is one. */
 export const heatWaveAt = (model: ReplayModel, t: number) =>
   model.heatWaves?.find((start) => t >= start && t < start + HEAT_WAVE_MS);
 
-/** Where something that moves is at `t`, going by its kept path. */
+/** Position along the saved path. */
 export const markerPosition = (m: Marker, t: number): [number, number] => {
   const p = m.path;
   if (!p || p.length < 3) return [m.x, m.y];
@@ -528,7 +506,7 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   if (last + 3 >= p.length) return [p[last + 1], p[last + 2]];
   const span = p[last + 3] - p[last];
   const far = Math.hypot(p[last + 4] - p[last + 1], p[last + 5] - p[last + 2]);
-  // A long gap is waiting, and a long step is a teleport.
+  // Long gaps are waiting, big jumps are teleports.
   if (span > 3000 || far > 30) {
     return t >= p[last + 3]
       ? [p[last + 4], p[last + 5]]
@@ -541,17 +519,17 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   ];
 };
 
-/** The circle an action leaves on the ground; times are ms since t0. */
+/** Times are ms since t0. */
 export type LimitCircle = {
   name: string;
   tip: string;
-  /** Yalms. */
+  /** In yalms. */
   radius: number;
   x: number;
   y: number;
   start: number;
   end: number;
-  /** The color of whoever used it. */
+  /** Color of the caster. */
   color: string;
 };
 
@@ -563,15 +541,13 @@ const BISHOP_AUTOTURRET = 29412;
 const DOTON = 29514;
 const SALTED_EARTH = 29094;
 /**
- * Each use is logged twice. The first is only the animation: the circle is
- * there from the second, 0.4s later for Salted Earth, 0.6s for Bishop, 0.9s for Mesotes, 1.2s for
- * Seraph and 2.1s for Chocobastion.
+ * Each use is logged twice, and the circle appears with the second line: Salted
+ * Earth 0.4s later, Bishop 0.6s, Mesotes 0.9s, Seraph 1.2s, Chocobastion 2.1s.
  */
 const LIMIT_CIRCLE_PAIR_MS = 5000;
 /**
- * `ms` is the most it lasts from when it takes effect. Moving Mesotes does
- * not start it over. `status` is what its user has for as long as the circle
- * is there.
+ * `ms` is the max duration (moving Mesotes doesn't reset it). `status` is what
+ * the caster has while it's up.
  */
 const MESOTES_CIRCLE = {
   name: 'Mesotes',
@@ -626,7 +602,6 @@ const CIRCLES: Record<number, typeof MESOTES_CIRCLE> = {
   [SALTED_EARTH]: SALTED_EARTH_CIRCLE,
 };
 
-/** The circles above, from the log alone. */
 const limitCirclesOf = (
   replay: CCReplay,
   actors: ActorInfo[],
@@ -639,15 +614,15 @@ const limitCirclesOf = (
     const key = `${e.s}:${e.id}`;
     const first = used.get(key);
     if (first === undefined || e.t - first > LIMIT_CIRCLE_PAIR_MS) {
-      // Someone knocked out before the second never gets a circle.
+      // No circle if they died before the second line.
       used.set(key, e.t);
       return;
     }
     used.delete(key);
     const info = CIRCLES[e.id];
     if (!info) return;
-    // Its user can lose the status before it takes effect: that ends it.
-    // Chocobastion's is given again as it does.
+    // Losing the status before it takes effect ends it. Chocobastion's is
+    // granted again at that point.
     const own = statuses[e.s].filter((s) => s.id === info.status);
     if (
       own.some((s) => s.to >= first && s.to <= e.t) &&
@@ -669,14 +644,14 @@ const limitCirclesOf = (
         (s) => s.id === info.status && s.from <= e.t && s.to > e.t,
       )
     ) {
-      // Moved just as it ran out: that does nothing.
+      // Moving it right as it expires does nothing.
       return;
     }
     if (moved) {
       end = moved.start + info.ms;
       moved.end = Math.min(moved.end, e.t);
     }
-    // It goes early if its user loses the status for it, as in a knockout.
+    // Ends early if the caster loses the status, e.g. on death.
     const held = statuses[e.s].filter(
       (s) => s.id === info.status && s.from < end && s.to > e.t,
     );
@@ -694,41 +669,39 @@ const limitCirclesOf = (
       color: actors[e.s].color,
     });
   });
-  // Bigger ones first, so that the smaller are drawn and hovered on top.
+  // Largest first, so small ones stay visible.
   return found.sort((a, b) => b.radius - a.radius);
 };
 
 export type ReplayModel = {
   replay: CCReplay;
   actors: ActorInfo[];
-  /** Indexes into `actors` of the players, own team first. */
+  /** Actor indexes, own team first. */
   players: number[];
   crystal: number;
   actions: ActionEvent[];
   deaths: DeathEvent[];
-  /** Per actor index. */
+  /** By actor index. */
   statuses: Span[][];
   casts: Span[][];
-  /** ms since t0 of gates opening and match end (falls back to the data). */
+  /** ms since t0. Falls back to the first and last sample. */
   start: number;
   end: number;
-  /** Log clock minus PC clock in ms, when both starts are known. */
+  /** Log clock minus PC clock in ms. */
   clockOffset: number;
-  /** Medicine kits picked up; undefined when the plugin did not record them. */
+  /** Undefined if the plugin didn't record them. */
   kits?: Kit[];
-  /** Arena objects and casts, from the plugin's replay. */
+  /** From the plugin's replay. */
   markers?: Marker[];
-  /** Limit breaks', Seraph's and turrets' circles on the ground. */
   limitCircles: LimitCircle[];
-  /** Sandpit creatures, only around their casts. */
   creatures?: Creature[];
-  /** When each heat wave begins, ms since t0. */
+  /** Start times in ms since t0. */
   heatWaves?: number[];
-  /** When each set of feathers appears. */
+  /** Spawn times in ms since t0. */
   winds?: number[];
   /**
-   * Per actor index: ms since t0 and percent, repeated. Only for players
-   * whose limit gauge the plugin recorded.
+   * By actor index: ms since t0 and percent, repeated. Undefined if not
+   * recorded.
    */
   limitGauges: (number[] | undefined)[];
 };
@@ -748,7 +721,7 @@ export type ActorState = {
   target: number;
 };
 
-/** Index of the last sample at or before `t` in a flat track, or -1. */
+/** Last sample at or before `t`, or -1. */
 export const sampleIndex = (track: number[], stride: number, t: number) => {
   let lo = 0;
   let hi = track.length / stride - 1;
@@ -786,7 +759,7 @@ export const newActorState = (): ActorState => ({
   target: -1,
 });
 
-/** Where an actor was at `t`. Writes x/y/z/h into `out`; false if unseen. */
+/** Writes to `out`. False if the actor hasn't been seen yet. */
 export const samplePosition = (
   actor: CCReplayActor,
   t: number,
@@ -822,7 +795,7 @@ export const samplePosition = (
   return true;
 };
 
-/** Full state of an actor at `t`, written into `out`. */
+/** Writes to `out`. */
 export const sampleActor = (
   actor: CCReplayActor,
   t: number,
@@ -851,7 +824,7 @@ export const sampleActor = (
   return out;
 };
 
-/** How full a player's limit gauge is, 0 to 1; undefined if not recorded. */
+/** 0-1, undefined if not recorded. */
 export const limitGaugeAt = (model: ReplayModel, index: number, t: number) => {
   const track = model.limitGauges[index];
   if (!track) return undefined;
@@ -859,7 +832,6 @@ export const limitGaugeAt = (model: ReplayModel, index: number, t: number) => {
   return i < 0 ? undefined : track[i * 2 + 1] / 100;
 };
 
-/** Index of the first event at or after `t` (events are time ordered). */
 export const firstEventAt = (events: { t: number }[], t: number) => {
   let lo = 0;
   let hi = events.length;
@@ -871,13 +843,11 @@ export const firstEventAt = (events: { t: number }[], t: number) => {
   return lo;
 };
 
-/** Spans active at `t` (spans are ordered by start). */
-/** The status the clockwork onmyoji's gaze gives: 15s, or until a knockout. */
+/** Mini. 15s, or until death. */
 const MINI = 3518;
 export const isMiniAt = (model: ReplayModel, actor: number, t: number) =>
   model.statuses[actor].some((s) => s.id === MINI && s.from <= t && t < s.to);
 
-/** Standard-issue Elixir, from the start of the cast until it ends or is cancelled. */
 const ELIXIR = 29055;
 export const isCastingElixirAt = (
   model: ReplayModel,
@@ -953,7 +923,7 @@ export const buildModel = (
         if (prev && prev.to > e.t) prev.to = e.t;
         const span: Span = {
           from: e.t,
-          // Permanent statuses are logged as 9999s; let "removed" end them.
+          // Permanent statuses are logged as 9999s.
           to: e.d > 0 && e.d < 9000 ? e.t + e.d * 1000 : Infinity,
           id: e.id,
           name: e.n,
@@ -993,7 +963,7 @@ export const buildModel = (
       }
       case 'd': {
         deaths.push(e);
-        // Death drops every status.
+        // Statuses drop on death.
         statuses[e.s].forEach((s) => {
           // eslint-disable-next-line no-param-reassign
           if (s.from <= e.t && s.to > e.t) s.to = e.t;
@@ -1054,7 +1024,7 @@ export const buildModel = (
           )
         : undefined,
     ),
-    // The creatures are drawn from their casts instead.
+    // Drawn from their casts instead.
     markers:
       markers &&
       withHolders(
@@ -1080,7 +1050,7 @@ export const buildModel = (
             color:
               actors.find((a) => a.name === p.player)?.textColor ?? '#ffffff',
           })),
-          // Custom matches can be played without kits.
+          // Custom matches can disable kits.
           match?.matchType === 'Custom' && pickups.length === 0
             ? undefined
             : replay.zone,
@@ -1089,27 +1059,25 @@ export const buildModel = (
   };
 };
 
-/** Match clock ("1:23", or "-0:05" before the gates open). */
+/** "1:23", or "-0:05" before the gates open. */
 export const matchClock = (model: ReplayModel, t: number) => {
   const s = Math.floor(Math.abs(t - model.start) / 1000);
   const sign = t < model.start && s > 0 ? '-' : '';
   return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/* ------------------------------------------------------------------ */
-/* What to say about the things on the map                             */
-/* ------------------------------------------------------------------ */
+// Tooltips
 
 export type HoverSpot = {
   x: number;
   y: number;
-  /** Yalms from the middle to the edge; 0 for something drawn as a dot. */
+  /** In yalms, 0 for dots. */
   r: number;
   square?: boolean;
   text: string;
 };
 
-/** The plugin's words. */
+/** Same text as in the plugin. */
 const TIPS: Record<string, string> = {
   Antlion:
     'Red Sands antlion: pulls in everyone in the large circle, then Devour for 99,999 in the small one.',
@@ -1131,7 +1099,6 @@ const TIPS: Record<string, string> = {
     'Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.',
 };
 
-/** Everything on the map at `t` that says something when pointed at. */
 export const hoverSpots = (
   model: ReplayModel,
   t: number,
@@ -1170,7 +1137,7 @@ export const hoverSpots = (
       if (m.kind === 'Bomb' && t >= m.start + BOMB_FUSE_MS) return;
       if (m.kind === 'Feather' && !m.path) return;
       const [x, y] = markerPosition(m, t);
-      // The automata wait off the field until their event.
+      // Hide until they start moving.
       if (
         (m.kind === 'Yojimbo' || m.kind === 'Onmyoji') &&
         Math.hypot(x - m.x, y - m.y) < 3
@@ -1199,20 +1166,15 @@ export const hoverSpots = (
   return spots;
 };
 
-/** Whether a point this far from a spot's middle is on it. */
 export const onSpot = (s: HoverSpot, dx: number, dy: number, least: number) =>
   s.square
     ? Math.max(Math.abs(dx), Math.abs(dy)) <= s.r
     : Math.hypot(dx, dy) <= Math.max(s.r, least);
 
-/* ------------------------------------------------------------------ */
-/* Terrain                                                             */
-/* ------------------------------------------------------------------ */
+// Terrain
 
 /**
- * Ground height learned from where players stood. The log has no arena
- * geometry, but ten players running around for five minutes cover the map
- * well enough to recover its ramps and platforms.
+ * Ground height from where players stood, since the log has no arena geometry.
  */
 export type Terrain = {
   minX: number;
@@ -1221,7 +1183,7 @@ export type Terrain = {
   w: number;
   h: number;
   heights: Float32Array;
-  /** 1 where a player actually stood. */
+  /** 1 if a player stood there. */
   visited: Uint8Array;
   minZ: number;
   maxZ: number;
@@ -1247,7 +1209,7 @@ export const buildTerrain = (replay: CCReplay, cell = 2): Terrain => {
     minY = -50;
     maxY = 50;
   }
-  // Room for the parts of the arena nobody walked to (spawn rooms, corners).
+  // Room for areas nobody walked to (spawn rooms, corners).
   const pad = 64;
   minX = Math.floor((minX - pad) / cell) * cell;
   minY = Math.floor((minY - pad) / cell) * cell;
@@ -1287,7 +1249,7 @@ export const buildTerrain = (replay: CCReplay, cell = 2): Terrain => {
     maxZ = 0;
   }
 
-  // Grow heights outward into cells nobody visited.
+  // Fill in cells nobody visited from their neighbors.
   let frontier = true;
   for (let pass = 0; pass < w + h && frontier; pass++) {
     frontier = false;
@@ -1312,7 +1274,7 @@ export const buildTerrain = (replay: CCReplay, cell = 2): Terrain => {
     frontier = add.length > 0;
   }
 
-  // Soften the steps between cells; visited cells stay close to the data.
+  // Smooth the steps between cells.
   for (let pass = 0; pass < 2; pass++) {
     const next = new Float32Array(heights);
     for (let y = 1; y < h - 1; y++) {
@@ -1331,7 +1293,7 @@ export const buildTerrain = (replay: CCReplay, cell = 2): Terrain => {
   return { minX, minY, cell, w, h, heights, visited, minZ, maxZ };
 };
 
-/** Ground height at a world position (bilinear). */
+/** Bilinear. */
 export const heightAt = (t: Terrain, x: number, y: number) => {
   const fx = Math.min(t.w - 1.001, Math.max(0, (x - t.minX) / t.cell));
   const fy = Math.min(t.h - 1.001, Math.max(0, (y - t.minY) / t.cell));

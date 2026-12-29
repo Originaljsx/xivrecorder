@@ -1,6 +1,6 @@
 /**
- * Static lookup tables and formatting helpers for PvpStats (CCStats) data.
- * Matches IDs and naming from https://github.com/wrath16/PvpStats.
+ * Lookup tables and formatting for PvpStats data
+ * (https://github.com/wrath16/PvpStats).
  */
 import {
   PvpStatsMatch,
@@ -14,7 +14,7 @@ export interface LimitBreakInfo {
   job: string;
 }
 
-/** All Crystalline Conflict PvP Limit Break action IDs from PvpStats ActionEnums.cs. */
+/** From ActionEnums.cs. */
 export const LIMIT_BREAK_INFO: Record<number, LimitBreakInfo> = {
   29069: { name: 'Phalanx', job: 'PLD' },
   29083: { name: 'Primal Scream', job: 'WAR' },
@@ -48,7 +48,7 @@ export const LIMIT_BREAK_INFO: Record<number, LimitBreakInfo> = {
   39215: { name: 'Advent of Chocobastion', job: 'PCT' },
 };
 
-/** Common PvP key action names from PvpStats ActionEnums.cs. */
+/** From ActionEnums.cs. */
 export const KEY_ACTION_NAMES: Record<number, string> = {
   29054: 'Guard',
   29735: 'Guard (Break)',
@@ -60,7 +60,7 @@ export const KEY_ACTION_NAMES: Record<number, string> = {
   3000001: 'Medicine Kits',
 };
 
-/** Known PvP status names from PvpStats ActionEnums.cs. */
+/** From ActionEnums.cs. */
 export const PVP_STATUS_NAMES: Record<number, string> = {
   895: 'Invincible',
   1343: 'Stun',
@@ -226,10 +226,7 @@ export const getLocalPlayerStats = (
   );
 };
 
-/**
- * Find an XIV Recorder video that corresponds to a PvpStats match
- * (matching by linked ID first, then by start time within 2 min + territory).
- */
+/** By linked id, otherwise by territory and start time within 2 minutes. */
 export const findMatchingVideoForMatch = (
   match: PvpStatsMatch,
   videos: RendererVideo[],

@@ -419,9 +419,7 @@ ipcMain.handle('getAllDisplays', (): OurDisplayType[] => {
   return getAvailableDisplays();
 });
 
-/**
- * PvpStats (CCStats) plugin integration IPC handlers.
- */
+/** PvpStats */
 ipcMain.handle('getWaveform', (_event, videoPath: string) =>
   getWaveform(videoPath),
 );

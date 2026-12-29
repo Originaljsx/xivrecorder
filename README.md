@@ -1,32 +1,32 @@
 # XIV Recorder
 
-XIV Recorder is a desktop screen recorder for Final Fantasy XIV. It watches IINACT log files for combat events, automatically records them, and presents a user interface to review your recordings.
+Screen recorder for Final Fantasy XIV. It reads IINACT's log files and records your fights automatically.
 
 ![A Crystalline Conflict recording in XIV Recorder](docs/images/recordings.jpg)
 
-It currently supports recording:
-- **Crystalline Conflict** (CC) PvP matches
-- **Savage & Ultimate** raid boss pulls (each pull is a separate recording)
-- **Anything else**, with [manual recording](#manual-recording)
+It records:
+- Crystalline Conflict (CC) matches
+- Savage and Ultimate raid pulls, one video per pull
+- Anything else, with [manual recording](#manual-recording)
 
-## Important
+## Before you start
 
-- **FFXIV does not have built-in combat logging.** XIV Recorder relies on a third-party parser (IINACT or ACT) to generate log files that it reads from. You must have one of these installed and running for XIV Recorder to work.
-- **XIV Recorder must be open before you enter the instance.** It needs to be running and watching for log events when you zone in, otherwise it will miss the zone change and duty commence events needed to start recording.
+- FFXIV has no combat log of its own, so you need IINACT or ACT installed and running.
+- Open XIV Recorder before you enter the instance. If it misses the zone change, it won't record.
 
 ## How to Use
 
 ### 1. Download & Install
 
-Download and run the most recent XIV Recorder installer from the [Releases](https://github.com/Originaljsx/xivrecorder/releases) page.
+Download and run the latest installer from the [Releases](https://github.com/Originaljsx/xivrecorder/releases) page.
 
 ### 2. Set Up IINACT (Log Parser)
 
-Since FFXIV has no native combat log, you need a third-party parser to generate log files for XIV Recorder to read. IINACT is the recommended option — it runs as a Dalamud plugin inside the game and writes network log files that XIV Recorder monitors for combat events.
+IINACT is a Dalamud plugin that writes the log files XIV Recorder reads.
 
 #### Get set up with Dalamud
 
-Before you can install IINACT, you need Dalamud set up and installed.
+IINACT needs Dalamud, which comes with these launchers:
 
 - **Windows**: Use [XIVLauncher](https://goatcorp.github.io/)
 - **macOS**: Use [XIV on Mac](https://www.xivmac.com/)
@@ -34,9 +34,9 @@ Before you can install IINACT, you need Dalamud set up and installed.
 
 #### Add the IINACT repository
 
-IINACT is a third-party Dalamud plugin. To install it, you need to add its plugin repository.
+IINACT isn't on the official plugin list, so add its repository first.
 
-1. Open Final Fantasy XIV and verify Dalamud has loaded (the Dalamud logo appears in the top left corner of the title screen).
+1. Start the game. Dalamud has loaded if its logo is in the top left corner of the title screen.
 2. Hover over the Dalamud icon and click **Plugin Installer**, then click **Settings**.
 3. Navigate to the **Experimental** tab and scroll to **Custom Plugin Repositories**.
 4. Paste the following URL into an available text field:
@@ -48,48 +48,43 @@ IINACT is a third-party Dalamud plugin. To install it, you need to add its plugi
 
 #### Install and enable IINACT
 
-1. Close Settings and go back to **Plugin Installer**. It should refresh automatically.
-2. Search for **IINACT** and click to install it.
-3. IINACT should now be installed and enabled.
+1. Close Settings and go back to **Plugin Installer**.
+2. Search for **IINACT** and install it.
 
 #### Configure IINACT logging
 
-1. Run the `/iinact` command in the FFXIV chat to open IINACT settings.
-2. **Change the logging filter from None to Party.** This is required for XIV Recorder to detect combat events.
+1. Type `/iinact` in chat to open its settings.
+2. Change the logging filter from None to **Party**. XIV Recorder can't detect fights without this.
 
 For more details, see the [IINACT installation guide](https://www.iinact.com/installation/).
 
-> **Alternative**: You can also use [ACT](https://advancedcombattracker.com/) with the OverlayPlugin as a third-party alternative to IINACT via Dalamud.
+[ACT](https://advancedcombattracker.com/) with OverlayPlugin also works instead of IINACT.
 
-If you run into IINACT issues, report them at: https://github.com/marzent/IINACT
+Report problems with IINACT itself at https://github.com/marzent/IINACT.
 
 ### 2b. (Optional, recommended) Install PvpStats for CC results & scoreboards
 
-The IINACT log has no reliable win/loss signal for Crystalline Conflict. If you also run the
-[PvpStats](https://github.com/wrath16/PvpStats) Dalamud plugin, XIV Recorder imports the
-official result and the full end-of-match scoreboard into every CC recording.
+The IINACT log doesn't say who won a CC match. With the
+[PvpStats](https://github.com/wrath16/PvpStats) Dalamud plugin installed, XIV Recorder gets the
+result and scoreboard from there.
 
-1. Run `/xlplugins` in the FFXIV chat, search for **PvpStats** and install it. It is on the
-   official Dalamud plugin list, so no extra repository is needed.
-2. Keep it enabled while you play. PvpStats saves every CC match to its own database on your PC.
-3. That's it. XIV Recorder finds the PvpStats database automatically and links each recording
-   to its match a few seconds after the video is saved. Nothing to configure, no extra plugin
-   from XIV Recorder itself. You can turn this off in **Settings → Import PvpStats results**.
+1. Type `/xlplugins` in chat, search for **PvpStats** and install it. It's on the official plugin
+   list, so you don't need to add a repository.
+2. Leave it enabled while you play.
+
+XIV Recorder finds the PvpStats database by itself and links each recording a few seconds after the
+video is saved. To turn this off, use **Settings → Import PvpStats results**.
 
 ### 3. Configure XIV Recorder
 
-1. Launch XIV Recorder and click the **Settings** button.
-2. Create a folder on your PC to store recordings.
-3. Set the **Storage Path** to the folder you created.
-4. Check the **IINACT Log Path**. XIV Recorder detects your IINACT log directory on first launch
+1. Open **Settings**.
+2. Set **Storage Path** to the folder you want recordings in.
+3. Check the **IINACT Log Path**. XIV Recorder detects your IINACT log directory on first launch
    (including a OneDrive-redirected Documents folder) and warns you if the configured folder has
    no `Network_*.log` files but IINACT is writing somewhere else.
-5. Enable the content types you want to record (Crystalline Conflict, Raids).
-6. Click the **Scene** button to configure OBS recording settings:
-   - Select your desired output resolution.
-   - Set up audio (see [Audio](#audio) below).
-   - Select a hardware encoder if available (recommended for performance, see
-     [Video quality and file size](#video-quality-and-file-size)).
+4. Pick what to record (Crystalline Conflict, Raids).
+5. Under **Scene**, set the resolution, [audio](#audio) and
+   [encoder](#video-quality-and-file-size).
 
 ### Audio
 
@@ -105,31 +100,28 @@ On the **Scene** page, under **Audio**, add one or more sources:
 For game sound only, remove the Speaker source and add **FFXIV Game Audio**. For game sound plus
 your voice, add **FFXIV Game Audio** and a **Microphone**.
 
-Click a source's speaker icon to mute or unmute it. A muted source keeps its settings and volume,
-it just records silence. Changing its volume also unmutes it.
+Click a source's speaker icon to mute or unmute it. Changing its volume also unmutes it.
 
-Each source can be routed to any of six audio **tracks** in the recording. Track 1 is what you
-hear when playing back in XIV Recorder (and in most players), so keep every source you want to
-hear on track 1. The other tracks are handy in a video editor, e.g. put the game on tracks 1 and
-2 and your microphone on tracks 1 and 3 to get a full mix plus separate game and voice tracks.
+A source can go to any of six audio **tracks**. XIV Recorder and most players only play track 1, so
+keep everything you want to hear on it. The others are for video editing: with the game on tracks 1
+and 2 and your microphone on 1 and 3, you get a full mix plus game and voice separately.
 
 ### Video quality and file size
 
-- **Encoder**: hardware encoders (NVIDIA, AMD, Intel) barely affect your in-game FPS and are
-  strongly recommended. **H.265 (HEVC)** and **AV1** produce noticeably smaller files than
-  H.264 at the same quality; they need **Hardware Rendering** enabled (Settings → Application)
-  to play back inside XIV Recorder. The wand button picks a sensible default for your PC.
-- **FPS**: 60 gives smooth playback; 30 roughly halves file size and encoder load.
-- **Quality**: High is a good balance. Each step down saves a good chunk of disk space.
+- **Encoder**: hardware encoders (NVIDIA, AMD, Intel) barely affect your FPS, so use one if you
+  can. **H.265 (HEVC)** and **AV1** files are smaller than H.264 at the same quality, but need
+  **Hardware Rendering** (Settings → Application) to play in XIV Recorder. The wand button picks
+  one for your PC.
+- **FPS**: 30 roughly halves file size and encoder load compared to 60.
+- **Quality**: start with High and lower it if the files are too big.
 - **Max Disk Storage**: the oldest unlocked recordings are deleted automatically to stay under
-  the limit. Lock a recording (padlock button) to keep it forever.
+  the limit. Lock a recording (padlock button) to keep it.
 
-Each recording's metadata stores the encoder used and the file size, which makes it easy to
-compare settings.
+A recording's metadata has its encoder and file size, if you want to compare settings.
 
 ### 4. Testing It Works
 
-With FFXIV running and XIV Recorder configured, you can test recording by clicking the test icon. This runs a short test of the recording function.
+With the game running, click the test icon to make a short test recording.
 
 ### Manual recording
 
@@ -146,21 +138,18 @@ recording while an automatic one is running.
 
 ### 5. Viewing a CC recording's stats
 
-The CC screens copy the look and layout of the PvpStats plugin's own windows, so they should feel
-familiar if you use `/pvpstats` in game.
+The CC screens are laid out like PvpStats' own windows.
 
 - **Side panel:** select a Crystalline Conflict recording and open the side panel (arrow button at
-  the top right of the video page). If the match is linked to PvpStats you'll see the match header
-  (arena, queue, result, duration, Astra/Umbra progress), both rosters with ranks and job icons,
-  your rank change (ranked only) and the scoreboard with team totals. Your own row is in yellow.
-- **Match Details:** the "Match Details" button opens the full PvpStats match window, which you
-  can drag and resize. It has the same tabs as the plugin:
+  the top right of the video page). If the match is linked to PvpStats it shows the result, both
+  teams, your rank change (ranked only) and the scoreboard. Your own row is yellow.
+- **Match Details:** this button opens a window with the same tabs as the plugin:
   - **Scoreboard:** sortable; right-click the header to show extra columns (per-life stats, KDA),
     toggle team contributions and team totals.
   - **Timeline:** every knockout, Limit Break, checkpoint breach and map event with the progress
-    at that moment. Searchable and filterable. Click a row to jump the video to that moment.
-  - **Graphs:** crystal position, team progress and checkpoint progress over time, with knockout
-    and Limit Break icons (click an icon to jump the video there).
+    at the time. Click a row to jump there in the video.
+  - **Graphs:** crystal position, team progress and checkpoint progress over time. Click a
+    knockout or Limit Break icon to jump there in the video.
   - **Actions:** key casts (Recuperate, Guard, Purify, Elixir, Sprint, medkits) per player, or
     one player's full action and status table.
   - **Replay:** the match played back on the arena, in 2D or 3D.
@@ -172,21 +161,20 @@ familiar if you use `/pvpstats` in game.
 
 ### 6. CC Stats page
 
-**CC Stats** in the side menu (shown while the PvpStats import is on) is a port of the PvpStats
-Crystalline Conflict Tracker, covering all matches in the PvpStats database, recorded or not:
+**CC Stats** in the side menu is a port of the PvpStats CC tracker. It has every match in the PvpStats
+database, recorded or not, and is hidden when the PvpStats import is off.
 
 ![The Summary tab of the CC Stats page](docs/images/cc-stats.jpg)
 
 - **Filters:** queue, arena, time range, your job or role, other player (teammate/opponent/job),
   result, duration, favorites, tags, and "recorded matches only".
-- **Matches:** your match history, 100 per page. Click a match for its Match Details window; if
-  XIV Recorder has a recording of it, the window has a button to watch it.
+- **Matches:** your match history, 100 per page. Click one for its Match Details, which has a
+  button to watch the recording if there is one.
 - **Summary, Records, Jobs, Players, Credit:** the same tables, records and crystal credit graph
   as the plugin. Right-click table headers in Jobs and Players to show more columns.
 
-Job, action and status icons and action names are looked up on [XIVAPI](https://v2.xivapi.com)
-(only numeric game IDs are sent) and cached. Without a connection the screens fall back to text.
-Favorites and tags are read-only: set them in the plugin.
+Icons and action names come from [XIVAPI](https://v2.xivapi.com) and are cached. Only game IDs are sent
+to it. Favorites and tags can only be changed in the plugin.
 
 ## Supported Content
 
@@ -211,74 +199,45 @@ Favorites and tags are read-only: set them in the plugin.
 ## How It Works
 
 ### Crystalline Conflict
-- Detects zone entry into a CC arena
-- Records from match start (ActorControl COMMENCE) through match end
-- Teams are derived from spawn positions: everyone in your base at zone-in is your team
-- Match result, in order of preference:
-  1. **PvpStats link** (recommended, see below): the official result and teams straight from
-     the game's own end-of-match data, as captured by PvpStats.
-  2. **Tactical Crystal push**: without PvpStats, the crystal's position is tracked along the
-     lane between the two spawns and whichever team pushed it furthest towards the enemy goal
-     wins. This is the game's own time-out rule. It is right on every decisive match, but on a
-     dead-even game (progress within about 0.1) it can go either way, and a true tie decided by
-     tiebreaker can't be resolved from the log at all. When PvpStats data arrives it overrides
-     this guess.
-  3. If neither is available the recording is tagged as a loss with `resultSource: unknown` in
-     its metadata.
-- Every recording's metadata records which method produced its result (`resultSource`:
-  `pvpstats`, `crystal` or `unknown`).
+
+Recording starts when the match does (ActorControl COMMENCE) and stops when it ends. Whoever is in
+your base when you zone in is on your team.
+
+The result comes from PvpStats if the match is linked. Otherwise XIV Recorder follows the crystal and
+gives the win to the team that pushed it furthest, which is also the game's rule when time runs out.
+That can be wrong when both teams' progress is within about 0.1, and the log doesn't show how a tie was
+broken. With neither, the match is saved as a loss. `resultSource` in the recording's metadata says
+which one was used: `pvpstats`, `crystal` or `unknown`.
 
 ### PvpStats integration
 
-[PvpStats](https://github.com/wrath16/PvpStats) is a Dalamud plugin that records every CC match
-(result, teams, per-player stats) into a local LiteDB database at
-`%APPDATA%\XIVLauncher\pluginConfigs\PvpStats\data.db`. XIV Recorder reads that database, so
-no in-game plugin other than IINACT and PvpStats is required.
+PvpStats saves every CC match to `%APPDATA%\XIVLauncher\pluginConfigs\PvpStats\data.db`.
 
-How the link works:
+- `pvpstats-export.exe` (source in `tools/pvpstats-export`, .NET 8 and LiteDB) copies the database and
+  its log file to a temp folder, so it never locks the original, and exports the new matches as JSON.
+- A recording is linked to the closest match on the same arena that started within two minutes of it.
+  Both times come from the same game event, so they're normally less than a second apart.
+- The match goes into the `pvpStats` block of the recording's metadata, and sets the result and the
+  Astra/Umbra teams.
+- Linking runs when a CC video is saved, then again after 5s, 20s, 60s and 3 min in case PvpStats
+  hasn't written the match yet. Recordings that aren't linked are also tried each time the app starts.
+- The match timeline and the CC Stats page are read from the database when you open them.
 
-1. **Export.** XIV Recorder ships a small self-contained helper, `pvpstats-export.exe`
-   (source in `tools/pvpstats-export`, .NET 8 + LiteDB). It copies `data.db` and its write-ahead
-   log to a temp folder, so PvpStats' own lock is never touched and the newest matches are
-   included, then exports matches newer than a given time as JSON.
-2. **Correlate.** Each CC recording stores the match's COMMENCE time and territory ID. A
-   recording is linked to the PvpStats match whose start time is within two minutes on the same
-   arena; the closest one wins. Both sides use the same in-game commence event, so in practice
-   they agree to within a second.
-3. **Apply.** The recording's metadata gets a `pvpStats` block with the arena, match type,
-   winner, your team, overtime flag, duration, rank before/after and both teams' player stats.
-   The win/loss flag is set from it (`resultSource: pvpstats`), and the recorder's relative
-   team numbers are relabelled to the real Astra/Umbra teams by player name.
-4. **Timing.** The link runs right after a CC video is saved and retries at 5 s, 20 s, 60 s and
-   3 min in case PvpStats hasn't written the match yet. Every start-up also runs a backfill over
-   any CC recordings that don't have PvpStats data yet, so older videos get linked when you
-   install this version or PvpStats later.
-5. **Display.** The side panel and Match Details window render the `pvpStats` block, and the
-   match timeline (knockouts, Limit Breaks, progress, action stats) is read from PvpStats'
-   timeline collection on demand. The CC Stats page reads all matches straight from the database.
-
-The link is on by default and can be disabled in Settings (**Import PvpStats results**). If
-PvpStats isn't installed or its database isn't found, XIV Recorder logs why and falls back to
-the crystal-push result.
+If PvpStats isn't installed or its database can't be found, the reason is in the log.
 
 ### Savage & Ultimate Raids
-- Detects duty instance entry via ActorControl COMMENCE in Savage/Ultimate zones
-- Each boss pull is recorded separately (combat start to combat end via InCombat events)
-- Includes a 5-second pre-pull buffer and 2-second post-combat overrun
-- Detects kill vs wipe via VICTORY/FADE_OUT events
-- Pull counter tracks pull numbers within a duty session
 
-## Bug Reports & Suggestions
+- Each pull is its own recording, from entering combat to leaving it (InCombat), with 5 seconds
+  before and 2 after.
+- Kill or wipe comes from the VICTORY and FADE_OUT events.
+- Pulls are numbered within a duty.
 
-Please [create an issue](https://github.com/Originaljsx/xivrecorder/issues) if you encounter bugs or have feature suggestions.
+## Bugs, suggestions and contributing
 
-## Contributing
-
-If you're interested in contributing, feel free to submit a PR or open an issue to discuss changes.
+[Open an issue](https://github.com/Originaljsx/xivrecorder/issues). Pull requests are welcome too.
 
 ## Acknowledgements
 
 XIV Recorder started as a fork of Warcraft Recorder by aza547, adapted for FFXIV with
-permission. Thank you to its author and contributors. The recording functionality is powered by
-[OBS](https://obsproject.com/) via the [noobs](https://www.npmjs.com/package/noobs) native
-Node.js bindings.
+permission. Thank you to its author and contributors. Recording is done by
+[OBS](https://obsproject.com/) through [noobs](https://www.npmjs.com/package/noobs).

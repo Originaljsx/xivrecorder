@@ -1,7 +1,6 @@
 /**
- * The "Graphs" tab of the PvpStats match window: an ImPlot-style stairs
- * chart of crystal position, team progress and checkpoint progress, with
- * knockout and Limit Break icons.
+ * "Graphs" tab of the match details: crystal position and progress, with
+ * knockout and limit break icons.
  */
 import React, { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -17,7 +16,7 @@ type Props = {
   timeline: PvpStatsTimeline;
   showKnockouts: boolean;
   showLimitBreaks: boolean;
-  /** Timestamp used for LB icons (cast or impact). */
+  /** Cast or impact time. */
   lbTime: (lb: PvpStatsTimeline['limitBreaks'][number]) => number;
   describeKill: (k: PvpStatsTimeline['kills'][number]) => ReactNode;
   describeLb: (lb: PvpStatsTimeline['limitBreaks'][number]) => ReactNode;
@@ -197,7 +196,7 @@ const CCProgressGraph = ({
 
   return (
     <div>
-      {/* Legend (ImPlotLegendFlags.Horizontal | Outside, NorthWest) */}
+      {/* legend */}
       <div
         style={{
           display: 'flex',

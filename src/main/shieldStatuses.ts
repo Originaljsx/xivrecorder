@@ -1,13 +1,9 @@
 /**
- * Status ids that are damage-absorbing barriers.
- *
- * Generated from the game's Status sheet (via XIVAPI): every status whose
- * description says it is nullifying, absorbing or preventing damage, e.g.
- * "A magicked barrier is nullifying damage." Statuses that only reduce
- * damage, or that feed a barrier without being one (Haimatinon), are not
- * included. Regenerate after a patch that adds jobs or PvP actions; shields
- * from statuses missing here are still counted, with the caster taken from
- * the action instead.
+ * Statuses that absorb damage.
+ * Generated from the Status sheet on XIVAPI, by description ("A magicked
+ * barrier is nullifying damage" etc.). Regenerate after patches that change PvP
+ * actions.
+ * Shields missing here are still counted, using the caster of the action.
  */
 const SHIELD_STATUSES: ReadonlySet<number> = new Set([
   151, 168, 169, 297, 359, 426, 488, 683, 726, 727, 777, 837, 1178, 1218, 1308,
@@ -22,17 +18,11 @@ const SHIELD_STATUSES: ReadonlySet<number> = new Set([
 ]);
 
 /**
- * Which barrier a hit eats first when a player has several, highest
- * priority first. The game does not use them up in the order they were
- * applied: like PvE, each barrier has a fixed place in the queue.
- *
- * This order was measured, not taken from game data. In about 4,100 cases
- * from logged PvP matches (Nov-Dec 2026) where one barrier broke while
- * another was still up, the one that broke was the older of the two only
- * 53% of the time, while a single fixed order explains 94% of them (e.g.
- * Shade Shift before Huton 147 times to 0). Barriers seen only a handful of
- * times are placed roughly; any not listed are used after these, oldest
- * first.
+ * Order shields are consumed in, highest priority first. Not the order they
+ * were applied in.
+ * Worked out from ~4,100 logged cases of one shield breaking while another was
+ * up (Nov-Dec 2026, 94% match). Rarely seen shields are a guess, and unlisted
+ * ones are used last, oldest first.
  */
 export const SHIELD_PRIORITY: readonly number[] = [
   4320, // Forte

@@ -102,7 +102,7 @@ describe('PvpStatsLink.apply', () => {
     const out = PvpStatsLink.apply(metadata, match);
     expect(out.player?._teamId).toBe(2);
     expect(out.combatants.find((c) => c._name === 'Enemy One')?._teamId).toBe(1);
-    // Unknown names keep their relative label.
+    // Unknown names keep their relative team.
     expect(out.combatants.find((c) => c._name === 'Stranger')?._teamId).toBe(2);
   });
 

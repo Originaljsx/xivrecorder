@@ -76,7 +76,7 @@ const loadSaved = (): SavedState => {
       }
     }
   } catch {
-    // Storage can be unavailable; fall back to the defaults.
+    // localStorage may be unavailable.
   }
 
   return { position: DEFAULT_POSITION, collapsed: false };
@@ -86,14 +86,13 @@ const save = (state: SavedState) => {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Not important if this fails.
+    // Not important.
   }
 };
 
 /**
- * A small floating toolbar for the drawing overlay. It replaces Excalidraw's
- * own UI, which is large, can't be moved and covers the top of the video.
- * It can be dragged by its handle and collapsed down to just the handle.
+ * Replaces Excalidraw's own toolbar, which can't be moved and covers the top of
+ * the video.
  */
 export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   language,
@@ -113,8 +112,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
   const t = (phrase: Phrase) => getLocalePhrase(language, phrase);
 
-  // Keep the toolbar inside the video area, e.g. after the window shrinks or
-  // when it is expanded near the bottom edge.
+  // Keep it inside the video, e.g. after a resize.
   const clamp = (pos: Position): Position => {
     const el = ref.current;
     const parent = el?.parentElement;
@@ -174,7 +172,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
       ref={ref}
       className="absolute z-10 flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/75 p-1 shadow-lg backdrop-blur-sm select-none"
       style={{ left: position.x, top: position.y }}
-      // Don't let clicks on the toolbar start a stroke on the canvas.
+      // Don't start a stroke when clicking the toolbar.
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >

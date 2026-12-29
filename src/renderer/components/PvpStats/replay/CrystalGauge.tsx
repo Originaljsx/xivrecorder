@@ -1,11 +1,6 @@
 /**
- * The match gauge shown over the replay, laid out like the game's own:
- * team names and progress, the clock, and a track with each team's best
- * progress, the checkpoints and the crystal.
- *
- * The frame and clock plate are cut from the game's gauge texture, fetched
- * from XIVAPI (public game data) like the job icons; if that is unavailable
- * the gauge is drawn without them.
+ * Match gauge, same layout as in game. The frame and clock are cut from the
+ * game's texture on XIVAPI, and left out if that fails.
  */
 import React, { useEffect, useState } from 'react';
 import {
@@ -20,11 +15,11 @@ import { ReplayModel, arenaTimerAt } from './replayModel';
 
 const ATLAS =
   'https://v2.xivapi.com/api/asset?path=ui/uld/PvPMKSGauge_hr1.tex&format=png';
-/** Where the pieces sit in the texture: x, y, width, height. */
+/** x, y, width, height in the texture. */
 const FRAME_BOX = [0, 0, 427, 60] as const;
 const PLATE_BOX = [427, 0, 412, 60] as const;
 
-/** The Heat Wave and Blackfeather Boost statuses. */
+/** Heat Wave and Blackfeather Boost. */
 const TIMER_ICON = { heat: 214990, wind: 214981 };
 
 const BLUE = '#3f8fe8';
@@ -34,7 +29,7 @@ const MATCH_SECONDS = 300;
 type Sprites = { frame: string; plate: string };
 let sprites: Promise<Sprites | null> | undefined;
 
-/** Cut one piece out of the texture, trimmed to what is actually drawn. */
+/** Cuts out one piece and trims transparent edges. */
 const cut = (img: HTMLImageElement, box: readonly number[]) => {
   const [x, y, w, h] = box;
   const c = document.createElement('canvas');
@@ -88,7 +83,7 @@ const loadSprites = () => {
   return sprites;
 };
 
-/** Value of a stepped series at `epoch` (0 before its first point). */
+/** 0 before the first point. */
 export const progressAt = (
   series: PvpStatsProgressPoint[] | undefined,
   epoch: number,
@@ -142,9 +137,8 @@ type Props = {
   model: ReplayModel;
   match: PvpStatsMatch;
   timeline?: PvpStatsTimeline | null;
-  /** Replay time in ms since t0. */
+  /** ms since t0. */
   time: number;
-  /** Whether arena events are shown. */
   arena?: boolean;
 };
 
@@ -164,17 +158,16 @@ const CrystalGauge = ({
     };
   }, []);
 
-  // Your team on the left in blue, as the game shows it.
+  // Own team on the left, like in game.
   const left: TeamName = match.localTeam ?? 'Astra';
   const right: TeamName = left === 'Astra' ? 'Umbra' : 'Astra';
-  // The timeline is on the PC's clock, the replay on the log's.
+  // PvpStats uses the PC's clock, the replay the log's.
   const epoch = model.replay.t0 + time - model.clockOffset;
   const leftProgress = progressAt(timeline?.teamProgress?.[left], epoch);
   const rightProgress = progressAt(timeline?.teamProgress?.[right], epoch);
   const leftMid = progressAt(timeline?.teamMidProgress?.[left], epoch);
   const rightMid = progressAt(timeline?.teamMidProgress?.[right], epoch);
-  // Positive crystal position is Astra's direction; each team pushes the
-  // crystal away from its own side of the gauge.
+  // Positive crystal position is towards Astra's goal.
   const raw = progressAt(timeline?.crystalPosition, epoch);
   const crystal = left === 'Astra' ? raw : -raw;
 
@@ -226,7 +219,7 @@ const CrystalGauge = ({
         userSelect: 'none',
       }}
     >
-      {/* Names, progress and the clock. */}
+      {/* names, progress and clock */}
       <div style={{ display: 'flex', alignItems: 'stretch', height: 26 }}>
         <div style={band(BLUE, 'left')}>
           <span style={{ ...text, fontSize: 16 }}>{left.toUpperCase()}</span>
@@ -270,7 +263,7 @@ const CrystalGauge = ({
         </span>
       </div>
 
-      {/* The track. */}
+      {/* track */}
       {timeline && (
         <div style={{ position: 'relative', height: 26, marginTop: 1 }}>
           {art && (
@@ -295,8 +288,7 @@ const CrystalGauge = ({
               outline: art ? undefined : '1px solid #ddd',
             }}
           >
-            {/* The enemy's best progress runs toward your side, yours
-                toward theirs. */}
+            {/* best progress of each team, towards the other side */}
             <div
               style={{
                 position: 'absolute',
@@ -353,7 +345,7 @@ const CrystalGauge = ({
           <span>{checkpoint(rightProgress, rightMid).replace(' · ', '')}</span>
         </div>
       )}
-      {/* A heat wave or turbulence, with the seconds it has left. */}
+      {/* heat wave or turbulence countdown */}
       {timer && (
         <div
           style={{

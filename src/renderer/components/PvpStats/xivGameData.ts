@@ -1,10 +1,6 @@
 /**
- * Action / status names and icons for the CC Stats screens.
- *
- * PvpStats reads these from the game's Excel sheets via Lumina. XIV Recorder
- * has no game data, so it looks them up on XIVAPI (public game data, only
- * numeric row IDs are sent) and caches the answers in localStorage. Every
- * caller falls back to a text label if the lookup is unavailable.
+ * Action and status names and icons from XIVAPI, cached in localStorage.
+ * Only row ids are sent. Callers fall back to text if the lookup fails.
  */
 import { useEffect, useState } from 'react';
 
@@ -14,7 +10,7 @@ const CACHE_KEY = 'xivr.ccstats.gamedata.v1';
 export type GameRow = {
   name: string;
   icon: number;
-  /** Statuses only: 1 is a buff and 2 a debuff. */
+  /** Statuses only. 1 is a buff, 2 a debuff. */
   category?: number;
   maxStacks?: number;
 };
@@ -48,7 +44,7 @@ const saveCache = () => {
 
 const notify = () => listeners.forEach((l) => l());
 
-/** URL of a game icon, rendered by XIVAPI as PNG. */
+/** PNG from XIVAPI. */
 export const iconUrl = (iconId: number) => {
   const folder = String(Math.floor(iconId / 1000) * 1000).padStart(6, '0');
   const file = String(iconId).padStart(6, '0');
@@ -61,7 +57,7 @@ const fetchRows = async (sheet: 'Action' | 'Status', ids: number[]) => {
     (id) =>
       !inflight.has(`${key}:${id}`) &&
       (!(String(id) in cache[key]) ||
-        // Kept before categories were asked for.
+        // Cached before `category` was added.
         (key === 'status' &&
           cache.status[id]?.category === undefined &&
           cache.status[id] !== null)),
@@ -112,10 +108,7 @@ const fetchRows = async (sheet: 'Action' | 'Status', ids: number[]) => {
 export const getAction = (id: number) => cache.action[String(id)] ?? undefined;
 export const getStatus = (id: number) => cache.status[String(id)] ?? undefined;
 
-/**
- * Ensure names/icons for the given action and status IDs are loaded;
- * re-renders the caller when they arrive.
- */
+/** Loads missing names and icons, and re-renders when they arrive. */
 export const useGameData = (actionIds: number[], statusIds: number[] = []) => {
   const [, setTick] = useState(0);
   const actionKey = actionIds.join(',');

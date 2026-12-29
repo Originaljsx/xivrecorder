@@ -108,8 +108,6 @@ export default class VideoProcessQueue {
         data.metadata.encoder,
       );
 
-      // Record the on-disk size and the encoder used, handy for comparing
-      // encoder / quality settings against each other.
       const metadata = { ...data.metadata };
 
       try {
@@ -126,8 +124,7 @@ export default class VideoProcessQueue {
       await writeMetadataFile(videoPath, metadata);
 
       if (metadata.category === VideoCategory.CrystallineConflict) {
-        // Fire and forget: pulls the scoreboard/result from PvpStats once
-        // the plugin has written the match, retrying for a few minutes.
+        // Not awaited, since it retries for a few minutes.
         PvpStatsLink.getInstance().linkVideo(videoPath);
       }
     } catch (error) {
@@ -276,15 +273,14 @@ export default class VideoProcessQueue {
     if (clip) {
       for (const video of clipEncoders(encoder)) {
         const exact = ffmpeg(srcFile)
-          // Count from zero like the player, not from the first timestamp.
+          // Count from zero like the player does.
           .inputOptions('-seek_timestamp 1')
           .setStartTime(start)
           .setDuration(duration)
           .outputOptions([
             '-map 0',
             ...video,
-            // Keep the recording's own timestamps. Rounding them to a steady
-            // frame rate can add or drop a frame at the end.
+            // A constant frame rate can add or drop a frame at the end.
             '-fps_mode passthrough',
             '-enc_time_base:v demux',
             '-c:a aac',
@@ -301,7 +297,7 @@ export default class VideoProcessQueue {
           console.warn('[VideoProcessQueue] Could not clip with', video[0]);
         }
       }
-      // Better a clip that starts slightly early than none at all.
+      // Better a clip that starts slightly early than none.
     }
 
     let fn = ffmpeg(srcFile)
@@ -310,15 +306,13 @@ export default class VideoProcessQueue {
       // re-encoding which would take time and CPU.
       .withVideoCodec('copy')
       .withAudioCodec('copy')
-      // Map all streams from the input. FFmpeg otherwise selects only one
-      // audio stream, and recordings contain up to six audio tracks.
+      // Otherwise FFmpeg only keeps one audio stream.
       .outputOption('-map 0')
       // Avoid any negative timestamps, which can cause issues with
       // some players, but does extend the video slightly depending on
       // the keyframe alignment.
       .outputOption('-avoid_negative_ts make_zero')
-      // Move the moov atom to the start of the file for faster playback
-      // start and seeking.
+      // For faster playback start and seeking.
       .outputOption('-movflags +faststart')
       .output(outputPath);
 

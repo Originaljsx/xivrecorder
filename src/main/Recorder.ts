@@ -306,8 +306,7 @@ export default class Recorder extends EventEmitter {
         this.configureAudioSourceTracks(name, defaultAudioTrack);
         noobs.AddSourceToScene(name);
 
-        // Track the source so it gets cleaned up properly later, otherwise
-        // it could be left behind and duplicated on the next reconfigure.
+        // Track it right away so it always gets cleaned up.
         this.audioSources.push({
           id: name,
           type,
@@ -316,7 +315,7 @@ export default class Recorder extends EventEmitter {
         });
 
         if (type === AudioSourceType.INPUT && this.inputDevicesMuted) {
-          // Push to talk is active, so a newly added mic must start muted too.
+          // Push to talk is on, so new mics have to start muted.
           noobs.SetMuteAudioInputs(true);
         }
 
@@ -736,9 +735,8 @@ export default class Recorder extends EventEmitter {
   }
 
   /**
-   * Get the settings of an audio source, or undefined if it no longer exists
-   * (e.g. the sources were removed because FFXIV closed while the audio
-   * settings were open).
+   * Undefined if the source is gone, e.g. because FFXIV was closed with the
+   * settings open.
    */
   private static getAudioSourceSettings(id: string) {
     try {
@@ -752,9 +750,6 @@ export default class Recorder extends EventEmitter {
     return undefined;
   }
 
-  /**
-   * Route an audio source to a set of the six OBS audio tracks.
-   */
   private configureAudioSourceTracks(sourceId: string, tracks: number) {
     console.info('[Recorder] Set audio tracks for source', {
       sourceId,
@@ -772,7 +767,7 @@ export default class Recorder extends EventEmitter {
     this.removeAudioSources();
     console.info('[Recorder] Configure audio sources');
 
-    // A pending push to talk release must not mute the new sources.
+    // Don't let a pending release mute the new sources.
     if (this.pttReleaseDelayTimer) {
       clearTimeout(this.pttReleaseDelayTimer);
       this.pttReleaseDelayTimer = undefined;
@@ -791,9 +786,7 @@ export default class Recorder extends EventEmitter {
     config.audioSources.forEach((src) => {
       console.info('[Recorder] Create audio source', src.id);
 
-      // OBS may have renamed the source if there was a naming conflict,
-      // log that for posterity. Use that name going forward even if it
-      // doesn't match what we asked for.
+      // OBS renames sources on conflict, so use the name it returns.
       const name = noobs.CreateSource(src.id, src.type);
       console.info('[Recorder] Created audio source', name);
       const settings = noobs.GetSourceSettings(name);
@@ -827,8 +820,7 @@ export default class Recorder extends EventEmitter {
               available.items,
             );
 
-            // Don't leave the half configured source behind, it would cause
-            // a naming conflict on the next reconfigure.
+            // Otherwise the next reconfigure hits a naming conflict.
             noobs.DeleteSource(name);
             return;
           }
@@ -853,15 +845,14 @@ export default class Recorder extends EventEmitter {
         console.warn('[Recorder] Unable to configure audio source', src);
       }
 
-      // Apply the volume to every source, including an app source with no
-      // window picked yet, so a saved mute always holds.
+      // Also for app sources without a window, so mute is kept.
       noobs.SetSourceVolume(name, src.muted ? 0 : src.volume);
       this.configureAudioSourceTracks(name, src.tracks ?? defaultAudioTrack);
       noobs.AddSourceToScene(name);
       this.audioSources.push({ ...src, id: name });
     });
 
-    // Muted mics record silence, so don't report the mic as live for them.
+    // Muted mics aren't live.
     const mics = this.audioSources.filter(
       (src) => src.type === AudioSourceType.INPUT && !src.muted,
     );
@@ -879,12 +870,12 @@ export default class Recorder extends EventEmitter {
       uIOhook.on('mouseup', this.pushToTalkMouseListener);
     }
 
-    // Actually apply the push to talk mute to the new sources now, rather than
-    // waiting for the first key press, so the mic is never live by mistake.
+    // Mute now instead of on the first key press, so the mic is never live by
+    // accident.
     if (mics.length !== 0 && config.pushToTalk) {
       this.muteInputDevices();
     } else if (mics.length !== 0) {
-      // Freshly created input sources are always unmuted.
+      // New sources start unmuted.
       this.inputDevicesMuted = false;
       this.obsMicState = MicStatus.LISTENING;
       this.emit('state-change');
@@ -1176,8 +1167,7 @@ export default class Recorder extends EventEmitter {
     console.info('[Recorder] Log path:', logPath);
     noobs.Init(noobsPath, logPath, cb);
 
-    // Keep a rolling 60 second (max 1GB) buffer in memory so recordings can
-    // include the moments before an activity was detected.
+    // 60s buffer (max 1GB) for footage from before an activity was detected.
     noobs.SetBuffering(true, 60, 1024);
 
     const hwnd = getNativeWindowHandle();
