@@ -1,0 +1,108 @@
+name: Build and release
+
+# Builds every push to master and claude/** branches.
+# On master, a version in package.json that has no release yet is published, and the app then offers it as an update.
+# To release: change the version in package.json and release/app/package.json (and both lock files),
+# and write the release notes in the body of that commit.
+
+on:
+  push:
+    branches: [master, 'claude/**']
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test only: make a draft release that the app never sees'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            release/app/package-lock.json
+
+      - name: Decide what to do
+        id: plan
+        run: |
+          version=$(node -p "require('./package.json').version")
+          app=$(node -p "require('./release/app/package.json').version")
+          [ "$version" = "$app" ] || { echo "::error::package.json says $version but release/app/package.json says $app"; exit 1; }
+          release=false; draft=false
+          if [ "$EVENT" = workflow_dispatch ] && [ "$TEST" = true ]; then
+            draft=true
+          elif [ "$GITHUB_REF" = refs/heads/master ]; then
+            found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$version\" and .draft == false) | .id")
+            [ -n "$found" ] || release=true
+          fi
+          printf '%s\n' "version=$version" "release=$release" "draft=$draft" | tee -a "$GITHUB_OUTPUT"
+          git log -1 --format=%b | sed '/^Co-Authored-By:/Id' > notes.tmp
+          grep -q '[^[:space:]]' notes.tmp || git log -1 --format='* %s' > notes.tmp
+          mv notes.tmp "$RUNNER_TEMP/notes.md"
+        env:
+          EVENT: ${{ github.event_name }}
+          TEST: ${{ inputs.test }}
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Package
+        run: npm run package
+
+      - name: Check the package
+        run: |
+          cd release/build
+          ls -l
+          exe="XIVRecorder-Setup-${{ steps.plan.outputs.version }}.exe"
+          test -f "$exe" && test -f "$exe.blockmap"
+          grep -qx "version: ${{ steps.plan.outputs.version }}" latest.yml
+          # The app refuses an update whose checksum differs from latest.yml.
+          sum=$(openssl dgst -sha512 -binary "$exe" | base64 -w0)
+          grep -qF "$sum" latest.yml
+          # About 144 MB is normal. Much smaller means the recording engine is missing.
+          [ "$(stat -c %s "$exe")" -gt 100000000 ]
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: XIVRecorder-Setup
+          path: |
+            release/build/*.exe
+            release/build/*.blockmap
+            release/build/latest.yml
+          retention-days: 3
+
+      - name: Release
+        if: steps.plan.outputs.release == 'true' || steps.plan.outputs.draft == 'true'
+        run: |
+          if [ "$DRAFT" = true ]; then tag="test-$GITHUB_RUN_ID"; title="Test build $VERSION"; else tag="v$VERSION"; title="v$VERSION"; fi
+          exe="release/build/XIVRecorder-Setup-$VERSION.exe"
+          # Everything is uploaded before the release goes public, so the app never sees half of it.
+          gh release create "$tag" "$exe" "$exe.blockmap" release/build/latest.yml \
+            --draft --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          if [ "$DRAFT" != true ]; then gh release edit "$tag" --draft=false --latest; fi
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          DRAFT: ${{ steps.plan.outputs.draft }}
