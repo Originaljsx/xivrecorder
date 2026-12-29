@@ -200,7 +200,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#000000';
           ctx.stroke();
         };
-        // Limit break, Seraph and turret circles, under everything else.
+        // The circles actions leave on the ground, under everything else.
         model.limitCircles.forEach((c) => {
           if (t < c.start || t >= c.end) return;
           const r = v.zoom * c.radius;
