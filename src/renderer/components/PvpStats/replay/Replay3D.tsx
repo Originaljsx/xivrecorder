@@ -65,7 +65,7 @@ const LABEL_H = 104;
 /** Fraction of the view height. */
 const LABEL_SIZE = 0.1;
 /** Fraction of the view height. */
-const ICON_SIZE = 0.018;
+const ICON_SIZE = 0.015;
 /** Fits 6 icons. */
 const ICONS_W = 320;
 const ICONS_H = 64;

@@ -537,7 +537,7 @@ const Replay2D = (props: ViewProps) => {
           Number(states[b].dead) - Number(states[a].dead),
       );
       hits.current = [];
-      const tall = Math.max(13, R * 1.1);
+      const tall = Math.max(10, R * 0.8);
       ctx.font = FONT;
       ctx.textAlign = 'center';
       order.forEach((i) => {
@@ -618,7 +618,7 @@ const Replay2D = (props: ViewProps) => {
           // Always leaves room for the icons, so it doesn't move when they come
           // and go. They may cover the circle's edge.
           const iconBottom = y - R * 0.7;
-          const by = iconBottom - tall - 8 - extra;
+          const by = iconBottom - tall - 6 - extra;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
           ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8 + extra);
           if (gauge !== undefined) {

@@ -96,7 +96,7 @@ export const drawIconRow = (
   height: number,
 ) => {
   let x = left;
-  ctx.font = `bold ${Math.round(height * 0.55)}px "Segoe UI", Tahoma, sans-serif`;
+  ctx.font = `bold ${Math.max(7, Math.round(height * 0.55))}px "Segoe UI", Tahoma, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
