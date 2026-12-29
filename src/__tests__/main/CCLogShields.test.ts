@@ -321,3 +321,35 @@ test('a Tempera Coat swapped for Tempera Grassa was not absorbed', () => {
   expect(r['Alice Aa'].by['Tempera Coat']).toEqual([13500, 0, 1]);
   expect(r['Cara Cc']).toMatchObject({ blocked: 9300 });
 });
+
+test('a shield that ran out just before a hit was not absorbed', () => {
+  const r = run([
+    [0, START],
+    [1000, action(A, B, 'Eukrasian Diagnosis', '01', applies(DIAGNOSIS))],
+    [1100, result(B, '01', 20)],
+    [1100, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
+    // It lasts 10 seconds. The hit is on its way when it runs out.
+    [11000, action(C, B, 'Fire', '02', HIT)],
+    [11100, statuses(B, 0)],
+    [11100, lose(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
+    [11200, result(B, '02', 0)],
+  ]);
+  expect(r['Alice Aa']).toMatchObject({ given: 12300, effective: 0 });
+  expect(r['Cara Cc']?.blocked ?? 0).toBe(0);
+});
+
+test('credits what a damage over time tick lost to a shield', () => {
+  const tick = Array(20).fill('0');
+  [tick[0], tick[2], tick[3], tick[4]] = ['24', ...B, 'DoT'];
+  [tick[17], tick[18]] = C;
+  const r = run([
+    [0, START],
+    [500, action(C, A, 'Fire', '00', HIT)],
+    [1000, action(A, B, 'Eukrasian Diagnosis', '01', applies(DIAGNOSIS))],
+    [1100, result(B, '01', 20)],
+    [1100, gain(DIAGNOSIS, 'Eukrasian Diagnosis', A, B)],
+    [4000, tick],
+    [4100, statuses(B, 15)],
+  ]);
+  expect(r['Cara Cc']).toMatchObject({ blocked: 3000 });
+});

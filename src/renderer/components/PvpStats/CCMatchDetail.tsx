@@ -76,6 +76,9 @@ import {
   amplifiedByOf,
   setDamageCountsAmplification,
   useDamageCountsAmplification,
+  SHIELD_DAMAGE_NOTE,
+  setDamageCountsShields,
+  useDamageCountsShields,
   healingReducedByOf,
   healingReducedOf,
   HEALING_RECUPERATE_NOTE,
@@ -382,6 +385,7 @@ const CCMatchDetail = ({
   const mitGuard = useMitigationCountsGuard();
   const healRecup = useHealingCountsRecuperate();
   const dmgAmp = useDamageCountsAmplification();
+  const dmgShields = useDamageCountsShields();
   const logList = logDeaths?.[match.id];
   /** PvpStats knockout -> its MP / Guard details from the IINACT log. */
   const koLog = useMemo(
@@ -702,25 +706,36 @@ const CCMatchDetail = ({
   });
 
   const dmgBase = statCol('damageDealt', 'Damage\nDealt', 65);
-  /** Damage Dealt, with what the player's amplifications gave others. */
+  /** Damage Dealt, with what the player's amplifications gave others and what enemy shields absorbed. */
   const dealt = (r: SbRow): number =>
-    r.b.damageDealt + (dmgAmp && !r.isTeam ? (r.sh?.amplified ?? 0) : 0);
+    r.b.damageDealt +
+    (dmgAmp && !r.isTeam ? (r.sh?.amplified ?? 0) : 0) +
+    (dmgShields ? (r.sh?.blocked ?? 0) : 0);
+  const teamDealt = (r: SbRow): number =>
+    r.teamB.damageDealt + (dmgShields ? (r.teamSh?.blocked ?? 0) : 0);
   const dmgCol: ImColumn<SbRow> = {
     ...dmgBase,
     sort: (r) =>
-      showPct && !r.isTeam ? dealt(r) / (r.teamB.damageDealt || 1) : dealt(r),
+      showPct && !r.isTeam ? dealt(r) / (teamDealt(r) || 1) : dealt(r),
     render: (r) => {
       const amplified = r.isTeam ? 0 : (r.sh?.amplified ?? 0);
-      if (!amplified) return dmgBase.render(r);
-      const text = showPct
-        ? pct(r.teamB.damageDealt ? dealt(r) / r.teamB.damageDealt : 0)
-        : String(dealt(r));
+      const blocked = r.sh?.blocked ?? 0;
+      if (!amplified && !blocked) return dmgBase.render(r);
+      const text =
+        showPct && !r.isTeam
+          ? pct(teamDealt(r) ? dealt(r) / teamDealt(r) : 0)
+          : String(dealt(r));
       return (
         <Hover
           tip={
             <div>
               <div>Own damage: {num(r.b.damageDealt)}</div>
-              <div>Added to other players&apos; damage: {num(amplified)}</div>
+              {blocked > 0 && (
+                <div>Absorbed by enemy shields: {num(blocked)}</div>
+              )}
+              {amplified > 0 && (
+                <div>Added to other players&apos; damage: {num(amplified)}</div>
+              )}
               {amplifiedByOf(r.sh).map(([name, amount]) => (
                 <div key={name} style={{ paddingLeft: 12 }}>
                   {name}: {num(amount)}
@@ -1064,6 +1079,16 @@ const CCMatchDetail = ({
               label="Amplification in Damage Dealt"
             />
             <HelpMarker text={AMPLIFICATION_NOTE} />
+          </span>
+        )}
+        {shields && (
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <ImCheckbox
+              checked={dmgShields}
+              onChange={setDamageCountsShields}
+              label="Include damage to shields"
+            />
+            <HelpMarker text={SHIELD_DAMAGE_NOTE} />
           </span>
         )}
         {shields && (

@@ -52,6 +52,8 @@ const SELF_RESTORING: ReadonlySet<number> = new Set([0xc26]);
 const REPLACES: ReadonlyMap<number, number> = new Map([[0x992c, 0x1012]]);
 /** How recent a cast must be to explain a status being granted. */
 const CAST_MS = 2500;
+/** A status that goes this close to its end ran out. */
+const EXPIRY_MS = 750;
 
 type Action = {
   src: string;
@@ -72,11 +74,16 @@ type Pool = {
   /** Its size when last applied in full. */
   size: number;
   t: number;
+  /** When its status runs out by itself. */
+  ends?: number;
   removedAt?: number;
+  /** It ran out, so what was left of it absorbed nothing. */
+  expired?: boolean;
 };
 
 type Gain = {
   t: number;
+  ends: number;
   status: number;
   src: string;
   name: string;
@@ -107,7 +114,9 @@ type Actor = {
   replaced?: { t: number; status: number };
   /** What the last absorb took from which shields, in case that was wrong. */
   takes?: { t: number; list: Take[] };
+  /** The last damage over time tick on them, and whose it was. */
   lastDot: number;
+  lastDotFrom?: string;
 };
 
 const isPlayer = (id: string | undefined) =>
@@ -188,6 +197,7 @@ export default class ShieldTracker {
     pool.pct += pct;
     pool.size = Math.max(pool.size, pool.pct);
     pool.removedAt = undefined;
+    pool.expired = undefined;
     /* eslint-enable no-param-reassign */
     const amount = ShieldTracker.hp(owner, pct);
     if (this.counting && !this.ended) {
@@ -260,6 +270,19 @@ export default class ShieldTracker {
     );
   }
 
+  /** Take a fall of `pct` out of the shields that ran out; returns the rest. */
+  private static runOut(owner: Actor, pct: number) {
+    let left = pct;
+    owner.pools.forEach((p) => {
+      if (!p.expired || p.pct <= 0) return;
+      const use = Math.min(p.pct, left);
+      // eslint-disable-next-line no-param-reassign
+      p.pct -= use;
+      left -= use;
+    });
+    return left;
+  }
+
   /** `pct` of the owner's shield absorbed damage, from `attacker` if known. */
   private absorbed(owner: Actor, pct: number, t: number, attacker?: string) {
     const total = ShieldTracker.hp(owner, pct);
@@ -319,9 +342,12 @@ export default class ShieldTracker {
     );
     if (known) {
       if (label) known.label = label;
+      known.ends = g.ends;
       return known;
     }
-    return this.newPool(a, g.src, label ?? g.name, g.status);
+    const pool = this.newPool(a, g.src, label ?? g.name, g.status);
+    pool.ends = g.ends;
+    return pool;
   }
 
   private level(id: string, name: string, f: string[], seq?: string) {
@@ -398,10 +424,15 @@ export default class ShieldTracker {
         return;
       }
     }
+    lost = ShieldTracker.runOut(a, lost);
+    if (lost <= 0.01) {
+      ShieldTracker.prune(a);
+      return;
+    }
     if (hitMe) {
       this.absorbed(a, lost, t, act!.src);
     } else if (t - a.lastDot <= WAIT_MS) {
-      this.absorbed(a, lost, t);
+      this.absorbed(a, lost, t, a.lastDotFrom);
     } else if (a.hits.size > 0) {
       if (a.drop) a.drop.pct += lost;
       else a.drop = { t, pct: lost };
@@ -419,10 +450,12 @@ export default class ShieldTracker {
     let src = this.owners.get(f[5]) ?? f[5];
     if (!isPlayer(src)) src = '';
     else this.actor(src, isPlayer(f[5]) ? f[6] : undefined);
-    const g: Gain = { t, status, src, name: f[3] ?? '', used: false };
+    const ends = t + (Number(f[4]) || 0) * 1000;
+    const g: Gain = { t, ends, status, src, name: f[3] ?? '', used: false };
     a.gains.push(g);
 
     const pool = a.pools.find((p) => p.status === status && p.giver === src);
+    if (pool) pool.ends = ends;
     const cast = a.casts.get(status);
     const fromCast = Boolean(cast && t - cast.t <= CAST_MS);
     if (
@@ -481,6 +514,14 @@ export default class ShieldTracker {
     const pool = a.pools.find((p) => p.status === status && !p.removedAt);
     if (!pool) return;
     pool.removedAt = t;
+    if (pool.ends !== undefined && t >= pool.ends - EXPIRY_MS) {
+      pool.expired = true;
+      if (a.drop && t - a.drop.t <= WAIT_MS) {
+        a.drop.pct = ShieldTracker.runOut(a, a.drop.pct);
+        if (a.drop.pct <= 0.01) a.drop = undefined;
+      }
+      return;
+    }
     // If the absorb just before this was taken from other shields, it was
     // really this one that got used up: move the credit over.
     if (pool.pct > 0.01 && a.takes && t - a.takes.t <= WAIT_MS) {
@@ -595,7 +636,9 @@ export default class ShieldTracker {
       }
       case '24':
         if (isPlayer(f[2]) && f[4] === 'DoT') {
-          this.actor(f[2], f[3]).lastDot = t;
+          const a = this.actor(f[2], f[3]);
+          a.lastDot = t;
+          a.lastDotFrom = this.owners.get(f[17]) ?? f[17];
         }
         break;
       case '26':

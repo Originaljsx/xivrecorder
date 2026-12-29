@@ -128,6 +128,17 @@ export const AMPLIFICATION_NOTE =
   'totals stay the same. Direct hits only, no damage over time.\n\nHover ' +
   'Damage Dealt for a breakdown.';
 
+/** Whether Damage Dealt adds what enemy shields absorbed. */
+const shieldDamageFlag = flag('ccStats.damageCountsShields', false);
+export const setDamageCountsShields = shieldDamageFlag.set;
+export const useDamageCountsShields = shieldDamageFlag.use;
+
+export const SHIELD_DAMAGE_NOTE =
+  'Adds the damage enemy shields absorbed, which the game leaves out. Team ' +
+  'totals include it too.\n\nEstimated from the shield gauge, which the ' +
+  'game only gives as a whole percent of max HP.\n\nHover Damage Dealt for ' +
+  'a breakdown.';
+
 /** What each amplification added to other players' damage, largest first. */
 export const amplifiedByOf = (
   stat: { amplifiedBy?: Record<string, number> } | undefined,
