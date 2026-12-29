@@ -20,12 +20,11 @@ import {
   firstEventAt,
   heatWaveAt,
   hoverSpots,
-  isCastingElixirAt,
-  isMiniAt,
   kitCooldown,
   limitGaugeAt,
   newActorState,
   onSpot,
+  playerIconsAt,
   sampleActor,
   samplePosition,
   spansAt,
@@ -40,17 +39,18 @@ import {
   SHIELD,
   TRAIL_MS,
   ViewProps,
-  isGuard,
+  drawIconRow,
+  gameIcon,
   jobIconImage,
   kitIconImage,
   limitGaugeColor,
-  miniIconImage,
   shortName,
   shortNumber,
 } from './replayDraw';
 
 const BG = '#101114';
 const FONT = '11px "Segoe UI", Tahoma, sans-serif';
+const NAME_FONT = '600 6px "Segoe UI", Tahoma, sans-serif';
 
 const Replay2D = (props: ViewProps) => {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -538,6 +538,7 @@ const Replay2D = (props: ViewProps) => {
           Number(states[b].dead) - Number(states[a].dead),
       );
       hits.current = [];
+      const tall = Math.max(10, R * 0.8);
       ctx.font = FONT;
       ctx.textAlign = 'center';
       order.forEach((i) => {
@@ -613,16 +614,12 @@ const Replay2D = (props: ViewProps) => {
             ctx.fillRect(x - bw / 2, y - R - 6, bw * gauge, 2);
           }
         } else {
-          if (spansAt(model.statuses[i], t).some((st) => isGuard(st.name))) {
-            ctx.beginPath();
-            ctx.arc(x, y, R + 4, 0, Math.PI * 2);
-            ctx.strokeStyle = '#bfe6ff';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-          }
           const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
-          const by = y - R - 11 - extra;
+          // Always leaves room for the icons, so it doesn't move when they come
+          // and go. They may cover the circle's edge.
+          const iconBottom = y - R * 0.7;
+          const by = iconBottom - tall - 6 - extra;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
           ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8 + extra);
           if (gauge !== undefined) {
@@ -643,25 +640,26 @@ const Replay2D = (props: ViewProps) => {
             bw * Math.min(1, s.mp / 10000),
             1.5,
           );
-          const elixir = isCastingElixirAt(model, i, t) && kitIconImage();
-          const mini =
-            (options.arena ?? true) && isMiniAt(model, i, t) && miniIconImage();
-          if (mini) ctx.drawImage(mini, x - (elixir ? 19 : 9), by - 27, 18, 24);
-          if (elixir) {
-            ctx.drawImage(elixir, mini ? x + 1 : x - 12, by - 27, 24, 24);
-          }
+          const icons = playerIconsAt(model, i, t, {
+            statuses: options.statuses ?? true,
+            arena: options.arena ?? true,
+          }).filter(({ icon: id }) => gameIcon(id));
+          drawIconRow(ctx, icons, x - bw / 2 - 1, iconBottom, tall);
+          ctx.font = FONT;
         }
 
         let ty = y + R + 3;
         ctx.textBaseline = 'top';
         if (options.names || i === selected) {
-          ctx.lineWidth = 3;
+          ctx.font = NAME_FONT;
+          ctx.lineWidth = 2;
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
           const label = shortName(a.name);
           ctx.strokeText(label, x, ty);
           ctx.fillStyle = a.isLocal || i === selected ? SELECT : '#ffffff';
           ctx.fillText(label, x, ty);
-          ty += 13;
+          ctx.font = FONT;
+          ty += 8;
         }
         const cast = s.dead ? undefined : spansAt(model.casts[i], t)[0];
         if (cast) {
@@ -681,6 +679,7 @@ const Replay2D = (props: ViewProps) => {
       });
 
       // Damage and heal numbers
+      ctx.textAlign = 'center';
       ctx.font = 'bold 12px "Segoe UI", Tahoma, sans-serif';
       ctx.textBaseline = 'middle';
       numbers.forEach(([x, y, text, color, alpha]) => {
