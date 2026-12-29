@@ -3,16 +3,18 @@ using System.IO.Compression;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
-using Lumina;
 using Lumina.Data.Files;
 using Lumina.Models.Models;
 
 namespace ArenaExport;
 
-// Merges placed models into one mesh per material and writes them as .glb.
-public sealed class SceneBuilder(GameData game)
+// Writes placed models as .glb, merged into one mesh per material or, if shared,
+// with one mesh per model.
+public sealed class SceneBuilder(IGameFiles game, bool shared)
 {
     private const int MaxTexture = 512;
+    private const string Water = "water";
+    private static readonly double[] WaterColor = [0.05, 0.25, 0.32, 0.5];
 
     private sealed class Batch
     {
@@ -22,20 +24,48 @@ public sealed class SceneBuilder(GameData game)
         public readonly List<byte> Colors = [];
         public readonly List<uint> Indices = [];
         public string? Texture;
+        public string Group = "";
     }
 
+    private static readonly Mesh.MeshType[] Hidden =
+    [
+        Mesh.MeshType.Shadow, Mesh.MeshType.TerrainShadow, Mesh.MeshType.VerticalFog, Mesh.MeshType.LightShaft,
+    ];
+
     private readonly Dictionary<string, Batch> batches = new();
+    // By batch group. Empty unless shared.
+    private readonly Dictionary<string, List<Matrix4x4>> placed = new();
     private readonly Dictionary<string, string?> diffuseOf = new();
 
-    public void Add(Model model, Matrix4x4 world)
+    public void Add(Model model, string path, Matrix4x4 world)
     {
-        foreach (var mesh in model.Meshes)
+        if (!shared)
         {
+            Merge(model, "", world);
+            return;
+        }
+        // Instances can't be mirrored, so mirrored placements get their own mesh.
+        var mirror = world.GetDeterminant() < 0 ? Matrix4x4.CreateScale(-1, 1, 1) : Matrix4x4.Identity;
+        var group = mirror.IsIdentity ? path : path + "#mirrored";
+        if (!placed.TryGetValue(group, out var at))
+        {
+            placed[group] = at = [];
+            Merge(model, group, mirror);
+        }
+        at.Add(mirror * world);
+    }
+
+    private void Merge(Model model, string group, Matrix4x4 world)
+    {
+        foreach (var mesh in Meshes(model))
+        {
+            if (mesh.Types.Any(Hidden.Contains)) continue;
             if (mesh.Vertices == null || mesh.Indices == null || mesh.Indices.Length == 0) continue;
-            var key = mesh.Material?.MaterialPath ?? "";
+            var material = mesh.Material?.MaterialPath ?? "";
+            var key = $"{group}|{material}";
             if (!batches.TryGetValue(key, out var batch))
             {
-                batch = new Batch { Texture = Diffuse(mesh) };
+                batch = new Batch { Texture = Diffuse(mesh), Group = group };
                 batches[key] = batch;
             }
             var first = (uint)(batch.Positions.Count / 3);
@@ -71,6 +101,14 @@ public sealed class SceneBuilder(GameData game)
         }
     }
 
+    // Lumina only finds the meshes of the highest lod.
+    private static IEnumerable<Mesh> Meshes(Model model)
+    {
+        if (model.Lod == Model.ModelLod.High) return model.Meshes;
+        var lod = model.File!.Lods[(int)model.Lod];
+        return Enumerable.Range(lod.MeshIndex, lod.MeshCount).Select(i => new Mesh(model, i, [Mesh.MeshType.Main]));
+    }
+
     private static byte ToByte(float f) => (byte)Math.Clamp((int)MathF.Round(f * 255f), 0, 255);
 
     private string? Diffuse(Mesh mesh)
@@ -83,9 +121,18 @@ public sealed class SceneBuilder(GameData game)
         string? found = null;
         try
         {
-            var mtrl = game.GetFile<MtrlFile>(path);
+            var mtrl = game.Get<MtrlFile>(path);
             if (mtrl != null)
             {
+                var so = mtrl.FileHeader.ShaderPackageNameOffset;
+                var se = Array.IndexOf(mtrl.Strings, (byte)0, so);
+                var shader = Encoding.UTF8.GetString(mtrl.Strings, so, se - so);
+                // Water only has normal maps.
+                if (shader is "water.shpk" or "river.shpk")
+                {
+                    diffuseOf[path] = Water;
+                    return Water;
+                }
                 var names = new List<string>();
                 foreach (var offset in mtrl.TextureOffsets)
                 {
@@ -96,10 +143,8 @@ public sealed class SceneBuilder(GameData game)
                     ?? names.FirstOrDefault(n => !n.Contains("dummy") && !n.EndsWith("_n.tex") && !n.EndsWith("_s.tex"));
                 if (Environment.GetEnvironmentVariable("ARENA_DEBUG") == "1")
                 {
-                    var so = mtrl.FileHeader.ShaderPackageNameOffset;
-                    var se = Array.IndexOf(mtrl.Strings, (byte)0, so);
                     Console.Error.WriteLine(
-                        $"MTRL {path} | {Encoding.UTF8.GetString(mtrl.Strings, so, se - so)} | {string.Join(",", names)} | {found}");
+                        $"MTRL {path} | {shader} | {string.Join(",", names)} | {found}");
                 }
             }
         }
@@ -117,7 +162,7 @@ public sealed class SceneBuilder(GameData game)
         var bin = new MemoryStream();
         var views = new List<object>();
         var accessors = new List<object>();
-        var primitives = new List<object>();
+        var primitives = new Dictionary<string, List<object>>();
         var materials = new List<object>();
         var textures = new List<object>();
         var images = new List<object>();
@@ -135,10 +180,10 @@ public sealed class SceneBuilder(GameData game)
             return views.Count - 1;
         }
 
-        static byte[] Floats(List<float> list)
+        static byte[] Floats(List<float> values)
         {
-            var bytes = new byte[list.Count * 4];
-            Buffer.BlockCopy(list.ToArray(), 0, bytes, 0, bytes.Length);
+            var bytes = new byte[values.Count * 4];
+            Buffer.BlockCopy(values.ToArray(), 0, bytes, 0, bytes.Length);
             return bytes;
         }
 
@@ -165,7 +210,8 @@ public sealed class SceneBuilder(GameData game)
 
             int? texture = null;
             var masked = false;
-            if (batch.Texture != null)
+            var water = batch.Texture == Water;
+            if (batch.Texture != null && !water)
             {
                 if (!imageOf.TryGetValue(batch.Texture, out var image))
                 {
@@ -189,12 +235,15 @@ public sealed class SceneBuilder(GameData game)
 
             var pbr = texture is { } tex
                 ? (object)new { baseColorTexture = new { index = tex }, metallicFactor = 0.0, roughnessFactor = 1.0 }
-                : new { baseColorFactor = new[] { 0.6, 0.6, 0.6, 1.0 }, metallicFactor = 0.0, roughnessFactor = 1.0 };
-            materials.Add(masked
+                : new { baseColorFactor = water ? WaterColor : [0.6, 0.6, 0.6, 1.0], metallicFactor = 0.0, roughnessFactor = 1.0 };
+            materials.Add(water
+                ? new { pbrMetallicRoughness = pbr, doubleSided = true, alphaMode = "BLEND" }
+                : masked
                 ? new { pbrMetallicRoughness = pbr, doubleSided = true, alphaMode = "MASK", alphaCutoff = 0.5 }
                 : new { pbrMetallicRoughness = pbr, doubleSided = true, alphaMode = "OPAQUE", alphaCutoff = 0.5 });
 
-            primitives.Add(new
+            if (!primitives.TryGetValue(batch.Group, out var list)) primitives[batch.Group] = list = [];
+            list.Add(new
             {
                 attributes = new Dictionary<string, int>
                 {
@@ -209,13 +258,17 @@ public sealed class SceneBuilder(GameData game)
         }
 
         while (bin.Length % 4 != 0) bin.WriteByte(0);
+        var groups = primitives.Keys.ToList();
+        var nodes = groups.SelectMany((group, mesh) => shared
+            ? placed[group].Select(m => (object)new { mesh, matrix = Elements(m) })
+            : [new { mesh }]).ToList();
         var gltf = new Dictionary<string, object>
         {
             ["asset"] = new { version = "2.0", generator = "xivrecorder arena-export" },
             ["scene"] = 0,
-            ["scenes"] = new[] { new { nodes = new[] { 0 } } },
-            ["nodes"] = new[] { new { mesh = 0 } },
-            ["meshes"] = new[] { new { primitives } },
+            ["scenes"] = new[] { new { nodes = Enumerable.Range(0, nodes.Count) } },
+            ["nodes"] = nodes,
+            ["meshes"] = groups.Select(g => new { primitives = primitives[g] }),
             ["materials"] = materials,
             ["accessors"] = accessors,
             ["bufferViews"] = views,
@@ -254,13 +307,18 @@ public sealed class SceneBuilder(GameData game)
         return $"\"materials\":{materials.Count},\"textures\":{images.Count},\"triangles\":{triangles},\"bytes\":{o.Length}";
     }
 
+    private static float[] Elements(Matrix4x4 m) =>
+    [
+        m.M11, m.M12, m.M13, 0, m.M21, m.M22, m.M23, 0, m.M31, m.M32, m.M33, 0, m.M41, m.M42, m.M43, 1,
+    ];
+
     // PNG, scaled down to MaxTexture.
     private byte[]? LoadPng(string path, out bool masked)
     {
         masked = false;
         try
         {
-            var tex = game.GetFile<TexFile>(path);
+            var tex = game.Get<TexFile>(path);
             if (tex == null) return null;
             int w = tex.Header.Width, h = tex.Header.Height;
             var bgra = tex.ImageData;
