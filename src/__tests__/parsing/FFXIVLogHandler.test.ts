@@ -320,14 +320,17 @@ describe('FFXIVLogHandler', () => {
   });
 
   describe('real custom match replay (Clockwork Castletown, 2026-09-19)', () => {
-    it('reproduces the loss PvpStats recorded for this match', () => {
+    // The log is real, so it isn't in the repo. Without it the test is skipped.
+    const file = path.join(
+      __dirname,
+      '../../../tests/logs/ffxiv/cc_castletown_custom_loss.log',
+    );
+    const run = fs.existsSync(file) ? it : it.skip;
+
+    run('reproduces the loss PvpStats recorded for this match', () => {
       // Real IINACT log, filtered to the lines the handler consumes and with
       // player names anonymised. PvpStats recorded: local player on Umbra,
       // Astra won 100.0 to 0.6.
-      const file = path.join(
-        __dirname,
-        '../../../tests/logs/ffxiv/cc_castletown_custom_loss.log',
-      );
       const lines = fs.readFileSync(file, 'utf-8').split('\n');
       for (const line of lines) {
         if (line.trim()) feed(line.trim());
