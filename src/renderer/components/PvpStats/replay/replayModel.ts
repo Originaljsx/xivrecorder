@@ -861,7 +861,6 @@ const STATUS_ICONS: (StatusIcon & { id: number })[] = [
   { id: 3248, name: 'Resilience', icon: 214891 },
   { id: 1343, name: 'Stun', icon: 215004 },
   { id: 1347, name: 'Silence', icon: 215005 },
-  { id: 1348, name: 'Sleep', icon: 215013 },
   { id: 3219, name: 'Deep Freeze', icon: 215637 },
   { id: 3085, name: 'Miracle of Nature', icon: 214979 },
   { id: 3023, name: 'Hysteria', icon: 215552 },

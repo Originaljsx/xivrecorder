@@ -48,7 +48,6 @@ import {
   ViewProps,
   drawIconRow,
   gameIcon,
-  iconRowWidth,
   isGuard,
   jobIconImage,
   kitIconImage,
@@ -66,7 +65,7 @@ const LABEL_H = 104;
 /** Fraction of the view height. */
 const LABEL_SIZE = 0.1;
 /** Fraction of the view height. */
-const ICON_SIZE = 0.028;
+const ICON_SIZE = 0.018;
 /** Fits 6 icons. */
 const ICONS_W = 320;
 const ICONS_H = 64;
@@ -692,8 +691,11 @@ const Replay3D = (props: ViewProps) => {
         ),
       );
       icons.scale.set((ICON_SIZE * ICONS_W) / ICONS_H, ICON_SIZE, 1);
-      // On top of the label at any distance.
-      icons.center.set(0.5, -label.scale.y / ICON_SIZE);
+      // Right of the HP bar at any distance.
+      icons.center.set(
+        (-0.35 * LABEL_SIZE) / icons.scale.x,
+        0.5 - (0.15 * label.scale.y) / ICON_SIZE,
+      );
       icons.position.copy(label.position);
       icons.renderOrder = 11;
       icons.visible = false;
@@ -761,8 +763,7 @@ const Replay3D = (props: ViewProps) => {
       const ctx = p.iconsCanvas.getContext('2d')!;
       ctx.clearRect(0, 0, ICONS_W, ICONS_H);
       const tall = ICONS_H - 8;
-      const left = (ICONS_W - iconRowWidth(icons, tall)) / 2;
-      drawIconRow(ctx, icons, left, ICONS_H - 4, tall);
+      drawIconRow(ctx, icons, 2, ICONS_H - 4, tall);
     };
 
     const drawLabel = (
