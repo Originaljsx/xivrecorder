@@ -50,7 +50,7 @@ import {
 
 const BG = '#101114';
 const FONT = '11px "Segoe UI", Tahoma, sans-serif';
-const NAME_FONT = '600 7px "Segoe UI", Tahoma, sans-serif';
+const NAME_FONT = '600 6px "Segoe UI", Tahoma, sans-serif';
 
 const Replay2D = (props: ViewProps) => {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -659,7 +659,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.fillStyle = a.isLocal || i === selected ? SELECT : '#ffffff';
           ctx.fillText(label, x, ty);
           ctx.font = FONT;
-          ty += 9;
+          ty += 8;
         }
         const cast = s.dead ? undefined : spansAt(model.casts[i], t)[0];
         if (cast) {
