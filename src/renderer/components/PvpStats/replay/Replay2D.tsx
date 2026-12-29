@@ -20,7 +20,6 @@ import {
   firstEventAt,
   heatWaveAt,
   hoverSpots,
-  PlayerIcon,
   kitCooldown,
   limitGaugeAt,
   newActorState,
@@ -42,7 +41,6 @@ import {
   ViewProps,
   drawIconRow,
   gameIcon,
-  iconRowWidth,
   jobIconImage,
   kitIconImage,
   limitGaugeColor,
@@ -539,12 +537,7 @@ const Replay2D = (props: ViewProps) => {
           Number(states[b].dead) - Number(states[a].dead),
       );
       hits.current = [];
-      const rows: {
-        index: number;
-        x: number;
-        y: number;
-        icons: PlayerIcon[];
-      }[] = [];
+      const tall = Math.max(13, R * 1.1);
       ctx.font = FONT;
       ctx.textAlign = 'center';
       order.forEach((i) => {
@@ -622,7 +615,10 @@ const Replay2D = (props: ViewProps) => {
         } else {
           const extra = gauge === undefined ? 0 : 2.5;
           const bw = R * 2.6;
-          const by = y - R - 11 - extra;
+          // Always leaves room for the icons, so it doesn't move when they come
+          // and go. They may cover the circle's edge.
+          const iconBottom = y - R * 0.7;
+          const by = iconBottom - tall - 8 - extra;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
           ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 8 + extra);
           if (gauge !== undefined) {
@@ -647,7 +643,8 @@ const Replay2D = (props: ViewProps) => {
             statuses: options.statuses ?? true,
             arena: options.arena ?? true,
           }).filter(({ icon: id }) => gameIcon(id));
-          if (icons.length) rows.push({ index: i, x, y, icons });
+          drawIconRow(ctx, icons, x - bw / 2 - 1, iconBottom, tall);
+          ctx.font = FONT;
         }
 
         let ty = y + R + 3;
@@ -676,41 +673,6 @@ const Replay2D = (props: ViewProps) => {
           ctx.fillText(cast.name, x, ty + 6);
         }
         ctx.globalAlpha = 1;
-      });
-
-      // The first icon always sits at the right edge of the circle. The others
-      // only show if they don't cover another player, the list has them all.
-      // Drawn last so other players don't cover them.
-      const tall = Math.max(15, R * 1.1);
-      const taken = [
-        ...hits.current,
-        ...rows.map(({ index, x, y }) => ({
-          index,
-          x: x + R + tall / 2,
-          y,
-          r: tall / 2,
-        })),
-      ];
-      rows.forEach(({ index, x, y, icons }) => {
-        const left = x + R + 1;
-        const blocked = icons.findIndex((_, n) => {
-          if (!n) return false;
-          const from = left + iconRowWidth(icons.slice(0, n), tall) + 1;
-          const to = left + iconRowWidth(icons.slice(0, n + 1), tall);
-          return taken.some(
-            (o) =>
-              o.index !== index &&
-              o.x - o.r < to &&
-              o.x + o.r > from &&
-              Math.abs(o.y - y) < o.r + tall / 2,
-          );
-        });
-        const shown = blocked < 0 ? icons : icons.slice(0, blocked);
-        const width = iconRowWidth(shown, tall);
-        for (let at = tall / 2; at < width; at += tall / 2) {
-          taken.push({ index, x: left + at, y, r: tall / 2 });
-        }
-        drawIconRow(ctx, shown, left, y + tall / 2, tall);
       });
 
       // Damage and heal numbers

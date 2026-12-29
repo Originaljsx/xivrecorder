@@ -691,11 +691,8 @@ const Replay3D = (props: ViewProps) => {
         ),
       );
       icons.scale.set((ICON_SIZE * ICONS_W) / ICONS_H, ICON_SIZE, 1);
-      // Right of the HP bar at any distance.
-      icons.center.set(
-        (-0.35 * LABEL_SIZE) / icons.scale.x,
-        0.5 - (0.15 * label.scale.y) / ICON_SIZE,
-      );
+      // Under the HP bar, from its left edge, at any distance.
+      icons.center.set((0.34 * LABEL_SIZE) / icons.scale.x, 1);
       icons.position.copy(label.position);
       icons.renderOrder = 11;
       icons.visible = false;
@@ -763,7 +760,7 @@ const Replay3D = (props: ViewProps) => {
       const ctx = p.iconsCanvas.getContext('2d')!;
       ctx.clearRect(0, 0, ICONS_W, ICONS_H);
       const tall = ICONS_H - 8;
-      drawIconRow(ctx, icons, 2, ICONS_H - 4, tall);
+      drawIconRow(ctx, icons, 0, ICONS_H - 4, tall);
     };
 
     const drawLabel = (
