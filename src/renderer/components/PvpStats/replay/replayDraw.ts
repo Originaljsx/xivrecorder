@@ -4,6 +4,7 @@ import type { Object3D } from 'three';
 import { iconUrl } from '../xivGameData';
 import { getJob } from '../ccData';
 import { ArenaMap } from './arenaMap';
+import type { ArenaPicture } from './arenaScenery';
 import { ELIXIR_ICON, PlayerIcon, ReplayModel, Terrain } from './replayModel';
 
 export type ViewOptions = {
@@ -20,6 +21,8 @@ export type ViewOptions = {
 export type ViewProps = {
   model: ReplayModel;
   arena: ArenaMap | null;
+  /** 2D only. Drawn instead of the map. */
+  picture?: ArenaPicture | null;
   /** 3D only. */
   scenery?: Object3D | null;
   /** 3D only. */

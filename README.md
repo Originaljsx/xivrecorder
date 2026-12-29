@@ -152,7 +152,7 @@ The CC screens are laid out like PvpStats' own windows.
     knockout or Limit Break icon to jump there in the video.
   - **Actions:** key casts (Recuperate, Guard, Purify, Elixir, Sprint, medkits) per player, or
     one player's full action and status table.
-  - **Replay:** the match played back on the arena, in 2D or 3D.
+  - **Replay:** the match played back on the arena, in 3D or 2D. *Simple 2D* uses the map.
 
   ![The 3D replay of a match](docs/images/replay.jpg)
 

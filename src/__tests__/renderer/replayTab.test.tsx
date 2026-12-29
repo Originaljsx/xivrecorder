@@ -20,6 +20,7 @@ jest.mock('../../renderer/components/PvpStats/replay/arenaMap', () => ({
 }));
 jest.mock('../../renderer/components/PvpStats/replay/arenaScenery', () => ({
   useArenaScenery: () => null,
+  useArenaPicture: () => null,
 }));
 
 const replay = {

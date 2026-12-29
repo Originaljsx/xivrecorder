@@ -26,6 +26,25 @@ export const ccTerritories: Record<number, string> = {
   1358: 'Archeia Harmonias',
 };
 
+/** File names of the arena models on the website. */
+export const arenaFiles: Record<number, string> = {
+  1032: 'Palaistra',
+  1033: 'VolcanicHeart',
+  1034: 'CloudNine',
+  1116: 'ClockworkCastleTown',
+  1138: 'RedSands',
+  1293: 'BaysideBattleground',
+  1357: 'ArcheiaHarmonias',
+  // Custom
+  1058: 'Palaistra',
+  1059: 'VolcanicHeart',
+  1060: 'CloudNine',
+  1117: 'ClockworkCastleTown',
+  1139: 'RedSands',
+  1294: 'BaysideBattleground',
+  1358: 'ArcheiaHarmonias',
+};
+
 /** Set of all CC territory IDs for fast lookup. */
 export const ccTerritoryIds = new Set(Object.keys(ccTerritories).map(Number));
 

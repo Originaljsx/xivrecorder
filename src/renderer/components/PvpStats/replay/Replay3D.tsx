@@ -36,7 +36,9 @@ import {
   sampleActor,
   samplePosition,
   spansAt,
+  startView,
 } from './replayModel';
+import { addLights } from './arenaScenery';
 import {
   CRYSTAL,
   DAMAGE,
@@ -57,6 +59,8 @@ import {
 } from './replayDraw';
 
 const BG = 0x0d0e12;
+/** Starting angle, in radians. Same as on the website. */
+const TILT = 0.9;
 const MAX_SEGMENTS = 160;
 const TRAIL_POINTS = 21;
 /** Larger than life so they're visible from far away. */
@@ -126,10 +130,7 @@ const Replay3D = (props: ViewProps) => {
     scene.fog = scenery
       ? new THREE.Fog(BG, 300, 900)
       : new THREE.Fog(BG, 220, 600);
-    scene.add(new THREE.HemisphereLight(0xcfdcff, 0x2a2c36, 1.5));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-    sun.position.set(70, 130, 50);
-    scene.add(sun);
+    addLights(scene);
 
     const [bx0, by0, bx1, by1] = arena?.bounds ?? [
       terrain.minX,
@@ -150,26 +151,20 @@ const Replay3D = (props: ViewProps) => {
     controls.minDistance = 6;
     controls.maxDistance = span * 2;
     const reset = (top: boolean) => {
-      // Fit the whole arena.
-      const aspect = Math.max(
-        0.5,
-        wrap.clientWidth / Math.max(1, wrap.clientHeight),
+      const tilt = top ? Math.PI / 2 : TILT;
+      const height = Math.max(1, wrap.clientHeight);
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const { x, y, zoom } = startView(terrain, wrap.clientWidth, height, {
+        tilt,
+        fov,
+      });
+      const dist = height / 2 / Math.tan(fov / 2) / zoom;
+      controls.target.set(x, groundZ, y);
+      camera.position.set(
+        x,
+        groundZ + dist * Math.sin(tilt),
+        y + Math.max(0.01, dist * Math.cos(tilt)),
       );
-      const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
-      const dist = Math.max(
-        (bx1 - bx0) / 2 / (Math.tan(halfFov) * aspect),
-        (by1 - by0) / 2 / Math.tan(halfFov),
-      );
-      controls.target.set(centerX, groundZ, centerY);
-      if (top) {
-        camera.position.set(centerX, groundZ + dist * 1.08, centerY + 0.01);
-      } else {
-        camera.position.set(
-          centerX,
-          groundZ + dist * 0.72,
-          centerY + dist * 0.8,
-        );
-      }
       controls.update();
     };
     reset(false);
@@ -910,6 +905,9 @@ const Replay3D = (props: ViewProps) => {
         canvas.height !== Math.round(H * pr)
       ) {
         renderer.setSize(W, H, false);
+      }
+      // The canvas outlives the camera, so it can already have the right size.
+      if (camera.aspect !== W / H) {
         camera.aspect = W / H;
         camera.updateProjectionMatrix();
       }

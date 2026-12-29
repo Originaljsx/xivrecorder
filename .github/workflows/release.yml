@@ -1,13 +1,13 @@
 name: Build and release
 
-# Builds every push to master and claude/** branches.
-# On master, a new version in package.json is also published, and the app offers it as an update.
+# Builds every push to master.
+# A new version in package.json is also published, and the app offers it as an update.
 # To release: change the version in package.json and release/app/package.json (and both lock files),
 # and write the release notes in the body of that commit.
 
 on:
   push:
-    branches: [master, 'claude/**']
+    branches: [master]
   workflow_dispatch:
     inputs:
       test:

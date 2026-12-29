@@ -29,6 +29,7 @@ import {
   sampleActor,
   samplePosition,
   spansAt,
+  startView,
 } from './replayModel';
 import {
   CRYSTAL,
@@ -67,29 +68,19 @@ const Replay2D = (props: ViewProps) => {
 
   const fit = () => {
     const wrap = wrapRef.current;
-    const { terrain: t, arena } = propsRef.current;
+    const { terrain } = propsRef.current;
     if (!wrap || wrap.clientWidth === 0) return;
-    const [x0, y0, x1, y1] = arena?.bounds ?? [
-      t.minX,
-      t.minY,
-      t.minX + t.w * t.cell,
-      t.minY + t.h * t.cell,
-    ];
-    const margin = 1.06;
-    view.current = {
-      cx: (x0 + x1) / 2,
-      cy: (y0 + y1) / 2,
-      zoom: Math.min(
-        wrap.clientWidth / ((x1 - x0) * margin),
-        wrap.clientHeight / ((y1 - y0) * margin),
-      ),
-      fitted: true,
-    };
+    const { x, y, zoom } = startView(
+      terrain,
+      wrap.clientWidth,
+      wrap.clientHeight,
+    );
+    view.current = { cx: x, cy: y, zoom, fitted: true };
   };
 
   useEffect(() => {
     view.current.fitted = false;
-  }, [props.terrain, props.arena?.fromGame]);
+  }, [props.terrain]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -102,7 +93,8 @@ const Replay2D = (props: ViewProps) => {
 
     const draw = () => {
       raf = requestAnimationFrame(draw);
-      const { model, arena, timeRef, selected, options } = propsRef.current;
+      const { model, arena, picture, timeRef, selected, options } =
+        propsRef.current;
       const W = wrap.clientWidth;
       const H = wrap.clientHeight;
       if (W === 0 || H === 0) return;
@@ -132,9 +124,17 @@ const Replay2D = (props: ViewProps) => {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      if (arena) {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (picture) {
+        ctx.drawImage(
+          picture.canvas,
+          sx(picture.originX),
+          sy(picture.originY),
+          picture.size * v.zoom,
+          picture.size * v.zoom,
+        );
+      } else if (arena) {
         ctx.drawImage(
           arena.picture ?? arena.canvas,
           sx(arena.originX),
@@ -798,7 +798,7 @@ const Replay2D = (props: ViewProps) => {
         </Tooltip>
       )}
       <div style={{ position: 'absolute', right: 6, top: 6 }}>
-        <ImButton tip="Fit the arena in view" onClick={fit}>
+        <ImButton tip="Back to the starting view" onClick={fit}>
           Reset view
         </ImButton>
       </div>

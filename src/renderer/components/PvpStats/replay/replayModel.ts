@@ -852,30 +852,105 @@ export const firstEventAt = (events: { t: number }[], t: number) => {
   return lo;
 };
 
-export type StatusIcon = { name: string; icon: number; seconds?: number };
+export type StatusIcon = {
+  name: string;
+  icon: number;
+  tip: string;
+  seconds?: number;
+};
 /**
  * Statuses with an icon over the player, in the order they're shown. `seconds`
  * is for the ones that only start counting down after their animation.
  */
+const GUARD_TIP =
+  'Damage taken is reduced. All Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, knockback, and draw-in effects are nullified. Movement speed is reduced.';
 const STATUS_ICONS: (StatusIcon & { id: number })[] = [
-  { id: 3054, name: 'Guard', icon: 214890 },
-  { id: 3673, name: 'Guard, halved', icon: 214715 },
-  { id: 1302, name: 'Hallowed Ground', icon: 212504, seconds: 10 },
-  { id: 3039, name: 'Undead Redemption', icon: 213124, seconds: 10 },
-  { id: 1240, name: 'Chiten', icon: 214820, seconds: 4 },
-  { id: 1301, name: 'Guardian', icon: 212502 },
-  { id: 3143, name: "The Warden's Paean", icon: 212611 },
-  { id: 2178, name: "Warden's Grace", icon: 212618 },
-  { id: 3248, name: 'Resilience', icon: 214891 },
-  { id: 1343, name: 'Stun', icon: 215004 },
-  { id: 1347, name: 'Silence', icon: 215005 },
-  { id: 3219, name: 'Deep Freeze', icon: 215637 },
-  { id: 3085, name: 'Miracle of Nature', icon: 214979 },
-  { id: 3023, name: 'Hysteria', icon: 215552 },
-  { id: 3024, name: 'Seduced', icon: 214889 },
-  { id: 3174, name: 'Meteodrive', icon: 214933 },
-  { id: 1345, name: 'Bind', icon: 215003 },
-  { id: 1344, name: 'Heavy', icon: 215002 },
+  { id: 3054, name: 'Guard', icon: 214890, tip: GUARD_TIP },
+  { id: 3673, name: 'Guard, halved', icon: 214715, tip: GUARD_TIP },
+  {
+    id: 1302,
+    name: 'Hallowed Ground',
+    icon: 212504,
+    seconds: 10,
+    tip: 'Impervious to most attacks.',
+  },
+  {
+    id: 3039,
+    name: 'Undead Redemption',
+    icon: 213124,
+    seconds: 10,
+    tip: 'Most attacks cannot reduce your HP to less than 1. HP is restored with each weaponskill successfully delivered.',
+  },
+  {
+    id: 1240,
+    name: 'Chiten',
+    icon: 214820,
+    seconds: 4,
+    tip: 'Damage taken is reduced while countering attacks.',
+  },
+  {
+    id: 1301,
+    name: 'Guardian',
+    icon: 212502,
+    tip: 'Under the protection of a party member.',
+  },
+  {
+    id: 3143,
+    name: "The Warden's Paean",
+    icon: 212611,
+    tip: 'Nullifying status afflictions that can be removed by Purify.',
+  },
+  {
+    id: 2178,
+    name: "Warden's Grace",
+    icon: 212618,
+    tip: 'Damage taken is reduced while HP recovered via healing actions is increased. Movement speed is also increased.',
+  },
+  {
+    id: 3248,
+    name: 'Resilience',
+    icon: 214891,
+    tip: 'Nullifying status afflictions that can be removed by Purify, as well as knockback and draw-in effects.',
+  },
+  { id: 1343, name: 'Stun', icon: 215004, tip: 'Unable to execute actions.' },
+  {
+    id: 1347,
+    name: 'Silence',
+    icon: 215005,
+    tip: 'A stifling magic is preventing the use of any actions.',
+  },
+  {
+    id: 3219,
+    name: 'Deep Freeze',
+    icon: 215637,
+    tip: 'Frozen solid and unable to execute actions.',
+  },
+  {
+    id: 3085,
+    name: 'Miracle of Nature',
+    icon: 214979,
+    tip: 'Transfiguration magicks have changed your form. Unable to execute actions and damage taken is increased.',
+  },
+  {
+    id: 3023,
+    name: 'Hysteria',
+    icon: 215552,
+    tip: 'Unable to act on your own free will.',
+  },
+  {
+    id: 3024,
+    name: 'Seduced',
+    icon: 214889,
+    tip: 'Enthralled by an irresistible force and unable to act of your own volition.',
+  },
+  {
+    id: 3174,
+    name: 'Meteodrive',
+    icon: 214933,
+    tip: 'Unable to move or execute actions.',
+  },
+  { id: 1345, name: 'Bind', icon: 215003, tip: 'Unable to move.' },
+  { id: 1344, name: 'Heavy', icon: 215002, tip: 'Movement speed is reduced.' },
 ];
 const STATUS_ICON_IDS = new Set(STATUS_ICONS.map((s) => s.id));
 /** When one status is on, the other isn't shown. They overlap for a moment. */
@@ -887,7 +962,12 @@ const REPLACED_BY = new Map([
 /** Undead Redemption lasts 1.1s longer than the log says. */
 const LATE_MS = 1500;
 
-export type PlayerIcon = { name: string; icon: number; left: number };
+export type PlayerIcon = {
+  name: string;
+  icon: number;
+  tip: string;
+  left: number;
+};
 
 /** Mini. 15s, or until death. */
 const MINI = 3518;
@@ -912,22 +992,33 @@ export const playerIconsAt = (
     Math.max(1, Math.ceil(Math.min((until - t) / 1000, most) - 0.05));
   const icons: PlayerIcon[] = [];
   if (show.statuses) {
-    STATUS_ICONS.forEach(({ id, name, icon, seconds }) => {
+    STATUS_ICONS.forEach(({ id, name, icon, tip, seconds }) => {
       const span = on.find((s) => s.id === id);
       const instead = REPLACED_BY.get(id);
       if (!span || on.some((s) => s.id === instead)) return;
-      icons.push({ name, icon, left: left(span.until ?? span.to, seconds) });
+      icons.push({
+        name,
+        icon,
+        tip,
+        left: left(span.until ?? span.to, seconds),
+      });
     });
   }
   const mini = show.arena && on.find((s) => s.id === MINI);
   if (mini) {
-    icons.push({ name: 'Mini', icon: MINI_ICON, left: left(mini.until!) });
+    icons.push({
+      name: 'Mini',
+      icon: MINI_ICON,
+      tip: 'Shrunk to a fraction of your normal size. Damage dealt and movement speed are reduced, while damage taken is increased.',
+      left: left(mini.until!),
+    });
   }
   const elixir = spansAt(model.casts[actor], t).find((s) => s.id === ELIXIR);
   if (elixir) {
     icons.push({
       name: 'Standard-issue Elixir',
       icon: ELIXIR_ICON,
+      tip: 'Restores HP and MP to maximum when the cast finishes.',
       left: left(elixir.from + ELIXIR_MS),
     });
   }
@@ -1390,4 +1481,70 @@ export const heightAt = (t: Terrain, x: number, y: number) => {
   const top = t.heights[c] * (1 - kx) + t.heights[c + 1] * kx;
   const bottom = t.heights[c + t.w] * (1 - kx) + t.heights[c + t.w + 1] * kx;
   return top * (1 - ky) + bottom * ky;
+};
+
+/** Pixels to keep free around the players, for the gauge and the labels. */
+const FREE = { side: 24, top: 84, bottom: 24 };
+/** The labels are bigger in 3D. */
+const FREE_3D = { side: 48, top: 120, bottom: 24 };
+
+/**
+ * The closest view with everywhere the players went in it. The spawns are at
+ * the ends, so both teams start at the edges. `zoom` is pixels per yalm.
+ * `tilt` and `fov` are for 3D, in radians.
+ */
+export const startView = (
+  t: Terrain,
+  w: number,
+  h: number,
+  lookAt?: { tilt: number; fov: number },
+): { x: number; y: number; zoom: number } => {
+  const points: [number, number, number][] = [];
+  t.visited.forEach((on, c) => {
+    if (!on) return;
+    points.push([
+      t.minX + (c % t.w) * t.cell,
+      t.minY + Math.floor(c / t.w) * t.cell,
+      t.heights[c] - t.minZ,
+    ]);
+  });
+  const middle = {
+    x: t.minX + ((t.w - 1) * t.cell) / 2,
+    y: t.minY + ((t.h - 1) * t.cell) / 2,
+  };
+  const free = lookAt ? FREE_3D : FREE;
+  const freeW = Math.max(50, w - 2 * free.side);
+  const freeH = Math.max(50, h - free.top - free.bottom);
+  if (!points.length) return { ...middle, zoom: Math.min(freeW, freeH) / 100 };
+  const sin = lookAt ? Math.sin(lookAt.tilt) : 1;
+  const cos = lookAt ? Math.cos(lookAt.tilt) : 0;
+  const lens = lookAt ? h / 2 / Math.tan(lookAt.fov / 2) : 0;
+  const view = { ...middle, zoom: 0.5 };
+  // With perspective, moving the camera changes the sizes, so it takes a few
+  // rounds.
+  for (let round = 0; round < 40; round++) {
+    let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+    points.forEach(([x, y, up]) => {
+      const dx = x - view.x;
+      const dy = y - view.y;
+      const size = lookAt
+        ? lens / Math.max(1, lens / view.zoom - up * sin - dy * cos)
+        : view.zoom;
+      const sx = dx * size;
+      const sy = (dy * sin - up * cos) * size;
+      left = Math.min(left, sx);
+      right = Math.max(right, sx);
+      top = Math.min(top, sy);
+      bottom = Math.max(bottom, sy);
+    });
+    view.x += (left + right) / 2 / view.zoom;
+    view.y +=
+      ((top + bottom) / 2 - (free.top - free.bottom) / 2) / view.zoom / sin;
+    view.zoom *=
+      Math.min(
+        freeW / Math.max(1, right - left),
+        freeH / Math.max(1, bottom - top),
+      ) ** 0.7;
+  }
+  return view;
 };

@@ -1,131 +1,79 @@
 /**
- * Arena models for the 3D replay. tools/arena-export reads them from the user's
- * own FFXIV install and writes a .glb. Takes tens of seconds, so it's cached
- * per zone.
+ * Arena models for the replay, downloaded from the website and kept on disk.
+ * They're made from the game's files with tools/arena-export here and
+ * scripts/arenas.mjs in ccstats-web.
  */
-import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { app } from 'electron';
-import { getAssetPath } from './util';
+import { app, net } from 'electron';
+import { arenaFiles } from './constants';
 
-/** Bump to rebuild cached arenas. */
-const FORMAT = 1;
-const TIMEOUT_MS = 10 * 60_000;
+const SITE = 'https://ccstats.vercel.app/arenas';
+const TIMEOUT_MS = 2 * 60_000;
 
 export default class ArenaModels {
   private static instance: ArenaModels;
 
-  private running = new Map<number, Promise<Uint8Array | null>>();
+  private running = new Map<string, Promise<Uint8Array | null>>();
 
   static getInstance() {
     if (!ArenaModels.instance) ArenaModels.instance = new ArenaModels();
     return ArenaModels.instance;
   }
 
-  private static helperPath() {
-    return getAssetPath('arena-export', 'arena-export.exe');
+  private static dir() {
+    return path.join(app.getPath('userData'), 'cc-arenas');
   }
 
-  private static cacheFile(zone: number) {
-    return path.join(
-      app.getPath('userData'),
-      'cc-arenas',
-      `${zone}-v${FORMAT}.glb`,
+  /** Arenas that versions up to 0.2.55 built, 45 to 432 MB each. */
+  private static async removeOld() {
+    const files = await fs.promises.readdir(ArenaModels.dir());
+    await Promise.all(
+      files
+        .filter((f) => /^\d+-v1\.glb/.test(f))
+        .map((f) => fs.promises.unlink(path.join(ArenaModels.dir(), f))),
     );
   }
 
-  /** From XIVLauncher's settings or the default paths. */
-  private static sqpackDir(): string | undefined {
-    const candidates: string[] = [];
+  private static async load(name: string): Promise<Uint8Array | null> {
+    const file = path.join(ArenaModels.dir(), `${name}.glb`);
+    const tagFile = `${file}.etag`;
+    await fs.promises.mkdir(ArenaModels.dir(), { recursive: true });
+    await ArenaModels.removeOld().catch(() => {});
+    const saved = await fs.promises.readFile(file).catch(() => null);
+    const tag =
+      saved && (await fs.promises.readFile(tagFile, 'utf-8').catch(() => ''));
     try {
-      const cfg = JSON.parse(
-        fs.readFileSync(
-          path.join(
-            app.getPath('appData'),
-            'XIVLauncher',
-            'launcherConfigV3.json',
-          ),
-          'utf-8',
-        ),
-      );
-      if (typeof cfg.GamePath === 'string') candidates.push(cfg.GamePath);
-    } catch {
-      /* XIVLauncher not installed */
-    }
-    const pf86 = process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)';
-    candidates.push(
-      path.join(pf86, 'SquareEnix', 'FINAL FANTASY XIV - A Realm Reborn'),
-      path.join(
-        pf86,
-        'Steam',
-        'steamapps',
-        'common',
-        'FINAL FANTASY XIV Online',
-      ),
-      path.join(
-        pf86,
-        'Steam',
-        'steamapps',
-        'common',
-        'FINAL FANTASY XIV - A Realm Reborn',
-      ),
-    );
-    return candidates
-      .map((c) => path.join(c, 'game', 'sqpack'))
-      .find((dir) => fs.existsSync(path.join(dir, 'ffxiv')));
-  }
-
-  private static async build(zone: number): Promise<Uint8Array | null> {
-    const file = ArenaModels.cacheFile(zone);
-    try {
-      return new Uint8Array(await fs.promises.readFile(file));
-    } catch {
-      /* not built yet */
-    }
-    if (process.platform !== 'win32') return null;
-    const helper = ArenaModels.helperPath();
-    const sqpack = ArenaModels.sqpackDir();
-    if (!fs.existsSync(helper) || !sqpack) {
-      console.info('[ArenaModels] No helper or game install; using the plan');
-      return null;
-    }
-
-    const started = Date.now();
-    const tmp = `${file}.${process.pid}.tmp`;
-    await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    try {
-      const stdout = await new Promise<string>((resolve, reject) => {
-        execFile(
-          helper,
-          [sqpack, String(zone), tmp],
-          { timeout: TIMEOUT_MS, windowsHide: true },
-          (error, out, stderr) => {
-            if (error) reject(new Error(`${error.message} ${stderr}`.trim()));
-            else resolve(out);
-          },
-        );
+      const res = await net.fetch(`${SITE}/${name}.glb`, {
+        headers: tag ? { 'If-None-Match': tag } : {},
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      await fs.promises.rename(tmp, file);
-      console.info(
-        `[ArenaModels] Built zone ${zone} in ${Date.now() - started} ms:`,
-        stdout.trim(),
-      );
-      return new Uint8Array(await fs.promises.readFile(file));
+      if (res.status === 304 && saved) return new Uint8Array(saved);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (Buffer.from(bytes.subarray(0, 4)).toString() !== 'glTF') {
+        throw new Error('Not a model');
+      }
+      // Without the tag it's downloaded again, so a half-saved pair is fine.
+      await fs.promises.rm(tagFile, { force: true });
+      await fs.promises.writeFile(`${file}.tmp`, bytes);
+      await fs.promises.rename(`${file}.tmp`, file);
+      await fs.promises.writeFile(tagFile, res.headers.get('etag') ?? '');
+      return bytes;
     } catch (e) {
-      console.warn('[ArenaModels] Failed to build zone', zone, String(e));
-      fs.promises.unlink(tmp).catch(() => {});
-      return null;
+      console.warn('[ArenaModels] Could not download', name, String(e));
+      return saved && new Uint8Array(saved);
     }
   }
 
-  /** Null if it can't be built on this PC. */
+  /** Null if it was never downloaded and can't be now. */
   public get(zone: number): Promise<Uint8Array | null> {
-    if (!Number.isInteger(zone) || zone <= 0) return Promise.resolve(null);
-    let p = this.running.get(zone);
+    const name = arenaFiles[zone];
+    if (!name) return Promise.resolve(null);
+    let p = this.running.get(name);
     if (!p) {
-      p = ArenaModels.build(zone).finally(() => this.running.delete(zone));
-      this.running.set(zone, p);
+      p = ArenaModels.load(name).finally(() => this.running.delete(name));
+      this.running.set(name, p);
     }
     return p;
   }

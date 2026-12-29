@@ -1,12 +1,55 @@
-/** Arena model for the 3D replay, see src/main/ArenaModels.ts. */
-import { useEffect, useState } from 'react';
-import { Mesh, MeshStandardMaterial, Object3D } from 'three';
+/** Arena model for the replay, see src/main/ArenaModels.ts. */
+import { useEffect, useMemo, useState } from 'react';
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+// @ts-expect-error Its types need a newer moduleResolution.
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-/** Undefined while loading, null if not available on this PC. */
-export type Scenery = Object3D | null | undefined;
+/** Undefined while loading, null if there's none. */
+export type Scenery = THREE.Object3D | null | undefined;
 
-const loaded = new Map<number, Promise<Object3D | null>>();
+/** The arena from above, for the 2D view. */
+export type ArenaPicture = {
+  canvas: HTMLCanvasElement;
+  /** World position of the top left corner. */
+  originX: number;
+  originY: number;
+  /** Width and height in yalms. */
+  size: number;
+};
+
+const PICTURE_PX = 4096;
+const PICTURE_YALMS = 256;
+/** Ceilings above this are cut off in the picture. Same as on the website. */
+const CEILING = 12;
+
+/**
+ * On cloth the vertex colors are only green, only blue or purple. Bayside's sea
+ * has real shading that's blue-green.
+ */
+const moves = (mesh: THREE.Mesh) => {
+  const colors = mesh.geometry.getAttribute('color');
+  const mean = (channel: number) => {
+    let sum = 0;
+    for (let i = 0; i < colors.count; i++)
+      sum += colors.getComponent(i, channel);
+    return sum / colors.count;
+  };
+  const [r, g, b] = [mean(0), mean(1), mean(2)];
+  return g < 0.1 ? b > 0.24 : r < 0.1 && b < 0.1 && g > 0.24;
+};
+
+export const addLights = (scene: THREE.Scene) => {
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+  sun.position.set(70, 130, 50);
+  scene.add(
+    new THREE.HemisphereLight(0xcfdcff, 0x2a2c36, 1.5),
+    new THREE.AmbientLight(0xffffff, 0.2),
+    sun,
+  );
+};
+
+const loaded = new Map<number, Promise<THREE.Object3D | null>>();
 
 const load = (zone: number) => {
   if (!loaded.has(zone)) {
@@ -16,20 +59,32 @@ const load = (zone: number) => {
         try {
           const bytes =
             await window.electron.ipcRenderer.getPvpStatsArenaModel(zone);
-          if (!bytes) return null;
+          if (!bytes) {
+            // Try again next time, they may have been offline.
+            loaded.delete(zone);
+            return null;
+          }
           const buffer = bytes.buffer.slice(
             bytes.byteOffset,
             bytes.byteOffset + bytes.byteLength,
           ) as ArrayBuffer;
-          const gltf = await new GLTFLoader().parseAsync(buffer, '');
+          const gltf = await new GLTFLoader()
+            .setMeshoptDecoder(MeshoptDecoder)
+            .parseAsync(buffer, '');
           gltf.scene.traverse((o) => {
-            const mesh = o as Mesh;
+            const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
-            // The game's baked shading.
-            (mesh.material as MeshStandardMaterial).vertexColors = true;
             mesh.frustumCulled = false;
+            const material = mesh.material as THREE.MeshStandardMaterial;
+            if (!material.vertexColors) return;
+            // The vertex colors are baked shading, except on plants, water and
+            // cloth, where they're how it moves.
+            if (material.alphaTest || material.transparent || moves(mesh)) {
+              mesh.material = material.clone();
+              mesh.material.vertexColors = false;
+            }
           });
-          return gltf.scene as Object3D;
+          return gltf.scene as THREE.Object3D;
         } catch (e) {
           console.warn('[CCReplay] Arena scenery unavailable:', e);
           loaded.delete(zone);
@@ -44,7 +99,7 @@ const load = (zone: number) => {
 export const useArenaScenery = (zone: number | undefined): Scenery => {
   const [state, setState] = useState<{
     zone: number;
-    scene: Object3D | null;
+    scene: THREE.Object3D | null;
   }>();
   useEffect(() => {
     if (!zone) return undefined;
@@ -57,3 +112,57 @@ export const useArenaScenery = (zone: number | undefined): Scenery => {
   if (!zone) return null;
   return state && state.zone === zone ? state.scene : undefined;
 };
+
+/** Null without WebGL. */
+const takePicture = (
+  scenery: THREE.Object3D,
+  x: number,
+  y: number,
+): ArenaPicture | null => {
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (e) {
+    console.warn('[CCReplay] WebGL unavailable:', e);
+    return null;
+  }
+  const half = PICTURE_YALMS / 2;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x101114);
+  addLights(scene);
+  scenery.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const material = mesh.material as THREE.Material;
+    material.clippingPlanes = null;
+    material.side = THREE.DoubleSide;
+    material.needsUpdate = true;
+  });
+  const parent = scenery.parent;
+  scene.add(scenery);
+  const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0, 300);
+  camera.position.set(x, CEILING, y);
+  camera.rotation.x = -Math.PI / 2;
+  renderer.setPixelRatio(1);
+  renderer.setSize(PICTURE_PX, PICTURE_PX, false);
+  renderer.render(scene, camera);
+  const canvas = document.createElement('canvas');
+  canvas.width = PICTURE_PX;
+  canvas.height = PICTURE_PX;
+  canvas
+    .getContext('2d')!
+    .drawImage(renderer.domElement, 0, 0, PICTURE_PX, PICTURE_PX);
+  scene.remove(scenery);
+  parent?.add(scenery);
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return { canvas, originX: x - half, originY: y - half, size: PICTURE_YALMS };
+};
+
+/** `x` and `y` are the middle of the picture. */
+export const useArenaPicture = (
+  scenery: Scenery,
+  x: number,
+  y: number,
+): ArenaPicture | null =>
+  useMemo(() => (scenery ? takePicture(scenery, x, y) : null), [scenery, x, y]);

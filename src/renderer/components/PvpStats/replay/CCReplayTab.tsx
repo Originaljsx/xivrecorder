@@ -12,7 +12,7 @@ import { CC, withAlpha } from '../ccData';
 import { Hover, ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
 import { iconUrl } from '../xivGameData';
 import { useArenaMap } from './arenaMap';
-import { useArenaScenery } from './arenaScenery';
+import { useArenaPicture, useArenaScenery } from './arenaScenery';
 import {
   ActorState,
   ReplayModel,
@@ -54,7 +54,8 @@ type Props = {
 
 const SPEEDS = ['0.25x', '0.5x', '1x', '2x', '4x', '8x'] as const;
 type Speed = (typeof SPEEDS)[number];
-type Mode = '2D' | '3D';
+const MODES = ['3D', '2D', 'Simple 2D'] as const;
+type Mode = (typeof MODES)[number];
 
 /** Saved position by match, so reopening a replay continues where it was. */
 type Place = {
@@ -162,7 +163,6 @@ const ReplayPlayer = ({
   );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
   const arena = useArenaMap(replay.zone, terrain);
-  const scenery = useArenaScenery(replay.zone);
   /** 3D only. Off uses the plain floor plan. */
   const [gameArena, setGameArena] = useState(place?.gameArena ?? true);
   /** Cuts off ceilings above head height. */
@@ -377,7 +377,16 @@ const ReplayPlayer = ({
   const setOption = (k: keyof ViewOptions) => (v: boolean) =>
     setOptions((o) => ({ ...o, [k]: v }));
 
-  const View = mode === '2D' ? Replay2D : Replay3D;
+  // Simple 2D doesn't download the arena.
+  const wanted = mode === '2D' || (mode === '3D' && gameArena);
+  const scenery = useArenaScenery(wanted ? replay.zone : undefined);
+  const picture = useArenaPicture(
+    mode === '2D' ? scenery : null,
+    terrain.minX + ((terrain.w - 1) * terrain.cell) / 2,
+    terrain.minY + ((terrain.h - 1) * terrain.cell) / 2,
+  );
+
+  const View = mode === '3D' ? Replay3D : Replay2D;
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -410,7 +419,7 @@ const ReplayPlayer = ({
         }}
       >
         <span style={{ display: 'inline-flex' }}>
-          {(['2D', '3D'] as Mode[]).map((m) => (
+          {MODES.map((m) => (
             <button
               key={m}
               type="button"
@@ -553,7 +562,8 @@ const ReplayPlayer = ({
             selected={selected}
             onSelect={setSelected}
             options={options}
-            scenery={gameArena ? scenery : null}
+            scenery={scenery}
+            picture={picture}
             hideRoof={hideRoof}
           />
           <CrystalGauge
@@ -563,7 +573,7 @@ const ReplayPlayer = ({
             time={uiTime}
             arena={options.arena ?? true}
           />
-          {mode === '3D' && gameArena && scenery === undefined && (
+          {scenery === undefined && (
             <div
               style={{
                 position: 'absolute',
@@ -573,7 +583,7 @@ const ReplayPlayer = ({
                 pointerEvents: 'none',
               }}
             >
-              Building the arena from your game files… (first time only)
+              Loading the arena…
             </div>
           )}
         </div>
@@ -643,10 +653,20 @@ const ReplayPlayer = ({
                       </span>
                       {icons.length > 0 && (
                         <span style={{ display: 'flex', gap: 1, height: 15 }}>
-                          {icons.map(({ name, icon, left }) => (
-                            <span
+                          {icons.map(({ name, icon, tip, left }) => (
+                            <Hover
                               key={name}
-                              title={`${name}, ${left}s left`}
+                              tip={
+                                <div style={{ maxWidth: 260 }}>
+                                  <div>
+                                    {name}{' '}
+                                    <span style={{ color: CC.grey }}>
+                                      {left}s left
+                                    </span>
+                                  </div>
+                                  {tip}
+                                </div>
+                              }
                               style={{ position: 'relative' }}
                             >
                               <img
@@ -670,7 +690,7 @@ const ReplayPlayer = ({
                               >
                                 {left}
                               </span>
-                            </span>
+                            </Hover>
                           ))}
                         </span>
                       )}
