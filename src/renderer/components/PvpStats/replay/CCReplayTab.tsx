@@ -10,6 +10,7 @@ import { Pause, Play, SkipBack } from 'lucide-react';
 import { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
 import { CC, withAlpha } from '../ccData';
 import { Hover, ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
+import { iconUrl } from '../xivGameData';
 import { useArenaMap } from './arenaMap';
 import { useArenaScenery } from './arenaScenery';
 import {
