@@ -27,7 +27,8 @@ defaults:
 
 jobs:
   build:
-    runs-on: windows-latest
+    # Not windows-latest: node-gyp 11 can't find that image's newer Visual Studio, which the recording engine is compiled with.
+    runs-on: windows-2022
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
