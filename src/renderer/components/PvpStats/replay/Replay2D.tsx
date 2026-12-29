@@ -14,6 +14,7 @@ import {
   KIT_RESPAWN_MS,
   SANDPITS,
   PURPLE_MS,
+  TAKER_MS,
   TRICK_FLOOR_HALF,
   markerPosition,
   KIT_SPAWN_MS,
@@ -306,6 +307,12 @@ const Replay2D = (props: ViewProps) => {
             ctx.stroke();
             return;
           }
+          if (m.kind === 'Gold' && t > m.end) {
+            if (m.holder && t < m.end + TAKER_MS) {
+              label(sx(m.x), sy(m.y), m.holder.name, m.holder.color);
+            }
+            return;
+          }
           if (t > m.end + 300) return;
           const [px, py] = markerPosition(m, t);
           const x = sx(px);
@@ -438,7 +445,7 @@ const Replay2D = (props: ViewProps) => {
           ctx.fillStyle = '#ffffff';
           ctx.fillText(String(Math.ceil(left)), x, y + 0.5);
           // Show who picked it up for 5s.
-          if (KIT_RESPAWN_MS / 1000 - left < 5) {
+          if (KIT_RESPAWN_MS / 1000 - left < TAKER_MS / 1000) {
             const taken = [...kit.pickups].reverse().find((p) => p.t <= t);
             if (taken) {
               ctx.font = FONT;

@@ -813,6 +813,11 @@ static JsonObject ConvertTimeline(BsonDocument tdoc)
                     }
                     marker["path"] = path;
                 }
+                if (kind == "Gold" && d["Player"].IsString)
+                {
+                    // Without the world
+                    marker["player"] = string.Join(' ', d["Player"].AsString.Split(' ').Take(2));
+                }
                 markersArray.Add((JsonNode)marker);
             }
         }
