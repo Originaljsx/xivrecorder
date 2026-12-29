@@ -135,6 +135,8 @@ export enum KeyActionKind {
   GuardCrack = 4,
   /** A debuff that raises the damage an enemy takes. */
   Vulnerability = 5,
+  /** Raises the damage allies deal. (6 is the plugin's medicine kits.) */
+  Amplification = 7,
 }
 
 /**
@@ -178,7 +180,6 @@ const DEFENSIVES: ReadonlySet<number> = new Set([
   29093, // the Blackest Night
   41443, // Heart of Corundum
   29227, // Aquaveil
-  29236, // Expedient
   29237, // Summon Seraph
   29253, // Macrocosmos
   29482, // Riddle of Earth
@@ -203,6 +204,25 @@ const DEFENSIVES: ReadonlySet<number> = new Set([
 /** Hits enemies, but its damage reduction goes to the dancer and their Dance Partner. */
 const FAN_DANCE = 29428;
 const FAN_DANCE_STATUS = 2052;
+
+/** Gives allies nearby the damage of Star Prism, just after it hits. */
+const STAR_PRISM_ALLIES = 39217;
+const STAR_PRISM = 39216;
+const SABER_DANCE_STATUS = 2022;
+/**
+ * Actions that raise the damage allies deal, and the status that does it.
+ * Celestial River and Final Fantasia do too, but the timeline already has
+ * limit breaks.
+ */
+const AMPLIFIES: ReadonlyMap<number, number> = new Map([
+  [29236, 3093], // Expedient
+  [41494, 2282], // Embolden
+  [29420, SABER_DANCE_STATUS], // Saber Dance
+  [41472, SABER_DANCE_STATUS], // Dance of the Dawn
+  [STAR_PRISM_ALLIES, 4119],
+]);
+/** These hit enemies, and the Dance Partner gets the status shortly after. */
+const SABER_DANCE_MS = 2500;
 
 const GUARD_ACTIONS: ReadonlySet<number> = new Set([29054, 29735, 29056]);
 
@@ -565,7 +585,7 @@ export default class ActionTracker {
     }
 
     if (!isPlayer(src) || !this.counting || this.ended) return;
-    const action = parseInt(f[4], 16);
+    let action = parseInt(f[4], 16);
     if (!action || LIMIT_BREAKS.has(action)) return;
 
     let control = 0;
@@ -608,7 +628,13 @@ export default class ActionTracker {
 
     let kind: KeyActionKind;
     let landed = false;
-    if (DEFENSIVES.has(action)) {
+    const amplifies = AMPLIFIES.get(action);
+    if (amplifies !== undefined) {
+      kind = KeyActionKind.Amplification;
+      control = amplifies;
+      landed = other && amplifies !== SABER_DANCE_STATUS;
+      if (action === STAR_PRISM_ALLIES) action = STAR_PRISM;
+    } else if (DEFENSIVES.has(action)) {
       kind = KeyActionKind.Defensive;
       control = 0;
       landed = other;
@@ -670,6 +696,20 @@ export default class ActionTracker {
     } else if (landed) on(f[7]);
   }
 
+  /** A Dance Partner got the damage of the dancer's Saber Dance. */
+  private saberDanced(actor: string, partner: string, t: number) {
+    const ev = [...this.events]
+      .reverse()
+      .find(
+        (e) =>
+          e.actor === actor &&
+          e.kind === KeyActionKind.Amplification &&
+          e.status === SABER_DANCE_STATUS &&
+          t - e.t <= SABER_DANCE_MS,
+      );
+    if (ev && !ev.targets.includes(partner)) ev.targets.push(partner);
+  }
+
   add(f: string[], t: number) {
     if (this.ended) return;
     switch (f[0]) {
@@ -725,6 +765,9 @@ export default class ActionTracker {
         }
         this.statusNames.set(status, f[3]);
         if (status === GUARD_HALVED) this.guardCracked(f[7], f[8], t);
+        if (status === SABER_DANCE_STATUS && f[5] !== f[7]) {
+          this.saberDanced(f[6], f[8], t);
+        }
         let m = this.statuses.get(f[7]);
         if (!m) {
           m = new Map();

@@ -13,6 +13,7 @@ export const KA_HINDER = 2;
 export const KA_GUARD = 3;
 export const KA_GUARD_CRACK = 4;
 export const KA_VULNERABILITY = 5;
+export const KA_AMPLIFICATION = 7;
 
 /** Extra damage taken under each vulnerability status, in percent. */
 export const VULNERABILITY_PERCENT: Readonly<Record<number, number>> = {
@@ -24,6 +25,11 @@ export const VULNERABILITY_PERCENT: Readonly<Record<number, number>> = {
   3113: 10, // Toxikon
   4303: 10, // Dokumori
   4111: 10, // Clawed Muse
+};
+
+/** Extra damage dealt under each amplification that is not 10%. */
+export const AMPLIFICATION_PERCENT: Readonly<Record<number, number>> = {
+  2282: 8, // Embolden
 };
 
 export type KeyAction = {

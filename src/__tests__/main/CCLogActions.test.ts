@@ -272,6 +272,27 @@ describe('ActionTracker timeline', () => {
     expect(events(t).map((e) => e.targets)).toEqual([['Cara Cc'], []]);
   });
 
+  it('lists amplifications with the allies who got them', () => {
+    const t = tracker();
+    t.add(action(A, A, 29236, []), S + 1000);
+    t.add(action(A, B, 29236, applies(3093)), S + 1500);
+    t.add(action(A, C, 29236, applies(3093)), S + 1500);
+    // Bob is the enemy hit, Cara the Dance Partner.
+    t.add(action(A, B, 29420, dmg(12000)), S + 5000);
+    t.add(gain(2022, 'Saber Dance', A, A), S + 5400);
+    t.add(gain(2022, 'Saber Dance', A, C), S + 5400);
+    // The part of Star Prism that hits an enemy, then the one for allies.
+    t.add(action(A, B, 39216, dmg(16000)), S + 9000);
+    t.add(action(A, C, 39217, applies(4119)), S + 10200);
+    expect(
+      events(t).map((e) => [e.action, e.kind, e.status, e.targets]),
+    ).toEqual([
+      [29236, KeyActionKind.Amplification, 3093, ['Bob Bb', 'Cara Cc']],
+      [29420, KeyActionKind.Amplification, 2022, ['Cara Cc']],
+      [39216, KeyActionKind.Amplification, 4119, ['Cara Cc']],
+    ]);
+  });
+
   it('finds crowd control by the status it lands', () => {
     const t = tracker();
     // Some action nobody listed, stunning two players.

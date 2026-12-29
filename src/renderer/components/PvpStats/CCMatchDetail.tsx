@@ -95,6 +95,8 @@ import {
   useMitigationCountsGuard,
 } from './ccLogShields';
 import {
+  AMPLIFICATION_PERCENT,
+  KA_AMPLIFICATION,
   KA_CONTROL,
   KA_DEFENSIVE,
   KA_GUARD,
@@ -1163,9 +1165,9 @@ const CCMatchDetail = ({
     guard: false,
     guardCrack: true,
     vulnerability: false,
+    amplification: true,
     kits: true,
     arena: true,
-    bombCores: false,
   });
   const [search, setSearch] = useState('');
   const [timing, setTiming] = useState<'On Cast' | 'On Impact'>('On Impact');
@@ -1337,6 +1339,10 @@ const CCMatchDetail = ({
         ) : a.kind === KA_VULNERABILITY ? (
           <span className="im-disabled">
             (+{VULNERABILITY_PERCENT[a.status] ?? 10}% damage taken)
+          </span>
+        ) : a.kind === KA_AMPLIFICATION ? (
+          <span className="im-disabled">
+            (+{AMPLIFICATION_PERCENT[a.status] ?? 10}% damage dealt)
           </span>
         ) : (
           statusName && <span className="im-disabled">({statusName})</span>
@@ -1556,7 +1562,8 @@ const CCMatchDetail = ({
           (e.a.kind === KA_HINDER && evFilter.hinder) ||
           (e.a.kind === KA_GUARD && evFilter.guard) ||
           (e.a.kind === KA_GUARD_CRACK && evFilter.guardCrack) ||
-          (e.a.kind === KA_VULNERABILITY && evFilter.vulnerability);
+          (e.a.kind === KA_VULNERABILITY && evFilter.vulnerability) ||
+          (e.a.kind === KA_AMPLIFICATION && evFilter.amplification);
         if (!on) return false;
         return frags.some(
           (f) =>
@@ -1566,9 +1573,7 @@ const CCMatchDetail = ({
         );
       }
       if (e.kind === 'arena') {
-        const on =
-          e.a.kind === 'BombCore' ? evFilter.bombCores : evFilter.arena;
-        if (!on) return false;
+        if (!evFilter.arena) return false;
         return frags.some(
           (f) =>
             (e.a.players.length === 0 && f.length === 0) ||
@@ -1799,22 +1804,22 @@ const CCMatchDetail = ({
                   label="Guard Cracks"
                 />
               </Hover>
+              <Hover tip="Actions that raise the damage allies deal, and who got it: Expedient, Embolden, Saber Dance, Dance of the Dawn and Star Prism. From the IINACT log.">
+                <ImCheckbox
+                  checked={evFilter.amplification}
+                  onChange={(v) =>
+                    setEvFilter((f) => ({ ...f, amplification: v }))
+                  }
+                  label="Amplifications"
+                />
+              </Hover>
               {timeline?.arenaEvents && (
                 <>
-                  <Hover tip="The arena's own events: eruptions on the Volcanic Heart, turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, and heat waves and sandpit creatures on the Red Sands. From the plugin.">
+                  <Hover tip="The arena's own events: eruptions and bomb cores picked up on the Volcanic Heart, turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, and heat waves and sandpit creatures on the Red Sands. From the plugin.">
                     <ImCheckbox
                       checked={evFilter.arena}
                       onChange={(v) => setEvFilter((f) => ({ ...f, arena: v }))}
                       label="Arena Events"
-                    />
-                  </Hover>
-                  <Hover tip="Each bomb core picked up on the Volcanic Heart, with the Hardcore stacks it brought the player to.">
-                    <ImCheckbox
-                      checked={evFilter.bombCores}
-                      onChange={(v) =>
-                        setEvFilter((f) => ({ ...f, bombCores: v }))
-                      }
-                      label="Bomb Cores"
                     />
                   </Hover>
                 </>
