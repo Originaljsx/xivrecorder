@@ -455,6 +455,17 @@ describe('arena markers', () => {
     expect(heatWaveAt(m, 50_000)).toBeUndefined();
   });
 
+  it('knows who took a pile of gold', () => {
+    const gold = { ...at, kind: 'Gold', start: 1_020_000, end: 1_033_100 };
+    const m = buildModel(replay, undefined, undefined, {
+      markers: [{ ...gold, player: 'Alice Aa' }, gold],
+    });
+    expect(m.markers?.map((x) => [x.end, x.holder?.name])).toEqual([
+      [30_000, 'Alice Aa'],
+      [30_000, undefined],
+    ]);
+  });
+
   it('says what is under the mouse', () => {
     const m = buildModel(
       replay,

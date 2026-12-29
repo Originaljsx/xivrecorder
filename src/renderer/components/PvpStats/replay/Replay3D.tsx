@@ -21,6 +21,7 @@ import {
   SANDPITS,
   PURPLE_MS,
   PlayerIcon,
+  TAKER_MS,
   TRICK_FLOOR_HALF,
   firstEventAt,
   heatWaveAt,
@@ -453,7 +454,7 @@ const Replay3D = (props: ViewProps) => {
       Feather: [0x303030, 'ball', 1.0, true],
       Tornado: [0xc0c0c0, 'pillar', 1.2, false],
       SwiftOrb: [0x50d050, 'ball', 0.5, false],
-      Gold: [0xf0d830, 'ball', 0.5, false],
+      Gold: [0xf0d830, 'ball', 0.5, true],
       Cast: [0xe0453c, 'ring', 5, true],
       TrickFloor: [0xe8e0c8, 'square', TRICK_FLOOR_HALF, false],
       Flip: [0xe02020, 'square', TRICK_FLOOR_HALF, false],
@@ -1132,6 +1133,23 @@ const Replay3D = (props: ViewProps) => {
             setLabel(
               mark,
               `${m.label ?? ''} ${(Math.max(0, m.end - t) / 1000).toFixed(1)}s`.trim(),
+            );
+          }
+          return;
+        }
+        if (m.kind === 'Gold') {
+          // Once taken, only the name is left.
+          mark.mat.visible = t <= m.end;
+          mark.group.visible =
+            t <= m.end || (Boolean(m.holder) && t < m.end + TAKER_MS);
+          if (t <= m.end || !m.holder) setLabel(mark, '');
+          else {
+            setLabel(
+              mark,
+              shortName(m.holder.name),
+              undefined,
+              false,
+              m.holder.color,
             );
           }
           return;

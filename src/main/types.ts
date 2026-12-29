@@ -271,6 +271,8 @@ type PvpStatsMarker = {
   z: number;
   /** Epoch ms, x, z repeated. Only for markers that move. */
   path?: number[];
+  /** Who took a pile of gold. Missing if unknown and in older data. */
+  player?: string;
 };
 
 type PvpStatsMapEvent = {

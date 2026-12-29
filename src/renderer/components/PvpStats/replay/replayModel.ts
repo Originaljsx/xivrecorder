@@ -264,7 +264,7 @@ export type Marker = {
   label?: string;
   by?: string;
   radius?: number;
-  /** Feathers only: who caught it. */
+  /** Who caught a feather or took a pile of gold. */
   holder?: { name: string; color: string };
 };
 
@@ -278,6 +278,8 @@ export const TORNADO_MS = 36_000;
 const FEATHER_CAUGHT_MS = 24_000;
 /** Orbs and gold stay in the object table this long after pickup. */
 const TAKEN_MS = 3100;
+/** How long to show who took a kit or a pile of gold. */
+export const TAKER_MS = 5000;
 /**
  * Half the side of a mat, in yalms. Floors flip ~5s after being stepped on, but
  * the client is only told about the flip itself.
@@ -403,6 +405,11 @@ export const creaturesOf = (markers: Marker[]): Creature[] => {
   });
   return found;
 };
+
+const takerOf = (name: string, actors: ActorInfo[]) => ({
+  name,
+  color: actors.find((a) => a.name === name)?.textColor ?? '#ffffff',
+});
 
 /** Of the players who got the boost, the one closest to the feather. */
 const withHolders = (
@@ -1075,6 +1082,7 @@ export const buildModel = (
         path: m.path?.map((v, i) =>
           i % 3 === 0 ? v + clockOffset - replay.t0 : v,
         ),
+        holder: m.player ? takerOf(m.player, actors) : undefined,
       })),
     );
   const heatWaves = arena?.events
