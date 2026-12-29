@@ -20,19 +20,19 @@ import {
   KIT_SPAWN_MS,
   SANDPITS,
   PURPLE_MS,
+  PlayerIcon,
   TAKER_MS,
   TRICK_FLOOR_HALF,
   firstEventAt,
   heatWaveAt,
   heightAt,
   hoverSpots,
-  isCastingElixirAt,
-  isMiniAt,
   kitCooldown,
   limitGaugeAt,
   markerPosition,
   newActorState,
   onSpot,
+  playerIconsAt,
   sampleActor,
   samplePosition,
   spansAt,
@@ -47,11 +47,12 @@ import {
   SHIELD,
   TRAIL_MS,
   ViewProps,
+  drawIconRow,
+  gameIcon,
   isGuard,
   jobIconImage,
   kitIconImage,
   limitGaugeColor,
-  miniIconImage,
   shortName,
 } from './replayDraw';
 
@@ -65,7 +66,10 @@ const LABEL_H = 104;
 /** Fraction of the view height. */
 const LABEL_SIZE = 0.1;
 /** Fraction of the view height. */
-const ICON_SIZE = 0.045;
+const ICON_SIZE = 0.015;
+/** Fits 6 icons. */
+const ICONS_W = 320;
+const ICONS_H = 64;
 
 type Pawn = {
   index: number;
@@ -76,8 +80,10 @@ type Pawn = {
   ring: THREE.Mesh;
   guard: THREE.Mesh;
   label: THREE.Sprite;
-  mini: THREE.Sprite;
-  elixir: THREE.Sprite;
+  icons: THREE.Sprite;
+  iconsCanvas: HTMLCanvasElement;
+  iconsTex: THREE.CanvasTexture;
+  iconsKey: string;
   labelCanvas: HTMLCanvasElement;
   labelTex: THREE.CanvasTexture;
   labelKey: string;
@@ -633,21 +639,6 @@ const Replay3D = (props: ViewProps) => {
         depthWrite: false,
       }),
     );
-    const iconMat = () => {
-      const map = own(new THREE.Texture());
-      map.colorSpace = THREE.SRGBColorSpace;
-      return own(
-        new THREE.SpriteMaterial({
-          map,
-          depthTest: false,
-          sizeAttenuation: false,
-          transparent: true,
-        }),
-      );
-    };
-    const miniMat = iconMat();
-    const elixirMat = iconMat();
-
     const pawns: Pawn[] = model.players.map((index) => {
       const info = model.actors[index];
       const color = new THREE.Color(info.color);
@@ -685,22 +676,31 @@ const Replay3D = (props: ViewProps) => {
       label.position.y = 2.5;
       label.renderOrder = 10;
 
-      // On top of the label at any distance.
-      const above = (mat: THREE.SpriteMaterial, width: number) => {
-        const icon = new THREE.Sprite(mat);
-        icon.scale.set(ICON_SIZE * width, ICON_SIZE, 1);
-        icon.center.set(0.5, -label.scale.y / ICON_SIZE);
-        icon.position.copy(label.position);
-        icon.renderOrder = 11;
-        icon.visible = false;
-        return icon;
-      };
-      const mini = above(miniMat, 0.75);
-      const elixir = above(elixirMat, 1);
+      const iconsCanvas = document.createElement('canvas');
+      iconsCanvas.width = ICONS_W;
+      iconsCanvas.height = ICONS_H;
+      const iconsTex = own(new THREE.CanvasTexture(iconsCanvas));
+      iconsTex.colorSpace = THREE.SRGBColorSpace;
+      const icons = new THREE.Sprite(
+        own(
+          new THREE.SpriteMaterial({
+            map: iconsTex,
+            depthTest: false,
+            sizeAttenuation: false,
+            transparent: true,
+          }),
+        ),
+      );
+      icons.scale.set((ICON_SIZE * ICONS_W) / ICONS_H, ICON_SIZE, 1);
+      // Under the HP bar, from its left edge, at any distance.
+      icons.center.set((0.34 * LABEL_SIZE) / icons.scale.x, 1);
+      icons.position.copy(label.position);
+      icons.renderOrder = 11;
+      icons.visible = false;
 
       const group = new THREE.Group();
       group.scale.setScalar(PAWN_SCALE);
-      group.add(body, nose, ring, guard, label, mini, elixir);
+      group.add(body, nose, ring, guard, label, icons);
       group.visible = false;
       scene.add(group);
 
@@ -726,8 +726,10 @@ const Replay3D = (props: ViewProps) => {
         ring,
         guard,
         label,
-        mini,
-        elixir,
+        icons,
+        iconsCanvas,
+        iconsTex,
+        iconsKey: '',
         labelCanvas,
         labelTex,
         labelKey: '',
@@ -749,6 +751,18 @@ const Replay3D = (props: ViewProps) => {
     segments.frustumCulled = false;
     segments.renderOrder = 5;
     scene.add(segments);
+
+    const drawIcons = (p: Pawn, icons: PlayerIcon[]) => {
+      p.icons.visible = icons.length > 0;
+      const key = icons.map((i) => `${i.icon}:${i.left}`).join('|');
+      if (!icons.length || key === p.iconsKey) return;
+      p.iconsKey = key;
+      p.iconsTex.needsUpdate = true;
+      const ctx = p.iconsCanvas.getContext('2d')!;
+      ctx.clearRect(0, 0, ICONS_W, ICONS_H);
+      const tall = ICONS_H - 8;
+      drawIconRow(ctx, icons, 0, ICONS_H - 4, tall);
+    };
 
     const drawLabel = (
       p: Pawn,
@@ -804,7 +818,7 @@ const Replay3D = (props: ViewProps) => {
       }
 
       const text = showName ? shortName(info.name) : '';
-      ctx.font = 'bold 22px "Segoe UI", Tahoma, sans-serif';
+      ctx.font = 'bold 11px "Segoe UI", Tahoma, sans-serif';
       const tw = ctx.measureText(text).width;
       const iw = 30;
       const total = iw + (text ? 6 + tw : 0);
@@ -821,7 +835,7 @@ const Replay3D = (props: ViewProps) => {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffffff';
         ctx.fillText(info.job ?? '?', x + iw / 2, cy + 1);
-        ctx.font = 'bold 22px "Segoe UI", Tahoma, sans-serif';
+        ctx.font = 'bold 11px "Segoe UI", Tahoma, sans-serif';
       }
       x += iw + 6;
       if (text) {
@@ -962,29 +976,15 @@ const Replay3D = (props: ViewProps) => {
         p.guard.visible =
           !s.dead &&
           spansAt(model.statuses[p.index], t).some((st) => isGuard(st.name));
-        const showIcon = (
-          sprite: THREE.Sprite,
-          icon: HTMLImageElement | false | undefined,
-        ) => {
-          const { map } = sprite.material;
-          if (icon && map && map.image !== icon) {
-            map.image = icon;
-            map.needsUpdate = true;
-          }
-          // eslint-disable-next-line no-param-reassign
-          sprite.visible = Boolean(icon);
-        };
-        const mini =
-          !s.dead &&
-          (options.arena ?? true) &&
-          isMiniAt(model, p.index, t) &&
-          miniIconImage();
-        const elixir =
-          !s.dead && isCastingElixirAt(model, p.index, t) && kitIconImage();
-        showIcon(p.mini, mini);
-        showIcon(p.elixir, elixir);
-        p.mini.center.x = elixir ? 1.1 : 0.5;
-        p.elixir.center.x = mini ? 0 : 0.5;
+        drawIcons(
+          p,
+          s.dead
+            ? []
+            : playerIconsAt(model, p.index, t, {
+                statuses: options.statuses ?? true,
+                arena: options.arena ?? true,
+              }).filter(({ icon }) => gameIcon(icon)),
+        );
         const cast = s.dead ? undefined : spansAt(model.casts[p.index], t)[0];
         drawLabel(
           p,

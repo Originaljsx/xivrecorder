@@ -12,12 +12,11 @@ import {
   heatWaveAt,
   heightAt,
   hoverSpots,
-  isCastingElixirAt,
-  isMiniAt,
   limitGaugeAt,
   matchClock,
   newActorState,
   onSpot,
+  playerIconsAt,
   sampleActor,
   sampleIndex,
   samplePosition,
@@ -509,6 +508,63 @@ describe('arena markers', () => {
   });
 });
 
+const shown = { statuses: true, arena: true };
+const secondsLeft = (
+  m: ReturnType<typeof buildModel>,
+  name: string,
+  t: number,
+) => playerIconsAt(m, 0, t, shown).find((i) => i.name === name)?.left;
+
+describe('Buff and crowd control icons', () => {
+  const on = (t: number, id: number, d: number) =>
+    ({ t, k: 's', s: 0, id, n: '', d, g: -1 }) as const;
+  const off = (t: number, id: number) => ({ t, k: 'r', s: 0, id }) as const;
+  const load = (...events: object[]) =>
+    buildModel({ ...replay, events } as CCReplay);
+  const icons = (m: ReturnType<typeof buildModel>, t: number) =>
+    playerIconsAt(m, 0, t, shown).map((i) => [i.name, i.left]);
+
+  it('count down, and go away when removed', () => {
+    const m = load(on(12_000, 1343, 2.96), off(13_900, 1343));
+    expect(icons(m, 12_000)).toEqual([['Stun', 3]]);
+    expect(icons(m, 13_899)).toEqual([['Stun', 2]]);
+    expect(icons(m, 13_900)).toEqual([]);
+    expect(
+      playerIconsAt(m, 0, 12_000, { statuses: false, arena: true }),
+    ).toEqual([]);
+  });
+
+  it('stay for the whole of a countdown that starts late', () => {
+    const m = load(on(12_000, 1240, 4), off(16_700, 1240));
+    expect([12_000, 12_700, 13_800, 16_699].map((t) => icons(m, t))).toEqual([
+      [['Chiten', 4]],
+      [['Chiten', 4]],
+      [['Chiten', 3]],
+      [['Chiten', 1]],
+    ]);
+    expect(icons(m, 16_700)).toEqual([]);
+  });
+
+  it("show Warden's Grace instead of the Paean once it's set off", () => {
+    const m = load(
+      on(12_000, 3143, 9.96),
+      on(13_000, 2178, 5),
+      off(13_012, 3143),
+    );
+    expect(icons(m, 12_999)).toEqual([["The Warden's Paean", 9]]);
+    expect(icons(m, 13_005)).toEqual([["Warden's Grace", 5]]);
+  });
+
+  it('do not come back after a knockout', () => {
+    const m = load(
+      on(12_000, 1344, 3),
+      { t: 12_500, k: 'd', s: 0, g: -1 },
+      off(12_600, 1344),
+    );
+    expect(icons(m, 12_550)).toEqual([]);
+  });
+});
+
 describe('Mini from the onmyoji', () => {
   it('lasts 15s, or until a knockout', () => {
     const gaze = (t: number) =>
@@ -518,14 +574,14 @@ describe('Mini from the onmyoji', () => {
       events: [gaze(12_000), gaze(30_000), { t: 34_000, k: 'd', s: 0, g: -1 }],
     } as CCReplay);
     const on = [11_999, 12_000, 26_999, 27_000, 30_000, 33_999, 34_000];
-    expect(on.map((t) => isMiniAt(m, 0, t))).toEqual([
-      false,
-      true,
-      true,
-      false,
-      true,
-      true,
-      false,
+    expect(on.map((t) => secondsLeft(m, 'Mini', t))).toEqual([
+      undefined,
+      15,
+      1,
+      undefined,
+      15,
+      11,
+      undefined,
     ]);
   });
 });
@@ -544,15 +600,15 @@ describe('Standard-issue Elixir', () => {
       ],
     } as CCReplay);
     const on = [11_999, 12_000, 12_999, 13_000, 20_000, 24_499, 24_500, 31_000];
-    expect(on.map((t) => isCastingElixirAt(m, 0, t))).toEqual([
-      false,
-      true,
-      true,
-      false,
-      true,
-      true,
-      false,
-      false,
+    expect(on.map((t) => secondsLeft(m, 'Standard-issue Elixir', t))).toEqual([
+      undefined,
+      5,
+      4,
+      undefined,
+      5,
+      1,
+      undefined,
+      undefined,
     ]);
   });
 });

@@ -10,6 +10,7 @@ import { Pause, Play, SkipBack } from 'lucide-react';
 import { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
 import { CC, withAlpha } from '../ccData';
 import { Hover, ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
+import { iconUrl } from '../xivGameData';
 import { useArenaMap } from './arenaMap';
 import { useArenaScenery } from './arenaScenery';
 import {
@@ -21,6 +22,7 @@ import {
   limitGaugeAt,
   matchClock,
   newActorState,
+  playerIconsAt,
   sampleActor,
   spansAt,
 } from './replayModel';
@@ -462,6 +464,13 @@ const ReplayPlayer = ({
             />
           </Hover>
         )}
+        <Hover tip="Guard, Chiten, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.">
+          <ImCheckbox
+            checked={options.statuses ?? true}
+            onChange={setOption('statuses')}
+            label="Buffs and CC"
+          />
+        </Hover>
         {model.kits && (
           <Hover tip="Medicine kits. One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox
@@ -584,6 +593,12 @@ const ReplayPlayer = ({
               const s = states.get(i)!;
               const hp = s.maxHp ? s.hp / s.maxHp : 0;
               const gauge = limitGaugeAt(model, i, uiTime);
+              const icons = s.dead
+                ? []
+                : playerIconsAt(model, i, uiTime, {
+                    statuses: options.statuses ?? true,
+                    arena: options.arena ?? true,
+                  });
               return (
                 // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
                 <div
@@ -621,10 +636,44 @@ const ReplayPlayer = ({
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
+                          flex: 1,
                         }}
                       >
                         {a.name}
                       </span>
+                      {icons.length > 0 && (
+                        <span style={{ display: 'flex', gap: 1, height: 15 }}>
+                          {icons.map(({ name, icon, left }) => (
+                            <span
+                              key={name}
+                              title={`${name}, ${left}s left`}
+                              style={{ position: 'relative' }}
+                            >
+                              <img
+                                src={iconUrl(icon)}
+                                alt={name}
+                                style={{ display: 'block', height: 16 }}
+                              />
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  left: 0,
+                                  right: 0,
+                                  bottom: -3,
+                                  fontSize: 10,
+                                  lineHeight: '10px',
+                                  fontWeight: 'bold',
+                                  textAlign: 'center',
+                                  textShadow:
+                                    '0 0 2px #000, 1px 1px 1px #000, -1px -1px 1px #000',
+                                }}
+                              >
+                                {left}
+                              </span>
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <span style={{ fontVariantNumeric: 'tabular-nums' }}>
                         {s.dead ? (
                           <span style={{ color: DAMAGE }}>KO</span>
