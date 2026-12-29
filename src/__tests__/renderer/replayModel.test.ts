@@ -596,6 +596,21 @@ describe('limit break circles', () => {
     ).toEqual([['Bishop', 5, 48, 51, 20_000, 24_000]]);
   });
 
+  test('Doton and Salted Earth last 10s, or until a knockout', () => {
+    const doton = put(20_000, 29514, 48, 51, 1280);
+    expect(circles(doton)).toEqual([['Doton', 5, 48, 51, 20_000, 30_100]]);
+    expect(
+      circles([
+        ...doton,
+        { ...status(20_090, 1, 3187), d: 10 },
+        { t: 24_000, k: 'r', s: 1, id: 3187 },
+      ]),
+    ).toEqual([['Doton', 5, 48, 51, 20_000, 24_000]]);
+    expect(circles(put(20_000, 29094, 48, 51, 400))).toEqual([
+      ['Salted Earth', 5, 48, 51, 20_000, 30_100],
+    ]);
+  });
+
   test('there is no circle if the status is gone before it takes effect', () => {
     expect(
       circles([

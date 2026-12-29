@@ -541,7 +541,7 @@ export const markerPosition = (m: Marker, t: number): [number, number] => {
   ];
 };
 
-/** A limit break's, Seraph's or turret's circle on the ground; times are ms since t0. */
+/** The circle an action leaves on the ground; times are ms since t0. */
 export type LimitCircle = {
   name: string;
   tip: string;
@@ -560,9 +560,11 @@ const MESOTES_MOVED = 29267;
 const CHOCOBASTION = 39215;
 const SUMMON_SERAPH = 29237;
 const BISHOP_AUTOTURRET = 29412;
+const DOTON = 29514;
+const SALTED_EARTH = 29094;
 /**
  * Each use is logged twice. The first is only the animation: the circle is
- * there from the second, 0.6s later for Bishop, 0.9s for Mesotes, 1.2s for
+ * there from the second, 0.4s later for Salted Earth, 0.6s for Bishop, 0.9s for Mesotes, 1.2s for
  * Seraph and 2.1s for Chocobastion.
  */
 const LIMIT_CIRCLE_PAIR_MS = 5000;
@@ -600,12 +602,28 @@ const BISHOP_CIRCLE = {
   status: 3155,
   tip: "Bishop Autoturret: about every 2 seconds it hits enemies inside and gives the machinist's party members inside a barrier.",
 };
+const DOTON_CIRCLE = {
+  name: 'Doton',
+  radius: 5,
+  ms: 10_100,
+  status: 3187,
+  tip: 'Doton: damages enemies who enter. The ninja takes 15% less damage inside.',
+};
+const SALTED_EARTH_CIRCLE = {
+  name: 'Salted Earth',
+  radius: 5,
+  ms: 10_100,
+  status: 3036,
+  tip: 'Salted Earth: damage over time to enemies inside. The dark knight recovers HP and takes 20% less damage inside. Salt and Darkness hits and binds enemies in it.',
+};
 const CIRCLES: Record<number, typeof MESOTES_CIRCLE> = {
   [MESOTES]: MESOTES_CIRCLE,
   [MESOTES_MOVED]: MESOTES_CIRCLE,
   [CHOCOBASTION]: CHOCOBASTION_CIRCLE,
   [SUMMON_SERAPH]: SERAPH_CIRCLE,
   [BISHOP_AUTOTURRET]: BISHOP_CIRCLE,
+  [DOTON]: DOTON_CIRCLE,
+  [SALTED_EARTH]: SALTED_EARTH_CIRCLE,
 };
 
 /** The circles above, from the log alone. */

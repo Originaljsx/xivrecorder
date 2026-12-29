@@ -214,6 +214,20 @@ test('returns null when the window holds no players', () => {
   expect(b.build()).toBeNull();
 });
 
+test('puts Doton under the ninja, as its line has no position', () => {
+  const c = new ReplayBuilder(S + 40_000);
+  add(c, 5000, '01|ts|472|the Red Sands|hash');
+  add(c, 5100, combatant(A, '1E', -80, 10));
+  const extra = (id: string) =>
+    `264|ts|${A[0]}|${id}|00000A3B|0||||1.499|${A[0]}|hash`;
+  add(c, 50_000, extra('734A'));
+  // Salted Earth has one, so a line without it is not used.
+  add(c, 51_000, extra('71A6'));
+  expect(c.build()!.events.filter((e) => e.k === 'p')).toEqual([
+    { t: 44_900, k: 'p', s: 0, id: 29514, x: -80, y: 10 },
+  ]);
+});
+
 test('keeps where Mesotes was put and moved to, and Seraph', () => {
   const c = new ReplayBuilder(S + 40_000);
   add(c, 5000, '01|ts|472|the Red Sands|hash');
