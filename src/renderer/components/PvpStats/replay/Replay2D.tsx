@@ -576,7 +576,7 @@ const Replay2D = (props: ViewProps) => {
           Number(states[b].dead) - Number(states[a].dead),
       );
       hits.current = [];
-      const tall = Math.max(12, R * 0.96);
+      const tall = Math.max(14.4, R * 1.152);
       ctx.font = FONT;
       ctx.textAlign = 'center';
       order.forEach((i) => {
