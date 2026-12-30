@@ -390,6 +390,8 @@ type CCReplayActor = {
   shield?: number[];
   /** [t, actorIndex] on change, -1 for no target. */
   tgt: number[];
+  /** When they left the match, came back, left again... */
+  away?: number[];
 };
 
 /**

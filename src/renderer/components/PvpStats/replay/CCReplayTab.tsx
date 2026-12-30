@@ -158,7 +158,8 @@ const ICON_SECONDS: React.CSSProperties = {
   textShadow: '0 0 2px #000, 1px 1px 1px #000, -1px -1px 1px #000',
 };
 
-const guardState = (dead: boolean, left: number) => {
+const guardState = (dead: boolean, gone: boolean, left: number) => {
+  if (gone) return 'left the match';
   if (dead) return 'knocked out';
   return left ? `${left}s left` : 'ready';
 };
@@ -654,8 +655,8 @@ const ReplayPlayer = ({
             {model.players.map((i) => {
               const a = model.actors[i];
               const s = states.get(i)!;
-              const hp = s.maxHp ? s.hp / s.maxHp : 0;
-              const gauge = limitGaugeAt(model, i, uiTime);
+              const hp = s.maxHp && !s.left ? s.hp / s.maxHp : 0;
+              const gauge = s.left ? undefined : limitGaugeAt(model, i, uiTime);
               const icons = s.dead
                 ? []
                 : playerIconsAt(model, i, uiTime, {
@@ -677,7 +678,7 @@ const ReplayPlayer = ({
                     marginBottom: 1,
                     cursor: 'pointer',
                     background: withAlpha(
-                      a.color.startsWith('#') ? a.color : '#808080',
+                      a.color.startsWith('#') && !s.left ? a.color : '#808080',
                       CC.playerRowAlpha,
                     ),
                     outline: selected === i ? `1px solid ${SELECT}` : undefined,
@@ -739,7 +740,7 @@ const ReplayPlayer = ({
                             <div>
                               Guard cooldown{' '}
                               <span style={{ color: CC.grey }}>
-                                {guardState(s.dead, guard)}
+                                {guardState(s.dead, s.left, guard)}
                               </span>
                             </div>
                             Guard can be used every 30s. A knockout resets it.
@@ -768,7 +769,9 @@ const ReplayPlayer = ({
                           textAlign: 'right',
                         }}
                       >
-                        {s.dead ? (
+                        {s.left ? (
+                          'Left'
+                        ) : s.dead ? (
                           <span style={{ color: DAMAGE }}>KO</span>
                         ) : (
                           shortNumber(s.hp)
@@ -781,7 +784,11 @@ const ReplayPlayer = ({
                       height={5}
                       shield={s.dead ? 0 : s.shield / 100}
                     />
-                    <Bar value={s.mp / 10000} color={MP} height={2} />
+                    <Bar
+                      value={s.left ? 0 : s.mp / 10000}
+                      color={MP}
+                      height={2}
+                    />
                     {gauge !== undefined && (
                       <Bar
                         value={gauge}

@@ -176,6 +176,19 @@ test('samples vitals, death and target', () => {
   expect(s.dead).toBe(false);
 });
 
+test('samples players who left as gone until they are back', () => {
+  const a = { ...replay.actors[0], away: [2000, 3000, 7000] };
+  const s = newActorState();
+  const at = (t: number) => {
+    sampleActor(a, t, s);
+    return [s.left, s.dead];
+  };
+  expect(at(1900)).toEqual([false, false]);
+  expect(at(2000)).toEqual([true, true]);
+  expect(at(3000)).toEqual([false, false]);
+  expect(at(12_500)).toEqual([true, true]);
+});
+
 test('builds teams, spans and the clock offset', () => {
   const m = buildModel(replay, match);
   expect(m.players).toEqual([0, 1]);

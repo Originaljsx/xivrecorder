@@ -670,7 +670,19 @@ const Replay2D = (props: ViewProps) => {
         ctx.stroke();
 
         const gauge = limitGaugeAt(model, i, t);
-        if (s.dead) {
+        if (s.left) {
+          ctx.globalAlpha = 1;
+          ctx.font = NAME_FONT;
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#000000';
+          ctx.strokeText('Left', x, y);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('Left', x, y);
+          ctx.font = FONT;
+          ctx.globalAlpha = 0.45;
+        } else if (s.dead) {
           ctx.beginPath();
           ctx.moveTo(x - R * 0.6, y - R * 0.6);
           ctx.lineTo(x + R * 0.6, y + R * 0.6);

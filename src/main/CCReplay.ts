@@ -14,7 +14,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 6;
+const VERSION = 7;
 /** The log's clock can be off, and zone-in is ~35s before the start. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -28,6 +28,7 @@ const NO_TARGET = new Set(['', '0', 'E0000000']);
 const LINE_TYPES = new Set([
   '01',
   '03',
+  '04',
   '20',
   '21',
   '22',
@@ -308,10 +309,22 @@ export class ReplayBuilder {
       case '03': {
         const l = this.get(f[2], f[3]);
         if (!l) break;
+        // Back after a disconnect.
+        if (l.actor.away && l.actor.away.length % 2) {
+          l.actor.away.push(this.rel(t));
+        }
         const job = parseInt(f[4], 16);
         if (job > 0) l.actor.job = job;
         this.pos(l, t, f[17], f[18], f[19], f[20]);
         this.vit(l, t, f[11], f[12], f[13]);
+        break;
+      }
+      case '04': {
+        const l = this.live.get(f[2]);
+        // Everyone leaves once it's over.
+        if (l?.actor.kind !== 'player' || this.end !== undefined) break;
+        l.actor.away ??= [];
+        if (l.actor.away.length % 2 === 0) l.actor.away.push(this.rel(t));
         break;
       }
       case '20': {

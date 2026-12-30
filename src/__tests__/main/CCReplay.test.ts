@@ -246,3 +246,21 @@ test('keeps where Mesotes was put and moved to, and Seraph', () => {
     { t: 50_400, k: 'p', s: 0, id: 29237, x: 3, y: 4 },
   ]);
 });
+
+test('knows when players left and came back, but not after the match', () => {
+  const c = new ReplayBuilder(S + 40_000);
+  const remove = (who: string[]) =>
+    `04|ts|${who[0]}|${who[1]}|17|64|0000|28|World|0|0|0|60000|10000|10000|||0.00|0.00|1.50|0.00|hash`;
+  add(c, 5000, '01|ts|472|the Red Sands|hash');
+  add(c, 5100, combatant(A, '17', -80, 10));
+  add(c, 5100, combatant(B, '21', 80, -10));
+  add(c, 40_000, '33|ts|80039C68|40000001|12C|00|00|00|hash');
+  add(c, 60_000, remove(A));
+  add(c, 80_000, combatant(A, '17', -80, 10));
+  add(c, 90_000, remove(A));
+  add(c, 100_000, '33|ts|80039C68|40000002|12|00|00|00|hash');
+  add(c, 101_000, remove(B));
+  const [a, b] = c.build()!.actors;
+  expect(a.away).toEqual([54_900, 74_900, 84_900]);
+  expect(b.away).toBeUndefined();
+});

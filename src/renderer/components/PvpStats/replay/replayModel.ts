@@ -781,7 +781,9 @@ export type ActorState = {
   mp: number;
   /** Percent of max HP. */
   shield: number;
+  /** Also true if they left. */
   dead: boolean;
+  left: boolean;
   target: number;
 };
 
@@ -820,6 +822,7 @@ export const newActorState = (): ActorState => ({
   mp: 0,
   shield: 0,
   dead: false,
+  left: false,
   target: -1,
 });
 
@@ -859,6 +862,9 @@ export const samplePosition = (
   return true;
 };
 
+const hasLeft = ({ away }: CCReplayActor, t: number) =>
+  Boolean(away && sampleIndex(away, 1, t) % 2 === 0);
+
 /** Writes to `out`. */
 export const sampleActor = (
   actor: CCReplayActor,
@@ -880,6 +886,8 @@ export const sampleActor = (
     out.mp = v.length ? v[3] : 0;
     out.dead = false;
   }
+  out.left = hasLeft(actor, t);
+  if (out.left) out.dead = true;
   const si = actor.shield ? sampleIndex(actor.shield, 2, t) : -1;
   out.shield = si >= 0 ? actor.shield![si * 2 + 1] : 0;
   const ti = sampleIndex(actor.tgt, 2, t);

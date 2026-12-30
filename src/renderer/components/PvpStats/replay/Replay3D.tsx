@@ -846,6 +846,7 @@ const Replay3D = (props: ViewProps) => {
         s.shield,
         gauge === undefined ? '' : Math.round(gauge * 100),
         s.dead,
+        s.left,
         cast?.name ?? '',
         cast ? Math.round(cast.k * 20) : 0,
         highlight,
@@ -906,14 +907,15 @@ const Replay3D = (props: ViewProps) => {
       }
 
       if (s.dead) {
-        ctx.font = 'bold 18px "Segoe UI", Tahoma, sans-serif';
+        ctx.font = `bold ${s.left ? 11 : 18}px "Segoe UI", Tahoma, sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 4;
-        ctx.strokeText('KO', LABEL_W / 2, BARS_Y + 12);
-        ctx.fillStyle = '#ff5a4d';
-        ctx.fillText('KO', LABEL_W / 2, BARS_Y + 12);
+        const word = s.left ? 'Left' : 'KO';
+        ctx.strokeText(word, LABEL_W / 2, BARS_Y + 12);
+        ctx.fillStyle = s.left ? '#ffffff' : '#ff5a4d';
+        ctx.fillText(word, LABEL_W / 2, BARS_Y + 12);
         // Limit gauge is kept on death.
-        if (gauge !== undefined) {
+        if (gauge !== undefined && !s.left) {
           const bw = 170;
           const bx = (LABEL_W - bw) / 2;
           ctx.globalAlpha = 1;
@@ -1029,8 +1031,8 @@ const Replay3D = (props: ViewProps) => {
         p.body.rotation.set(0, 0, 0);
         p.group.rotation.y = s.h;
         if (s.dead) {
-          p.body.rotation.x = Math.PI / 2;
-          p.body.position.y = 0.5;
+          p.body.rotation.x = s.left ? 0 : Math.PI / 2;
+          p.body.position.y = s.left ? 0.95 : 0.5;
           p.bodyMat.color.copy(grey);
         } else {
           p.body.position.y = 0.95;
