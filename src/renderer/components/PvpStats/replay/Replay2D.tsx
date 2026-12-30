@@ -25,6 +25,7 @@ import {
   hoverSpots,
   kitCooldown,
   limitGaugeAt,
+  FILLS_CIRCLE,
   limitModel,
   newActorState,
   onSpot,
@@ -211,20 +212,37 @@ const Replay2D = (props: ViewProps) => {
         ctx.fillText(text, x, y + 0.5);
       };
       // Ground circles, below everything else.
-      model.limitCircles.forEach((c) => {
-        if (!circleShown(c, options) || t < c.start || t >= c.end) return;
+      const circles = model.limitCircles.filter(
+        (c) => circleShown(c, options) && t >= c.start && t < c.end,
+      );
+      circles.forEach((c) => {
         const r = v.zoom * c.radius;
         ctx.beginPath();
         ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
-        ctx.globalAlpha = 0.28;
-        ctx.fillStyle = c.color;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 2.5;
+        const name = limitModel(c);
+        const fills = FILLS_CIRCLE.includes(name);
+        if (!fills || !drawThing(name, c.x, c.y, 0)) {
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = c.color;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        if (!fills) drawThing(name, c.x, c.y, 0);
+      });
+      circles.forEach((c) => {
+        const r = v.zoom * c.radius;
+        ctx.beginPath();
+        ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
+        // Both teams' Mesotes are blue, so the edge has to tell them apart.
+        const thick = limitModel(c) === 'mesotes';
+        if (thick) {
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = '#000a';
+          ctx.stroke();
+        }
+        ctx.lineWidth = thick ? 5 : 2.5;
         ctx.strokeStyle = c.color;
         ctx.stroke();
-        const name = limitModel(c);
-        if (name) drawThing(name, c.x, c.y, 0);
         label(
           sx(c.x),
           sy(c.y) - r - 9,

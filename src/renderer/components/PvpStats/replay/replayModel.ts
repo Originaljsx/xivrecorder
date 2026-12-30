@@ -713,9 +713,24 @@ const limitCirclesOf = (
   return found.sort((a, b) => b.radius - a.radius);
 };
 
-/** The model of a limit break's circle, if it has one. */
-export const limitModel = (c: LimitCircle) =>
-  c.id === CHOCOBASTION ? 'chocobastion' : undefined;
+const LIMIT_MODELS: Record<number, string> = {
+  [CHOCOBASTION]: 'chocobastion',
+  [SUMMON_SERAPH]: 'seraph',
+  [BISHOP_AUTOTURRET]: 'bishop',
+  [DOTON]: 'doton',
+  [SALTED_EARTH]: 'saltedearth',
+  [MESOTES]: 'mesotes',
+  [MESOTES_MOVED]: 'mesotes',
+};
+
+/**
+ * The model in a ground circle. Mesotes is orange for enemies in the game, but
+ * always blue here.
+ */
+export const limitModel = (c: LimitCircle) => LIMIT_MODELS[c.id];
+
+/** These fill their circle, so it only needs its edge. */
+export const FILLS_CIRCLE = ['mesotes', 'doton', 'saltedearth'];
 
 export const circleShown = (
   c: LimitCircle,

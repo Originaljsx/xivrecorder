@@ -30,6 +30,7 @@ import {
   hoverSpots,
   kitCooldown,
   limitGaugeAt,
+  FILLS_CIRCLE,
   limitModel,
   markerHeading,
   markerPosition,
@@ -599,22 +600,37 @@ const Replay3D = (props: ViewProps) => {
       const mark = makeMark(color, 'ring', 0.5, true, 1.4);
       place(mark, c.x, c.y);
       const group = new THREE.Group();
-      group.add(
-        new THREE.Mesh(
-          drape(c.x, c.y, 0, c.radius - 0.25),
-          flatMat(color, 0.28),
-        ),
-        new THREE.Mesh(
-          drape(c.x, c.y, c.radius - 0.25, c.radius),
-          flatMat(color, 0.95),
-        ),
+      const fill = new THREE.Mesh(
+        drape(c.x, c.y, 0, c.radius - 0.25),
+        flatMat(color, 0.28),
       );
+      group.add(fill);
+      const edge = (
+        inner: number,
+        outer: number,
+        tint: number,
+        order: number,
+      ) => {
+        const mat = flatMat(tint, 0.95);
+        const ring = new THREE.Mesh(drape(c.x, c.y, inner, outer), mat);
+        ring.renderOrder = order;
+        group.add(ring);
+        return mat;
+      };
+      // Drawn over the models, which would hide it.
+      if (limitModel(c) === 'mesotes') {
+        // Both teams' Mesotes are blue, so the edge has to tell them apart.
+        edge(c.radius - 0.2, c.radius + 0.6, 0x000000, 8).depthTest = false;
+        edge(c.radius - 0.05, c.radius + 0.45, color, 9).depthTest = false;
+      } else if (FILLS_CIRCLE.includes(limitModel(c)))
+        edge(c.radius - 0.25, c.radius, color, 9).depthTest = false;
+      else edge(c.radius - 0.25, c.radius, color, 0);
       group.visible = false;
       scene.add(group);
-      const cake = new THREE.Group();
-      cake.position.set(c.x, heightAt(terrain, c.x, c.y), c.y);
-      group.add(cake);
-      return { c, mark, group, cake };
+      const thing = new THREE.Group();
+      thing.position.set(c.x, heightAt(terrain, c.x, c.y), c.y);
+      group.add(thing);
+      return { c, mark, group, fill, thing };
     });
     const creatureMarks = (model.creatures ?? []).map((c) => {
       const mark = makeMark(0x804080, 'ball', 1.3, true);
@@ -1149,14 +1165,15 @@ const Replay3D = (props: ViewProps) => {
         setLabel(mark, c.kind);
         showNpc(mark, c.kind, 0);
       });
-      limitMarks.forEach(({ c, mark, group, cake }) => {
+      limitMarks.forEach(({ c, mark, group, fill, thing }) => {
         const on = circleShown(c, options) && t >= c.start && t < c.end;
         group.visible = on;
         mark.group.visible = on;
         if (on) {
           setLabel(mark, `${c.name} ${Math.ceil((c.end - t) / 1000)}s`);
           const name = limitModel(c);
-          if (name) showThing(cake, name, 0);
+          const drawn = showThing(thing, name, 0) !== undefined;
+          fill.visible = !drawn || !FILLS_CIRCLE.includes(name);
         }
       });
       ranges.forEach(({ m, group }) => {

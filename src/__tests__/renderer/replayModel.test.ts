@@ -23,6 +23,7 @@ import {
   sampleIndex,
   samplePosition,
   spansAt,
+  limitModel,
 } from '../../renderer/components/PvpStats/replay/replayModel';
 
 const replay: CCReplay = {
@@ -670,6 +671,14 @@ describe('limit break circles', () => {
     buildModel({ ...replay, events }).limitCircles.map(
       ({ name, radius, x, y, start, end }) => [name, radius, x, y, start, end],
     );
+
+  test('the Mesotes of both teams have the same model', () => {
+    const by = (s: number, t: number) =>
+      put(t, 29266, 5, 6).map((e) => ({ ...e, s }));
+    const events = [...by(0, 20_000), ...by(1, 40_000)];
+    const { limitCircles } = buildModel({ ...replay, events }, match);
+    expect(limitCircles.map(limitModel)).toEqual(['mesotes', 'mesotes']);
+  });
 
   test('moving Mesotes ends the first circle and keeps its time', () => {
     expect(

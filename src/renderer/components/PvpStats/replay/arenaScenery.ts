@@ -197,7 +197,10 @@ const CRYSTAL_PX = 30;
 /** Pickups, since there can be many at once. */
 const SMALL = ['gold', 'bomborb', 'swiftorb'];
 const SMALL_PX = 28;
+/** Never bigger than their model. */
+const NEVER_BIGGER = ['seraph', 'bishop'];
 export const thingScale = (thing: Thing, zoom: number) => {
+  if (NEVER_BIGGER.includes(thing.name)) return 1;
   if (thing.name === 'crystal')
     return Math.max(CRYSTAL_SCALE, CRYSTAL_PX / thing.size / zoom);
   const least = SMALL.includes(thing.name) ? SMALL_PX : THING_PX;

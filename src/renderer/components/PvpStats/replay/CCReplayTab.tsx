@@ -415,7 +415,7 @@ const ReplayPlayer = ({
         .map((m) => m.kind)
         .filter((kind) => MODEL_KINDS.includes(kind)),
       ...(model.heatWaves?.length ? ['geyser'] : []),
-      ...model.limitCircles.flatMap((c) => limitModel(c) ?? []),
+      ...model.limitCircles.map(limitModel),
     ];
     return ['crystal', ...new Set(kinds.map((k) => k.toLowerCase()))];
   }, [model]);
