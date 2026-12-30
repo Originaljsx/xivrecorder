@@ -38,6 +38,7 @@ import {
   samplePosition,
   spansAt,
   startView,
+  tornadoTurn,
 } from './replayModel';
 import { addLights, thingScale } from './arenaScenery';
 import {
@@ -338,6 +339,7 @@ const Replay3D = (props: ViewProps) => {
         Math.tan(THREE.MathUtils.degToRad(fov / 2)) /
         far;
       const scale = thingScale(thing, zoom);
+      object.visible = true;
       object.rotation.y = h;
       object.scale.setScalar(scale);
       return thing.top * scale;
@@ -616,10 +618,15 @@ const Replay3D = (props: ViewProps) => {
     });
     // Geysers in the middle of the sandpits, and their healing circles.
     const geysers = new THREE.Group();
+    const geyserColumns: THREE.Group[] = [];
     if (model.heatWaves?.length) {
       const [fill, edge] = [flatMat(0xe0453c, 0.5), flatMat(0xe0453c, 1)];
       SANDPITS.forEach(([gx, gy]) => {
+        const column = new THREE.Group();
+        column.position.set(gx, heightAt(terrain, gx, gy), gy);
+        geyserColumns.push(column);
         geysers.add(
+          column,
           new THREE.Mesh(drape(gx, gy, 0, GEYSER_RADIUS), fill),
           new THREE.Mesh(
             drape(gx, gy, GEYSER_RADIUS - 0.2, GEYSER_RADIUS),
@@ -1105,6 +1112,8 @@ const Replay3D = (props: ViewProps) => {
       // Arena events
       const showArena = options.arena ?? true;
       geysers.visible = showArena && heatWaveAt(model, t) !== undefined;
+      if (geysers.visible)
+        geyserColumns.forEach((c) => showThing(c, 'geyser', 0));
       circles.forEach(({ m, group, fill }) => {
         // Fills up, then flashes on heal.
         const heals = m.end + GEYSER_HEAL_MS;
@@ -1121,6 +1130,13 @@ const Replay3D = (props: ViewProps) => {
         if (top === undefined) return;
         mark.label!.sprite.position.y = top + LABEL_GAP;
         tops.set(kind, top + LABEL_GAP);
+      };
+      /** Uses the model instead of the shape if it's here. */
+      const showModel = (mark: Mark, kind: string, h = 0) => {
+        const top = showThing(mark.group, kind, h);
+        mark.mat.visible = top === undefined;
+        if (top !== undefined && mark.label)
+          mark.label.sprite.position.y = top + LABEL_GAP;
       };
       creatureMarks.forEach(({ c, mark }) => {
         mark.group.visible = showArena && t >= c.start && t <= c.end;
@@ -1191,6 +1207,9 @@ const Replay3D = (props: ViewProps) => {
           mark.mat.visible = t <= m.end;
           mark.group.visible =
             t <= m.end || (Boolean(m.holder) && t < m.end + TAKER_MS);
+          if (t <= m.end) showModel(mark, m.kind);
+          const model3d = added.get(mark.group);
+          if (model3d) model3d.visible = t <= m.end;
           if (t <= m.end || !m.holder) setLabel(mark, '');
           else {
             setLabel(
@@ -1217,6 +1236,8 @@ const Replay3D = (props: ViewProps) => {
           }
           place(mark, px, py);
         }
+        if (!NPC_TEXT[m.kind])
+          showModel(mark, m.kind, m.kind === 'Tornado' ? tornadoTurn(t) : 0);
         if (m.kind === 'Bomb') {
           const fuse = m.start + BOMB_FUSE_MS - t;
           mark.group.visible = fuse > 0;

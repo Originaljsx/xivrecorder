@@ -31,6 +31,7 @@ import {
   samplePosition,
   spansAt,
   startView,
+  tornadoTurn,
 } from './replayModel';
 import {
   CRYSTAL,
@@ -243,6 +244,7 @@ const Replay2D = (props: ViewProps) => {
         // markers.
         if (heatWaveAt(model, t) !== undefined) {
           SANDPITS.forEach(([gx, gy]) => {
+            const drawn = drawThing('geyser', gx, gy, 0);
             ctx.beginPath();
             ctx.arc(
               sx(gx),
@@ -251,7 +253,7 @@ const Replay2D = (props: ViewProps) => {
               0,
               Math.PI * 2,
             );
-            ctx.fillStyle = 'rgba(224, 69, 60, 0.5)';
+            ctx.fillStyle = `rgba(224, 69, 60, ${drawn ? 0.19 : 0.5})`;
             ctx.fill();
             ctx.lineWidth = 1.5;
             ctx.strokeStyle = '#e0453c';
@@ -373,7 +375,7 @@ const Replay2D = (props: ViewProps) => {
                 ctx.fillRect(x - half, 0, half * 2, H);
               }
               if (fuse > 0) {
-                dot(x, y, big, '#c02020');
+                if (!drawThing(m.kind, px, py, 0)) dot(x, y, big, '#c02020');
                 label(x, y, String(Math.ceil(fuse / 1000)));
               }
               break;
@@ -401,7 +403,7 @@ const Replay2D = (props: ViewProps) => {
               break;
             }
             case 'BombOrb':
-              dot(x, y, small, '#ffa030');
+              if (!drawThing(m.kind, px, py, 0)) dot(x, y, small, '#ffa030');
               break;
             case 'Feather': {
               const launch = m.start + FEATHER_MS - t;
@@ -410,18 +412,21 @@ const Replay2D = (props: ViewProps) => {
               if (launch <= 0 && m.holder) {
                 label(x, y - big - 8, m.holder.name, m.holder.color);
               }
-              dot(x, y, big, '#303030');
-              label(x, y, launch > 0 ? String(Math.ceil(launch / 1000)) : 'F');
+              const drawn = drawThing(m.kind, px, py, 0);
+              if (!drawn) dot(x, y, big, '#303030');
+              if (launch > 0) label(x, y, String(Math.ceil(launch / 1000)));
+              else if (!drawn) label(x, y, 'F');
               break;
             }
             case 'Tornado':
-              dot(x, y, big, 'rgba(192, 192, 192, 0.75)');
+              if (!drawThing(m.kind, px, py, tornadoTurn(t)))
+                dot(x, y, big, 'rgba(192, 192, 192, 0.75)');
               break;
             case 'SwiftOrb':
-              dot(x, y, small, '#50d050');
+              if (!drawThing(m.kind, px, py, 0)) dot(x, y, small, '#50d050');
               break;
             case 'Gold':
-              dot(x, y, small, '#f0d830');
+              if (!drawThing(m.kind, px, py, 0)) dot(x, y, small, '#f0d830');
               break;
             default: {
               // Hide until they start moving.

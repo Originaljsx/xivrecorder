@@ -502,6 +502,20 @@ export const heatWaveAt = (model: ReplayModel, t: number) =>
   model.heatWaves?.find((start) => t >= start && t < start + HEAT_WAVE_MS);
 
 /** Position along the saved path. */
+/** Marker kinds with a model from the game. */
+export const MODEL_KINDS = [
+  'Bomb',
+  'BombOrb',
+  'Feather',
+  'Tornado',
+  'SwiftOrb',
+  'Gold',
+  'Yojimbo',
+  'Onmyoji',
+];
+/** How the tornadoes turn. */
+export const tornadoTurn = (t: number) => (-t / 1000) * 6;
+
 export const markerPosition = (m: Marker, t: number): [number, number] => {
   const p = m.path;
   if (!p || p.length < 3) return [m.x, m.y];

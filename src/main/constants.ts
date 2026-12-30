@@ -53,6 +53,13 @@ export const replayModels = [
   'antlion',
   'sabotender',
   'acutender',
+  'bomb',
+  'bomborb',
+  'feather',
+  'tornado',
+  'swiftorb',
+  'gold',
+  'geyser',
 ];
 
 /** Set of all CC territory IDs for fast lookup. */

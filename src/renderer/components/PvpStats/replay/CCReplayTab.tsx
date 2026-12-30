@@ -27,6 +27,7 @@ import {
   playerIconsAt,
   sampleActor,
   spansAt,
+  MODEL_KINDS,
 } from './replayModel';
 import {
   DAMAGE,
@@ -411,7 +412,8 @@ const ReplayPlayer = ({
       ...(model.creatures ?? []).map((c) => c.kind),
       ...(model.markers ?? [])
         .map((m) => m.kind)
-        .filter((kind) => kind === 'Yojimbo' || kind === 'Onmyoji'),
+        .filter((kind) => MODEL_KINDS.includes(kind)),
+      ...(model.heatWaves?.length ? ['geyser'] : []),
     ];
     return ['crystal', ...new Set(kinds.map((k) => k.toLowerCase()))];
   }, [model]);

@@ -172,7 +172,7 @@ export const useArenaPicture = (
 ): ArenaPicture | null =>
   useMemo(() => (scenery ? takePicture(scenery, x, y) : null), [scenery, x, y]);
 
-/** The crystal or a creature. It faces south. */
+/** The crystal, a creature or part of an arena event. It faces south. */
 export type Thing = {
   name: string;
   object: THREE.Object3D;
@@ -194,10 +194,15 @@ const THING_PX = 48;
 /** The crystal is in the way at its real size. */
 const CRYSTAL_SCALE = 0.5;
 const CRYSTAL_PX = 30;
-export const thingScale = (thing: Thing, zoom: number) =>
-  thing.name === 'crystal'
-    ? Math.max(CRYSTAL_SCALE, CRYSTAL_PX / thing.size / zoom)
-    : Math.max(1, THING_PX / thing.size / zoom);
+/** Pickups, since there can be many at once. */
+const SMALL = ['gold', 'bomborb', 'swiftorb'];
+const SMALL_PX = 28;
+export const thingScale = (thing: Thing, zoom: number) => {
+  if (thing.name === 'crystal')
+    return Math.max(CRYSTAL_SCALE, CRYSTAL_PX / thing.size / zoom);
+  const least = SMALL.includes(thing.name) ? SMALL_PX : THING_PX;
+  return Math.max(1, least / thing.size / zoom);
+};
 
 /** How much they glow, so they stand out from the arena. */
 const GLOW = 0.4;
@@ -251,6 +256,8 @@ const loadThing = (name: string) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
             const material = mesh.material as THREE.MeshStandardMaterial;
+            // The effects are unlit already.
+            if (!material.emissive) return;
             material.emissiveMap = material.map;
             material.emissive.setScalar(
               name === 'crystal' ? CRYSTAL_GLOW : GLOW,
