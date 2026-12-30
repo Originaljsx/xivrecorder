@@ -249,6 +249,9 @@ const Replay2D = (props: ViewProps) => {
           `${c.name} ${Math.ceil((c.end - t) / 1000)}s`,
         );
       });
+      /** Drawn over the arena events and kits. */
+      const onTop: (() => void)[] = [];
+
       // Arena events
       if (options.arena ?? true) {
         const small = Math.min(9, Math.max(5, v.zoom * 0.8));
@@ -431,13 +434,15 @@ const Replay2D = (props: ViewProps) => {
               const launch = m.start + FEATHER_MS - t;
               // No path in older recordings.
               if (!m.path) break;
-              if (launch <= 0 && m.holder) {
-                label(x, y - big - 8, m.holder.name, m.holder.color);
-              }
-              const drawn = drawThing(m.kind, px, py, 0);
-              if (!drawn) dot(x, y, big, '#303030');
-              if (launch > 0) label(x, y, String(Math.ceil(launch / 1000)));
-              else if (!drawn) label(x, y, 'F');
+              onTop.push(() => {
+                const drawn = drawThing(m.kind, px, py, 0);
+                if (!drawn) dot(x, y, big, '#303030');
+                if (launch > 0) label(x, y, String(Math.ceil(launch / 1000)));
+                else if (!drawn) label(x, y, 'F');
+                if (launch <= 0 && m.holder) {
+                  label(x, y - big - 8, m.holder.name, m.holder.color);
+                }
+              });
               break;
             }
             case 'Tornado':
@@ -445,7 +450,9 @@ const Replay2D = (props: ViewProps) => {
                 dot(x, y, big, 'rgba(192, 192, 192, 0.75)');
               break;
             case 'SwiftOrb':
-              if (!drawThing(m.kind, px, py, 0)) dot(x, y, small, '#50d050');
+              onTop.push(() => {
+                if (!drawThing(m.kind, px, py, 0)) dot(x, y, small, '#50d050');
+              });
               break;
             case 'Gold':
               if (!drawThing(m.kind, px, py, 0)) dot(x, y, small, '#f0d830');
@@ -515,6 +522,8 @@ const Replay2D = (props: ViewProps) => {
           }
         });
       }
+
+      onTop.forEach((draw) => draw());
 
       // Trails
       if (options.trails) {

@@ -265,6 +265,25 @@ const faceCamera = (model: THREE.Object3D) => {
   });
 };
 
+/**
+ * Drawn over the arena and everything in it but the players' names and icons,
+ * last one highest. Otherwise they go through posts and walls.
+ */
+const ON_TOP = ['swiftorb', 'feather'];
+const onTop = (model: THREE.Object3D, name: string) => {
+  let order = 9 + ON_TOP.indexOf(name) / 2;
+  model.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const material = mesh.material as THREE.Material;
+    // Solid parts go over their own glow.
+    mesh.renderOrder = order + (material.transparent ? 0 : 0.25);
+    order += 0.05;
+    material.depthTest = false;
+    material.transparent = true;
+  });
+};
+
 const loadedThings = new Map<string, Promise<Thing | null>>();
 
 const loadThing = (name: string) => {
@@ -292,6 +311,7 @@ const loadThing = (name: string) => {
             );
           });
           faceCamera(object);
+          if (ON_TOP.includes(name)) onTop(object, name);
           const box = new THREE.Box3().setFromObject(object);
           const { x, y, z } = box.getSize(new THREE.Vector3());
           const span =

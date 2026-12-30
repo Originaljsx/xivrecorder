@@ -1,6 +1,6 @@
 {
   "name": "XIVRecorder",
-  "version": "0.2.66",
+  "version": "0.2.67",
   "description": "Automatic FFXIV PvP gameplay recorder",
   "main": "./dist/main/main.js",
   "author": {

@@ -143,11 +143,14 @@ const Bar = ({
 );
 
 /** The number on an icon in the player list. */
+/** Clear of the HP bar below. */
+const ROSTER_ICON: React.CSSProperties = { position: 'relative', top: -2 };
+
 const ICON_SECONDS: React.CSSProperties = {
   position: 'absolute',
   left: 0,
   right: 0,
-  bottom: -3,
+  bottom: -1,
   fontSize: 10,
   lineHeight: '10px',
   fontWeight: 'bold',
@@ -718,7 +721,7 @@ const ReplayPlayer = ({
                                   {tip}
                                 </div>
                               }
-                              style={{ position: 'relative' }}
+                              style={ROSTER_ICON}
                             >
                               <img
                                 src={iconUrl(icon)}
@@ -742,7 +745,7 @@ const ReplayPlayer = ({
                             Guard can be used every 30s. A knockout resets it.
                           </div>
                         }
-                        style={{ position: 'relative', height: 15 }}
+                        style={{ ...ROSTER_ICON, height: 15 }}
                       >
                         <img
                           src={iconUrl(GUARD_ACTION_ICON)}
