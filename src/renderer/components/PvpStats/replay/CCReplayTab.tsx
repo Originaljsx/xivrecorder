@@ -22,6 +22,8 @@ import {
   limitGaugeAt,
   matchClock,
   newActorState,
+  GUARD_ACTION_ICON,
+  guardCooldownAt,
   playerIconsAt,
   sampleActor,
   spansAt,
@@ -137,6 +139,24 @@ const Bar = ({
     )}
   </div>
 );
+
+/** The number on an icon in the player list. */
+const ICON_SECONDS: React.CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: -3,
+  fontSize: 10,
+  lineHeight: '10px',
+  fontWeight: 'bold',
+  textAlign: 'center',
+  textShadow: '0 0 2px #000, 1px 1px 1px #000, -1px -1px 1px #000',
+};
+
+const guardState = (dead: boolean, left: number) => {
+  if (dead) return 'knocked out';
+  return left ? `${left}s left` : 'ready';
+};
 
 const ReplayPlayer = ({
   replay,
@@ -621,6 +641,7 @@ const ReplayPlayer = ({
                     statuses: options.statuses ?? true,
                     arena: options.arena ?? true,
                   });
+              const guard = s.dead ? 0 : guardCooldownAt(model, i, uiTime);
               return (
                 // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
                 <div
@@ -686,27 +707,46 @@ const ReplayPlayer = ({
                                 alt={name}
                                 style={{ display: 'block', height: 16 }}
                               />
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  left: 0,
-                                  right: 0,
-                                  bottom: -3,
-                                  fontSize: 10,
-                                  lineHeight: '10px',
-                                  fontWeight: 'bold',
-                                  textAlign: 'center',
-                                  textShadow:
-                                    '0 0 2px #000, 1px 1px 1px #000, -1px -1px 1px #000',
-                                }}
-                              >
-                                {left}
-                              </span>
+                              <span style={ICON_SECONDS}>{left}</span>
                             </Hover>
                           ))}
                         </span>
                       )}
-                      <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      <Hover
+                        tip={
+                          <div style={{ maxWidth: 260 }}>
+                            <div>
+                              Guard cooldown{' '}
+                              <span style={{ color: CC.grey }}>
+                                {guardState(s.dead, guard)}
+                              </span>
+                            </div>
+                            Guard can be used every 30s. A knockout resets it.
+                          </div>
+                        }
+                        style={{ position: 'relative', height: 15 }}
+                      >
+                        <img
+                          src={iconUrl(GUARD_ACTION_ICON)}
+                          alt="Guard cooldown"
+                          style={{
+                            display: 'block',
+                            height: 16,
+                            filter:
+                              s.dead || guard
+                                ? 'grayscale(1) brightness(0.5)'
+                                : undefined,
+                          }}
+                        />
+                        {guard > 0 && <span style={ICON_SECONDS}>{guard}</span>}
+                      </Hover>
+                      <span
+                        style={{
+                          fontVariantNumeric: 'tabular-nums',
+                          minWidth: 37,
+                          textAlign: 'right',
+                        }}
+                      >
                         {s.dead ? (
                           <span style={{ color: DAMAGE }}>KO</span>
                         ) : (

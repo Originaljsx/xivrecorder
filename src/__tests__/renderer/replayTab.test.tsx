@@ -75,4 +75,8 @@ test('shows the icons in the player list', async () => {
   render(<CCReplayTab match={match} />);
   const icon = (await screen.findByAltText('Guard')) as HTMLImageElement;
   expect(icon.src).toContain('ui/icon/');
+  const cooldown = screen.getByAltText('Guard cooldown');
+  expect(cooldown.style.filter).toContain('grayscale');
+  // The replay opens 3s before the match, 7s after this Guard.
+  expect(cooldown.nextSibling?.textContent).toBe('23');
 });

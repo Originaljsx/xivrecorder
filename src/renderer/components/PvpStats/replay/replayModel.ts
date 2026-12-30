@@ -982,6 +982,27 @@ export type PlayerIcon = {
   left: number;
 };
 
+const GUARD = 3054;
+const GUARD_COOLDOWN_MS = 30_000;
+export const GUARD_ACTION_ICON = 9581;
+
+/** Whole seconds until Guard is up, 0 if it is. A knockout resets it. */
+export const guardCooldownAt = (
+  model: ReplayModel,
+  actor: number,
+  t: number,
+) => {
+  const from = model.statuses[actor]
+    .filter((s) => s.id === GUARD && s.from <= t)
+    .reduce((last, s) => Math.max(last, s.from), -Infinity);
+  const left = from + GUARD_COOLDOWN_MS - t;
+  if (left <= 0) return 0;
+  if (model.deaths.some((d) => d.s === actor && d.t > from && d.t <= t)) {
+    return 0;
+  }
+  return Math.max(1, Math.ceil(left / 1000 - 0.05));
+};
+
 /** Mini. 15s, or until death. */
 const MINI = 3518;
 const MINI_ICON = 215581;

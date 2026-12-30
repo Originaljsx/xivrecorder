@@ -17,6 +17,7 @@ import {
   matchClock,
   newActorState,
   onSpot,
+  guardCooldownAt,
   playerIconsAt,
   sampleActor,
   sampleIndex,
@@ -548,6 +549,21 @@ describe('Buff and crowd control icons', () => {
     expect(
       playerIconsAt(m, 0, 12_000, { statuses: false, arena: true }),
     ).toEqual([]);
+  });
+
+  it('count down 30s for Guard, reset by a knockout', () => {
+    const m = load(
+      on(12_000, 3054, 4),
+      off(13_000, 3054),
+      on(42_000, 3054, 4),
+      { t: 50_000, k: 'd', s: 0, g: 1 },
+      on(60_000, 3054, 4),
+    );
+    expect(
+      [11_999, 12_000, 41_900, 42_000, 49_999, 50_000, 60_000, 90_000].map(
+        (t) => guardCooldownAt(m, 0, t),
+      ),
+    ).toEqual([0, 30, 1, 30, 22, 0, 30, 0]);
   });
 
   it('stay for the whole of a countdown that starts late', () => {
