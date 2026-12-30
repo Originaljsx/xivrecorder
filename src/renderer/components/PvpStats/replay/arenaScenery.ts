@@ -197,12 +197,15 @@ const CRYSTAL_PX = 30;
 /** Pickups, since there can be many at once. */
 const SMALL = ['gold', 'bomborb', 'swiftorb'];
 const SMALL_PX = 28;
+const FEATHER_PX = 38;
 /** Never bigger than their model. */
 const NEVER_BIGGER = ['seraph', 'bishop'];
 export const thingScale = (thing: Thing, zoom: number) => {
   if (NEVER_BIGGER.includes(thing.name)) return 1;
   if (thing.name === 'crystal')
     return Math.max(CRYSTAL_SCALE, CRYSTAL_PX / thing.size / zoom);
+  if (thing.name === 'feather')
+    return Math.max(1, FEATHER_PX / thing.size / zoom);
   const least = SMALL.includes(thing.name) ? SMALL_PX : THING_PX;
   return Math.max(1, least / thing.size / zoom);
 };
@@ -240,6 +243,28 @@ const thingPicture = (object: THREE.Object3D, span: number) => {
   return canvas;
 };
 
+/** Makes the parts named "face" always turn to the camera, like in the game. */
+const faceCamera = (model: THREE.Object3D) => {
+  const faces: [THREE.Mesh, THREE.Sprite][] = [];
+  model.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const { name, map } = mesh.material as THREE.MeshBasicMaterial;
+    if (name !== 'face') return;
+    const box = new THREE.Box3().setFromObject(mesh);
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map, depthWrite: false }),
+    );
+    box.getCenter(sprite.position);
+    sprite.scale.setScalar(box.max.x - box.min.x);
+    faces.push([mesh, sprite]);
+  });
+  faces.forEach(([mesh, sprite]) => {
+    mesh.removeFromParent();
+    model.add(sprite);
+  });
+};
+
 const loadedThings = new Map<string, Promise<Thing | null>>();
 
 const loadThing = (name: string) => {
@@ -266,6 +291,7 @@ const loadThing = (name: string) => {
               name === 'crystal' ? CRYSTAL_GLOW : GLOW,
             );
           });
+          faceCamera(object);
           const box = new THREE.Box3().setFromObject(object);
           const { x, y, z } = box.getSize(new THREE.Vector3());
           const span =

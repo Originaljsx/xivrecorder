@@ -634,6 +634,66 @@ describe('Mini from the onmyoji', () => {
   });
 });
 
+describe('Blackfeather Boost', () => {
+  it('lasts 30s, or until a knockout', () => {
+    const boost = (t: number) =>
+      ({ t, k: 's', s: 0, id: 2995, n: '', d: 30, g: -1 }) as const;
+    const m = buildModel({
+      ...replay,
+      events: [boost(5_000), boost(36_000), { t: 38_000, k: 'd', s: 0, g: -1 }],
+    } as CCReplay);
+    const on = [4_999, 5_000, 34_999, 35_000, 36_000, 37_999, 38_000];
+    expect(on.map((t) => secondsLeft(m, 'Blackfeather Boost', t))).toEqual([
+      undefined,
+      30,
+      1,
+      undefined,
+      30,
+      28,
+      undefined,
+    ]);
+  });
+});
+
+describe('Orb buffs', () => {
+  const on = (t: number, id: number, d: number) =>
+    ({ t, k: 's', s: 0, id, n: '', d, g: -1 }) as const;
+  const icons = (events: object[], t: number) =>
+    playerIconsAt(
+      buildModel({ ...replay, events } as CCReplay),
+      0,
+      t,
+      shown,
+    ).map((i) => [i.name, i.icon, i.left]);
+
+  it('shows Swift Sprint for 5s', () => {
+    const events = [on(5_000, 4385, 5)];
+    expect(icons(events, 6_000)).toEqual([['Swift Sprint', 214980, 4]]);
+    expect(icons(events, 10_000)).toEqual([]);
+  });
+
+  it('adds a stack of Hardcore for each orb', () => {
+    const events = [
+      on(5_000, 2994, 30),
+      on(10_000, 2994, 30),
+      // Logged again without another orb.
+      on(20_000, 2994, 20),
+      on(25_000, 2994, 30),
+      { t: 30_000, k: 'r', s: 0, id: 2994 },
+      on(31_000, 2994, 30),
+    ];
+    const at = (t: number) => icons(events, t)[0]?.slice(1);
+    expect([5_000, 10_000, 20_000, 25_000, 30_000, 31_000].map(at)).toEqual([
+      [217670, 30],
+      [217671, 30],
+      [217671, 20],
+      [217672, 30],
+      undefined,
+      [217670, 30],
+    ]);
+  });
+});
+
 describe('Standard-issue Elixir', () => {
   it('is on from the start of the cast until it is cancelled or done', () => {
     const cast = (t: number, id = 29055) =>

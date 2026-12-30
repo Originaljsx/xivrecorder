@@ -1060,6 +1060,29 @@ export const guardCooldownAt = (
 /** Mini. 15s, or until death. */
 const MINI = 3518;
 const MINI_ICON = 215581;
+/** From the feather. 30s, or until death. */
+const BLACKFEATHER_BOOST = 2995;
+const BLACKFEATHER_ICON = 214981;
+/** From the green orbs on Cloud Nine. */
+const SWIFT_SPRINT = 4385;
+const SWIFT_SPRINT_ICON = 214980;
+/** From the bomb orbs on Volcanic Heart. */
+const HARDCORE = 2994;
+/** With one stack. Each one after has the next icon. */
+const HARDCORE_ICON = 217670;
+const HARDCORE_STACKS = 10;
+/** Each orb starts it over with one more stack. The log can repeat one. */
+export const hardcoreStacks = (spans: Span[], t: number) => {
+  let stacks = 0;
+  let last: Span | undefined;
+  spans.forEach((s) => {
+    if (s.id !== HARDCORE || s.from > t) return;
+    if (!last || last.to < s.from) stacks = 1;
+    else if (s.until! > last.until! + 500) stacks += 1;
+    last = s;
+  });
+  return Math.min(stacks, HARDCORE_STACKS);
+};
 
 const ELIXIR = 29055;
 export const ELIXIR_ICON = 9582;
@@ -1099,6 +1122,34 @@ export const playerIconsAt = (
       icon: MINI_ICON,
       tip: 'Shrunk to a fraction of your normal size. Damage dealt and movement speed are reduced, while damage taken is increased.',
       left: left(mini.until!),
+    });
+  }
+  const boost = show.arena && on.find((s) => s.id === BLACKFEATHER_BOOST);
+  if (boost) {
+    icons.push({
+      name: 'Blackfeather Boost',
+      icon: BLACKFEATHER_ICON,
+      tip: 'Movement speed is increased while weaponskill and spell cast and recast time are reduced.',
+      left: left(boost.until!),
+    });
+  }
+  const sprint = show.arena && on.find((s) => s.id === SWIFT_SPRINT);
+  if (sprint) {
+    icons.push({
+      name: 'Swift Sprint',
+      icon: SWIFT_SPRINT_ICON,
+      tip: 'Movement speed is increased.',
+      left: left(sprint.until!),
+    });
+  }
+  const hardcore = show.arena && on.find((s) => s.id === HARDCORE);
+  if (hardcore) {
+    const stacks = hardcoreStacks(model.statuses[actor], t);
+    icons.push({
+      name: 'Hardcore',
+      icon: HARDCORE_ICON + stacks - 1,
+      tip: 'Damage dealt is increased by 5% a stack, up to 10 stacks.',
+      left: left(hardcore.until!),
     });
   }
   const elixir = spansAt(model.casts[actor], t).find((s) => s.id === ELIXIR);
