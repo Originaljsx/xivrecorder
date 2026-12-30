@@ -380,7 +380,7 @@ describe('arena markers', () => {
     expect(m.markers?.[1].path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
     expect(m.heatWaves).toEqual([45_000]);
     expect(m.creatures).toEqual([
-      { kind: 'Sabotender', x: 52, y: 8, start: 38_000, end: 44_700 },
+      { kind: 'Sabotender', x: 52, y: 8, start: 40_000, end: 44_700 },
     ]);
   });
 
@@ -413,7 +413,7 @@ describe('arena markers', () => {
     ]);
   });
 
-  it("joins the antlion's two casts into one visit", () => {
+  it('shows the antlion only for Devour', () => {
     const m = buildModel(replay, undefined, undefined, {
       markers: [
         { ...at, kind: 'Cast', id: 35751, start: 1_100_000, end: 1_106_700 },
@@ -421,7 +421,7 @@ describe('arena markers', () => {
       ],
     });
     expect(m.creatures).toEqual([
-      { kind: 'Antlion', x: -52, y: -8, start: 98_000, end: 106_700 },
+      { kind: 'Antlion', x: -52, y: -8, start: 104_700, end: 106_700 },
     ]);
   });
 

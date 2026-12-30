@@ -371,7 +371,6 @@ export const nameCasts = (markers: Marker[]): Marker[] =>
   });
 
 const CREATURES = ['Antlion', 'Sabotender', 'Acutender'];
-const CREATURE_BEFORE_MS = 2000;
 
 export type Creature = {
   kind: string;
@@ -381,30 +380,28 @@ export type Creature = {
   end: number;
 };
 
-/** These NPCs are always there, so only show them around their casts. */
-export const creaturesOf = (markers: Marker[]): Creature[] => {
-  const found: Creature[] = [];
-  markers.forEach((m) => {
-    if (m.kind !== 'Cast' || !m.by || !CREATURES.includes(m.by)) return;
-    const start = m.start - CREATURE_BEFORE_MS;
-    const { end } = m;
-    // The antlion casts twice at once.
-    const same = found.find(
-      (c) =>
-        c.kind === m.by &&
-        Math.hypot(c.x - m.x, c.y - m.y) < 2 &&
-        start <= c.end &&
-        end >= c.start,
-    );
-    if (same) {
-      same.start = Math.min(same.start, start);
-      same.end = Math.max(same.end, end);
-    } else {
-      found.push({ kind: m.by, x: m.x, y: m.y, start, end });
-    }
-  });
-  return found;
-};
+/** Landslip and Devour start at once, and Devour lands this much later. */
+const DEVOUR_MS = 2000;
+
+/**
+ * These NPCs are always there, so only show them during their casts. The antlion
+ * only shows from when Landslip has landed until Devour does.
+ */
+export const creaturesOf = (markers: Marker[]): Creature[] =>
+  markers.flatMap((m) =>
+    m.kind === 'Cast' &&
+    m.by &&
+    CREATURES.includes(m.by) &&
+    m.label !== 'Landslip'
+      ? {
+          kind: m.by,
+          x: m.x,
+          y: m.y,
+          start: m.label === 'Devour' ? m.end - DEVOUR_MS : m.start,
+          end: m.end,
+        }
+      : [],
+  );
 
 const takerOf = (name: string, actors: ActorInfo[]) => ({
   name,
