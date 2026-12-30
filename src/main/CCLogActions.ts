@@ -6,8 +6,9 @@
  *
  * Mitigation: the log has the damage after reductions, so unmitigated damage is
  * D / ((1 - r1)(1 - r2)...). The difference is split between the statuses by
- * log weight and credited to whoever applied them. Hits nullified by Mesotes
- * have no damage, so they use the typical amount (typicalDamage.ts).
+ * log weight and credited to whoever applied them. Hits nullified by Mesotes or
+ * Hallowed Ground have no damage, so they use the typical amount
+ * (typicalDamage.ts).
  *
  * Amplification: the same with D / ((1 + b1)(1 + b2)...), skipping the
  * attacker's own.
@@ -102,10 +103,14 @@ export const AMPLIFICATION: Readonly<Record<number, Amplification>> = {
   2022: { b: 0.1, onAttacker: true }, // Saber Dance
 };
 
-/** Invulnerabilities. Mesotes only works against enemies without Lype. */
-export const NULLIFYING: ReadonlySet<number> = new Set([
+/**
+ * Invulnerabilities. Mesotes only works against enemies without Lype, so
+ * Hallowed Ground gets the credit if both are up.
+ */
+export const NULLIFYING: readonly number[] = [
+  1302, // Hallowed Ground
   3119, // Mesotes
-]);
+];
 
 export enum KeyActionKind {
   Defensive = 0,
@@ -483,12 +488,9 @@ export default class ActionTracker {
     if (typical <= 0) return;
     const on = this.live(target, t);
     if (!on) return;
-    for (const [status, s] of on) {
-      if (NULLIFYING.has(status)) {
-        this.credit([{ src: s.src, status, amount: typical }]);
-        return;
-      }
-    }
+    const status = NULLIFYING.find((id) => on.has(id));
+    if (status === undefined) return;
+    this.credit([{ src: on.get(status)!.src, status, amount: typical }]);
   }
 
   /** Credits the last Shield Smite or Chain Stratagem that landed. */
@@ -720,7 +722,7 @@ export default class ActionTracker {
         if (
           !MITIGATION[status] &&
           !AMPLIFICATION[status] &&
-          !NULLIFYING.has(status)
+          !NULLIFYING.includes(status)
         ) {
           break;
         }

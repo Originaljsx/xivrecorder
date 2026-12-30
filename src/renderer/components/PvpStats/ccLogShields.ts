@@ -23,8 +23,8 @@ export const MITIGATION_NOTE =
   'anyone: their own Guard or Chiten, a Phalanx on the party, a Horrid ' +
   'Roar on an enemy. It is worked out per hit from the damage that got ' +
   'through and the reductions in play, from your IINACT log. Direct hits ' +
-  'only, not damage over time. Hits that Mesotes nullified count as what ' +
-  'that action usually does.';
+  'only, not damage over time. Hits that Mesotes or Hallowed Ground ' +
+  'nullified count as what that action usually does.';
 
 /** Same text as in the plugin. */
 export const COLUMN_TIPS = {
@@ -39,8 +39,8 @@ export const COLUMN_TIPS = {
     "Damage prevented by the player's damage reductions, such as Guard, " +
     'Chiten, Phalanx on the party or Horrid Roar on an enemy.\n\nCalculated ' +
     'per hit from the damage that got through. Hits nullified by Mesotes ' +
-    "count as that action's usual damage. Direct hits only, no damage over " +
-    'time.',
+    "or Hallowed Ground count as that action's usual damage. Direct hits " +
+    'only, no damage over time.',
 };
 
 export const MITIGATION_GUARD_NOTE =

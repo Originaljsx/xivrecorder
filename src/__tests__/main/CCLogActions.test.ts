@@ -197,6 +197,16 @@ describe('ActionTracker mitigation', () => {
     });
   });
 
+  it('counts hits Hallowed Ground nullified, also inside Mesotes', () => {
+    const t = tracker();
+    t.add(gain(3119, 'Mesotes', A, B), S + 500);
+    t.add(gain(1302, 'Hallowed Ground', B, B), S + 1000);
+    t.add(action(C, B, 29259, ['750103', '0']), S + 2000);
+    const m = t.mitigated();
+    expect(m['Bob Bb'].by).toEqual({ 'Hallowed Ground': 10000 });
+    expect(m['Alice Aa']).toBeUndefined();
+  });
+
   it('falls back on what an unlisted action did earlier in the match', () => {
     const t = tracker();
     t.add(action(C, B, 99999, dmg(4000)), S + 500);
