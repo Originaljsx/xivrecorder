@@ -48,8 +48,10 @@ var placements = new List<(string Path, Matrix4x4 World)>();
 
 Matrix4x4 ToMatrix(Lumina.Data.Parsing.Common.Transformation t) =>
     Matrix4x4.CreateScale(t.Scale.X, t.Scale.Y, t.Scale.Z)
-    * Matrix4x4.CreateFromQuaternion(
-        Quaternion.CreateFromYawPitchRoll(t.Rotation.Y, t.Rotation.X, t.Rotation.Z))
+    // The game turns around x, then y, then z.
+    * Matrix4x4.CreateRotationX(t.Rotation.X)
+    * Matrix4x4.CreateRotationY(t.Rotation.Y)
+    * Matrix4x4.CreateRotationZ(t.Rotation.Z)
     * Matrix4x4.CreateTranslation(t.Translation.X, t.Translation.Y, t.Translation.Z);
 
 void Walk(IEnumerable<LayerCommon.InstanceObject> objects, Matrix4x4 parent, int depth)
