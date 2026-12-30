@@ -27,6 +27,7 @@ import {
   playerIconsAt,
   sampleActor,
   spansAt,
+  limitModel,
   MODEL_KINDS,
 } from './replayModel';
 import {
@@ -414,6 +415,7 @@ const ReplayPlayer = ({
         .map((m) => m.kind)
         .filter((kind) => MODEL_KINDS.includes(kind)),
       ...(model.heatWaves?.length ? ['geyser'] : []),
+      ...model.limitCircles.flatMap((c) => limitModel(c) ?? []),
     ];
     return ['crystal', ...new Set(kinds.map((k) => k.toLowerCase()))];
   }, [model]);
@@ -493,12 +495,26 @@ const ReplayPlayer = ({
           onChange={setOption('effects')}
           label="Actions"
         />
-        {Boolean(
-          model.markers?.length ||
-            model.heatWaves?.length ||
-            model.limitCircles.length,
-        ) && (
-          <Hover tip="The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures, and the circles of Mesotes, Advent of Chocobastion, Seraph, Bishop Autoturret, Doton and Salted Earth. A number is the seconds until it goes off.">
+        {model.limitCircles.some((c) => c.lb) && (
+          <Hover tip="The circles of Mesotes and Advent of Chocobastion, with the seconds left.">
+            <ImCheckbox
+              checked={options.lbs ?? true}
+              onChange={setOption('lbs')}
+              label="LBs"
+            />
+          </Hover>
+        )}
+        {model.limitCircles.some((c) => !c.lb) && (
+          <Hover tip="The circles of Seraph, Bishop Autoturret, Doton and Salted Earth, with the seconds left.">
+            <ImCheckbox
+              checked={options.abilities ?? true}
+              onChange={setOption('abilities')}
+              label="Abilities"
+            />
+          </Hover>
+        )}
+        {Boolean(model.markers?.length || model.heatWaves?.length) && (
+          <Hover tip="The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.">
             <ImCheckbox
               checked={options.arena ?? true}
               onChange={setOption('arena')}
@@ -506,7 +522,7 @@ const ReplayPlayer = ({
             />
           </Hover>
         )}
-        <Hover tip="Guard, Chiten, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.">
+        <Hover tip="Guard, Chiten, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.">
           <ImCheckbox
             checked={options.statuses ?? true}
             onChange={setOption('statuses')}

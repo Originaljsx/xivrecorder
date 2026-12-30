@@ -60,6 +60,7 @@ export const replayModels = [
   'swiftorb',
   'gold',
   'geyser',
+  'chocobastion',
 ];
 
 /** Set of all CC territory IDs for fast lookup. */

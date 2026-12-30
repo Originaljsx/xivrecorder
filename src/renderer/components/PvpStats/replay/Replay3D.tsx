@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ImButton, Tooltip } from '../imgui';
 import {
+  circleShown,
   ActorState,
   BOMB_FUSE_MS,
   BOMB_IMPACT_MS,
@@ -29,6 +30,7 @@ import {
   hoverSpots,
   kitCooldown,
   limitGaugeAt,
+  limitModel,
   markerHeading,
   markerPosition,
   newActorState,
@@ -609,7 +611,10 @@ const Replay3D = (props: ViewProps) => {
       );
       group.visible = false;
       scene.add(group);
-      return { c, mark, group };
+      const cake = new THREE.Group();
+      cake.position.set(c.x, heightAt(terrain, c.x, c.y), c.y);
+      group.add(cake);
+      return { c, mark, group, cake };
     });
     const creatureMarks = (model.creatures ?? []).map((c) => {
       const mark = makeMark(0x804080, 'ball', 1.3, true);
@@ -1144,12 +1149,14 @@ const Replay3D = (props: ViewProps) => {
         setLabel(mark, c.kind);
         showNpc(mark, c.kind, 0);
       });
-      limitMarks.forEach(({ c, mark, group }) => {
-        const on = showArena && t >= c.start && t < c.end;
+      limitMarks.forEach(({ c, mark, group, cake }) => {
+        const on = circleShown(c, options) && t >= c.start && t < c.end;
         group.visible = on;
         mark.group.visible = on;
         if (on) {
           setLabel(mark, `${c.name} ${Math.ceil((c.end - t) / 1000)}s`);
+          const name = limitModel(c);
+          if (name) showThing(cake, name, 0);
         }
       });
       ranges.forEach(({ m, group }) => {
@@ -1307,6 +1314,8 @@ const Replay3D = (props: ViewProps) => {
       const spot = hoverSpots(model, timeRef.current, {
         arena: options.arena ?? true,
         kits: options.kits ?? true,
+        lbs: options.lbs,
+        abilities: options.abilities,
       })
         .reverse()
         .find((s) => {

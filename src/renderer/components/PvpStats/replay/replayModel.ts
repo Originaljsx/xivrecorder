@@ -554,6 +554,10 @@ export const markerHeading = (m: Marker, t: number) => {
 
 /** Times are ms since t0. */
 export type LimitCircle = {
+  /** Of the action. */
+  id: number;
+  /** Otherwise it's from an ability. */
+  lb: boolean;
   name: string;
   tip: string;
   /** In yalms. */
@@ -635,12 +639,14 @@ const CIRCLES: Record<number, typeof MESOTES_CIRCLE> = {
   [SALTED_EARTH]: SALTED_EARTH_CIRCLE,
 };
 
+const LIMIT_BREAKS = [MESOTES, MESOTES_MOVED, CHOCOBASTION];
+
 const limitCirclesOf = (
   replay: CCReplay,
   actors: ActorInfo[],
   statuses: Span[][],
 ): LimitCircle[] => {
-  const found: (LimitCircle & { id: number; by: number })[] = [];
+  const found: (LimitCircle & { by: number })[] = [];
   const used = new Map<string, number>();
   replay.events.forEach((e) => {
     if (e.k !== 'p') return;
@@ -691,6 +697,7 @@ const limitCirclesOf = (
     if (held.length) end = Math.min(end, Math.max(...held.map((s) => s.to)));
     found.push({
       id: e.id,
+      lb: LIMIT_BREAKS.includes(e.id),
       by: e.s,
       name: info.name,
       tip: info.tip,
@@ -705,6 +712,15 @@ const limitCirclesOf = (
   // Largest first, so small ones stay visible.
   return found.sort((a, b) => b.radius - a.radius);
 };
+
+/** The model of a limit break's circle, if it has one. */
+export const limitModel = (c: LimitCircle) =>
+  c.id === CHOCOBASTION ? 'chocobastion' : undefined;
+
+export const circleShown = (
+  c: LimitCircle,
+  options: { lbs?: boolean; abilities?: boolean },
+) => (c.lb ? options.lbs : options.abilities) ?? true;
 
 export type ReplayModel = {
   replay: CCReplay;
@@ -911,6 +927,18 @@ const STATUS_ICONS: (StatusIcon & { id: number })[] = [
     icon: 214820,
     seconds: 4,
     tip: 'Damage taken is reduced while countering attacks.',
+  },
+  {
+    id: 3119,
+    name: 'Mesotes',
+    icon: 214911,
+    tip: 'Negating all damage from enemies not under the effect of Lype.',
+  },
+  {
+    id: 3120,
+    name: 'Lype',
+    icon: 214912,
+    tip: 'Sustaining damage over time. Can damage enemies with Mesotes.',
   },
   {
     id: 1301,
@@ -1325,14 +1353,14 @@ const TIPS: Record<string, string> = {
 export const hoverSpots = (
   model: ReplayModel,
   t: number,
-  show: { arena: boolean; kits: boolean },
+  show: { arena: boolean; kits: boolean; lbs?: boolean; abilities?: boolean },
 ): HoverSpot[] => {
   const spots: HoverSpot[] = [];
+  model.limitCircles.forEach((c) => {
+    if (!circleShown(c, show) || t < c.start || t >= c.end) return;
+    spots.push({ x: c.x, y: c.y, r: c.radius, text: c.tip });
+  });
   if (show.arena) {
-    model.limitCircles.forEach((c) => {
-      if (t < c.start || t >= c.end) return;
-      spots.push({ x: c.x, y: c.y, r: c.radius, text: c.tip });
-    });
     if (heatWaveAt(model, t) !== undefined) {
       SANDPITS.forEach(([x, y]) =>
         spots.push({

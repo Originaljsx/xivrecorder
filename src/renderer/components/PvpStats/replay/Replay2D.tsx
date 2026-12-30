@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ImButton, Tooltip } from '../imgui';
 import {
+  circleShown,
   ActorState,
   BOMB_FUSE_MS,
   BOMB_IMPACT_MS,
@@ -24,6 +25,7 @@ import {
   hoverSpots,
   kitCooldown,
   limitGaugeAt,
+  limitModel,
   newActorState,
   onSpot,
   playerIconsAt,
@@ -193,25 +195,46 @@ const Replay2D = (props: ViewProps) => {
         ctx.stroke();
       }
 
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = (
+        x: number,
+        y: number,
+        text: string,
+        color = '#ffffff',
+        font = 'bold 10px "Segoe UI", Tahoma, sans-serif',
+      ) => {
+        ctx.font = font;
+        ctx.fillStyle = '#000000';
+        ctx.fillText(text, x + 1, y + 1.5);
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y + 0.5);
+      };
+      // Ground circles, below everything else.
+      model.limitCircles.forEach((c) => {
+        if (!circleShown(c, options) || t < c.start || t >= c.end) return;
+        const r = v.zoom * c.radius;
+        ctx.beginPath();
+        ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = c.color;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = c.color;
+        ctx.stroke();
+        const name = limitModel(c);
+        if (name) drawThing(name, c.x, c.y, 0);
+        label(
+          sx(c.x),
+          sy(c.y) - r - 9,
+          `${c.name} ${Math.ceil((c.end - t) / 1000)}s`,
+        );
+      });
       // Arena events
       if (options.arena ?? true) {
         const small = Math.min(9, Math.max(5, v.zoom * 0.8));
         const big = Math.min(13, Math.max(8, v.zoom * 1.2));
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const label = (
-          x: number,
-          y: number,
-          text: string,
-          color = '#ffffff',
-          font = 'bold 10px "Segoe UI", Tahoma, sans-serif',
-        ) => {
-          ctx.font = font;
-          ctx.fillStyle = '#000000';
-          ctx.fillText(text, x + 1, y + 1.5);
-          ctx.fillStyle = color;
-          ctx.fillText(text, x, y + 0.5);
-        };
         const dot = (x: number, y: number, r: number, fill: string) => {
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -221,25 +244,6 @@ const Replay2D = (props: ViewProps) => {
           ctx.strokeStyle = '#000000';
           ctx.stroke();
         };
-        // Ground circles, below everything else.
-        model.limitCircles.forEach((c) => {
-          if (t < c.start || t >= c.end) return;
-          const r = v.zoom * c.radius;
-          ctx.beginPath();
-          ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
-          ctx.globalAlpha = 0.28;
-          ctx.fillStyle = c.color;
-          ctx.fill();
-          ctx.globalAlpha = 1;
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = c.color;
-          ctx.stroke();
-          label(
-            sx(c.x),
-            sy(c.y) - r - 9,
-            `${c.name} ${Math.ceil((c.end - t) / 1000)}s`,
-          );
-        });
         // Geysers in the middle of the sandpits. Healing circles are separate
         // markers.
         if (heatWaveAt(model, t) !== undefined) {
@@ -790,6 +794,8 @@ const Replay2D = (props: ViewProps) => {
             const spot = hoverSpots(model, timeRef.current, {
               arena: options.arena ?? true,
               kits: options.kits ?? true,
+              lbs: options.lbs,
+              abilities: options.abilities,
             })
               .reverse()
               .find((s) => onSpot(s, s.x - wx, s.y - wy, 14 / v.zoom));

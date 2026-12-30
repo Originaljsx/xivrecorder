@@ -587,6 +587,21 @@ describe('Buff and crowd control icons', () => {
     expect(icons(m, 13_005)).toEqual([["Warden's Grace", 5]]);
   });
 
+  it('show both Mesotes and Lype on a sage in the circle of the other', () => {
+    const m = load(
+      on(12_000, 3119, 5),
+      on(13_000, 3120, 5),
+      off(17_000, 3119),
+      off(18_000, 3120),
+    );
+    expect(icons(m, 12_500)).toEqual([['Mesotes', 5]]);
+    expect(icons(m, 13_500)).toEqual([
+      ['Mesotes', 4],
+      ['Lype', 5],
+    ]);
+    expect(icons(m, 17_500)).toEqual([['Lype', 1]]);
+  });
+
   it('do not come back after a knockout', () => {
     const m = load(
       on(12_000, 1344, 3),
@@ -669,6 +684,20 @@ describe('limit break circles', () => {
     expect(circles(put(20_000, 39215, 48, 51, 2140))).toEqual([
       ['Chocobastion', 8, 48, 51, 20_000, 35_100],
     ]);
+  });
+
+  test('limit breaks and abilities can be hidden separately', () => {
+    const m = buildModel({
+      ...replay,
+      events: [...put(20_000, 39215, 48, 51), ...put(20_000, 29237, 48, 51)],
+    });
+    const texts = (lbs: boolean, abilities: boolean) =>
+      hoverSpots(m, 21_000, { arena: true, kits: false, lbs, abilities }).map(
+        (s) => s.text.split(':')[0],
+      );
+    expect(texts(true, false)).toEqual(['Chocobastion']);
+    expect(texts(false, true)).toEqual(['Seraph']);
+    expect(texts(false, false)).toEqual([]);
   });
 
   test('Seraph stays for 20s from the cast, or until her scholar is out', () => {

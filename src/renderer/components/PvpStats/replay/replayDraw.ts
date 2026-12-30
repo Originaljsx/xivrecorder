@@ -15,6 +15,9 @@ export type ViewOptions = {
   follow: boolean;
   kits?: boolean;
   arena?: boolean;
+  /** The circles of limit breaks, and of other abilities. */
+  lbs?: boolean;
+  abilities?: boolean;
   statuses?: boolean;
 };
 
