@@ -336,21 +336,45 @@ export const isGuarding = ({ statuses }: Actor, t: number) =>
   spansAt(statuses, t).some(({ id }) => id === GUARD || id === HALVED_GUARD);
 
 export const GUARD_ACTION_ICON = 9581;
-const GUARD_COOLDOWN_MS = 30_000;
+export const GUARDIAN_ACTION_ICON = 9584;
+const GUARDIAN = 29066;
+/** Guard and Guardian have the same cooldown. A knockout resets both. */
+const COOLDOWN_MS = 30_000;
 
-/** Whole seconds until Guard is up, 0 if it is. A knockout resets it. */
-export const guardCooldownAt = (
+/** Whole seconds until it's up, 0 if it is. */
+const cooldownAt = (
   { deaths }: ReplayModel,
-  { index, statuses }: Actor,
+  { index }: Actor,
+  used: number | undefined,
   t: number,
 ) => {
-  const last = statuses.findLast((s) => s.id === GUARD && s.from <= t);
-  const left = last ? last.from + GUARD_COOLDOWN_MS - t : 0;
-  const isReset = deaths.some(
-    (d) => d.s === index && last && d.t > last.from && d.t <= t,
-  );
-  return left <= 0 || isReset ? 0 : wholeSeconds(left);
+  if (used === undefined || t >= used + COOLDOWN_MS) return 0;
+  const isReset = deaths.some((d) => d.s === index && d.t > used && d.t <= t);
+  return isReset ? 0 : wholeSeconds(used + COOLDOWN_MS - t);
 };
+
+export const guardCooldownAt = (model: ReplayModel, actor: Actor, t: number) =>
+  cooldownAt(
+    model,
+    actor,
+    actor.statuses.findLast((s) => s.id === GUARD && s.from <= t)?.from,
+    t,
+  );
+
+/** Undefined for other jobs, and for older caches without uses. */
+export const guardianCooldownAt = (
+  model: ReplayModel,
+  actor: Actor,
+  t: number,
+) =>
+  actor.job === 'PLD' && actor.uses.length > 0
+    ? cooldownAt(
+        model,
+        actor,
+        actor.uses.findLast((u) => u.id === GUARDIAN && u.t <= t)?.t,
+        t,
+      )
+    : undefined;
 
 /** In the order the game numbers them. */
 export const SIGN_ICONS = [

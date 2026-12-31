@@ -11,7 +11,13 @@ import {
   limitGaugeColor,
   shortNumber,
 } from './draw';
-import { GUARD_ACTION_ICON, guardCooldownAt, playerIconsAt } from './icons';
+import {
+  GUARDIAN_ACTION_ICON,
+  GUARD_ACTION_ICON,
+  guardCooldownAt,
+  guardianCooldownAt,
+  playerIconsAt,
+} from './icons';
 import type { Actor, ReplayModel } from './model';
 import type { ViewOptions } from './options';
 import { stateAt, type ActorState } from './track';
@@ -88,10 +94,34 @@ const Icon = ({
   </Hover>
 );
 
-const guardText = (life: ActorState['life'], cooldown: number) => {
+const cooldownText = (life: ActorState['life'], left: number) => {
   if (life === 'left') return 'left the match';
   if (life === 'dead') return 'knocked out';
-  return cooldown ? `${cooldown}s left` : 'ready';
+  return left ? `${left}s left` : 'ready';
+};
+
+const CooldownIcon = ({
+  skill,
+  icon,
+  left,
+  life,
+}: {
+  skill: string;
+  icon: number;
+  left: number;
+  life: ActorState['life'];
+}) => {
+  const shown = life === 'alive' ? left : 0;
+  return (
+    <Icon
+      name={`${skill} cooldown`}
+      icon={icon}
+      left={shown}
+      state={cooldownText(life, shown)}
+      tip={`${skill} can be used every 30s. A knockout resets it.`}
+      isDim={life !== 'alive' || shown > 0}
+    />
+  );
 };
 
 const HP_TEXT = {
@@ -123,7 +153,7 @@ const Player = ({
   const icons = isAlive
     ? playerIconsAt(actor, t, { ...options, amps: false })
     : [];
-  const guard = isAlive ? guardCooldownAt(model, actor, t) : 0;
+  const guardian = guardianCooldownAt(model, actor, t);
   return (
     <div
       className="im-row-hover mb-px flex cursor-pointer items-center gap-[5px] px-1 py-0.5"
@@ -150,13 +180,19 @@ const Player = ({
               ))}
             </span>
           )}
-          <Icon
-            name="Guard cooldown"
+          {guardian !== undefined && (
+            <CooldownIcon
+              skill="Guardian"
+              icon={GUARDIAN_ACTION_ICON}
+              left={guardian}
+              life={life}
+            />
+          )}
+          <CooldownIcon
+            skill="Guard"
             icon={GUARD_ACTION_ICON}
-            left={guard}
-            state={guardText(life, guard)}
-            tip="Guard can be used every 30s. A knockout resets it."
-            isDim={!isAlive || guard > 0}
+            left={guardCooldownAt(model, actor, t)}
+            life={life}
           />
           <span className="min-w-[37px] text-right tabular-nums">
             {HP_TEXT[life](state)}

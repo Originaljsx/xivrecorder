@@ -8,6 +8,7 @@ import {
 import {
   SIGN_ICONS,
   guardCooldownAt,
+  guardianCooldownAt,
   lastUseIcon,
   playerIconsAt,
 } from 'renderer/replay/icons';
@@ -612,6 +613,30 @@ describe('Buff and crowd control icons', () => {
         (t) => guardCooldownAt(m, get(m.actors, 0), t),
       ),
     ).toEqual([0, 30, 1, 30, 22, 0, 30, 0]);
+  });
+
+  it('count down 30s for Guardian, only for paladins', () => {
+    const use = (t: number, u?: true) => ({
+      t,
+      k: 'a',
+      s: 0,
+      id: 29066,
+      n: '',
+      g: [],
+      u,
+    });
+    const m = load(
+      use(12_000, true),
+      use(12_760),
+      { t: 20_000, k: 'd', s: 0, g: 1 },
+      use(30_000, true),
+    );
+    const a = get(m.actors, 0);
+    const at = (t: number) => guardianCooldownAt(m, { ...a, job: 'PLD' }, t);
+    expect(
+      [11_999, 12_000, 13_000, 20_000, 30_000, 59_999, 60_000].map(at),
+    ).toEqual([0, 30, 29, 0, 30, 1, 0]);
+    expect(guardianCooldownAt(m, a, 13_000)).toBeUndefined();
   });
 
   it('stay for the whole of a countdown that starts late', () => {
