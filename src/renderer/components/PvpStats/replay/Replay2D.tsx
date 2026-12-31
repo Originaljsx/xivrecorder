@@ -27,6 +27,7 @@ import {
   limitGaugeAt,
   FILLS_CIRCLE,
   limitModel,
+  limitUsesAt,
   newActorState,
   onSpot,
   playerIconsAt,
@@ -58,6 +59,7 @@ import {
   shortNumber,
 } from './replayDraw';
 import { thingScale } from './arenaScenery';
+import { EFFECT_YALMS, effectPainter } from './effect';
 
 const BG = '#101114';
 const FONT = '11px "Segoe UI", Tahoma, sans-serif';
@@ -97,6 +99,7 @@ const Replay2D = (props: ViewProps) => {
     const ctx = canvas.getContext('2d')!;
     const states: ActorState[] = [];
     const tmp = { x: 0, y: 0, z: 0, h: 0 };
+    const effects = effectPainter();
     let raf = 0;
     const noop = () => {};
 
@@ -232,6 +235,23 @@ const Replay2D = (props: ViewProps) => {
         }
         if (!fills) drawThing(name, c.x, c.y, 0);
       });
+      const uses = limitUsesAt(model, t, options);
+      uses.forEach(({ use, x, y, range }) => {
+        const thing = things?.get(use.model);
+        const drawn =
+          thing && effects.draw(thing.object, (t - use.start) / 1000);
+        if (drawn) {
+          const size = EFFECT_YALMS * v.zoom;
+          ctx.drawImage(drawn, sx(x) - size / 2, sy(y) - size / 2, size, size);
+        } else if (range) {
+          ctx.beginPath();
+          ctx.arc(sx(x), sy(y), v.zoom * range.radius, 0, Math.PI * 2);
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = use.color;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      });
       circles.forEach((c) => {
         const r = v.zoom * c.radius;
         ctx.beginPath();
@@ -251,6 +271,16 @@ const Replay2D = (props: ViewProps) => {
           sy(c.y) - r - 9,
           `${c.name} ${Math.ceil((c.end - t) / 1000)}s`,
         );
+      });
+      uses.forEach(({ use, x, y, range }) => {
+        if (!range) return;
+        const r = v.zoom * range.radius;
+        ctx.beginPath();
+        ctx.arc(sx(x), sy(y), r, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = use.color;
+        ctx.stroke();
+        label(sx(x), sy(y) - r - 9, use.name);
       });
       /** Drawn over the arena events and kits. */
       const onTop: (() => void)[] = [];
@@ -787,7 +817,10 @@ const Replay2D = (props: ViewProps) => {
       ctx.globalAlpha = 1;
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      effects.dispose();
+    };
   }, []);
 
   const local = (e: React.MouseEvent | WheelEvent) => {

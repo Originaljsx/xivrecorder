@@ -26,6 +26,7 @@ import {
   spansAt,
   limitModel,
   lastUseIcon,
+  limitUsesAt,
 } from '../../renderer/components/PvpStats/replay/replayModel';
 
 const replay: CCReplay = {
@@ -762,6 +763,41 @@ describe('Standard-issue Elixir', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('limit break animations', () => {
+  // Logged again when it hits.
+  const use = (t: number, id: number): CCReplay['events'] =>
+    [t, t + 2140].map((at) => ({ t: at, k: 'a', s: 1, id, n: '', g: [] }));
+  const events = [
+    ...use(10_000, 29432),
+    ...use(40_000, 29497),
+    ...use(44_000, 29498),
+    // The second hit of Sky Shatter has no animation.
+    ...use(45_200, 29499),
+  ];
+  const model = buildModel({ ...replay, events });
+
+  test('play once for each use', () => {
+    expect(model.limitUses.map((u) => [u.model, u.start])).toEqual([
+      ['contradance', 10_000],
+      ['skyhigh', 40_000],
+      ['skyshatter', 44_000],
+    ]);
+  });
+
+  test('are hidden with LBs off, and a knockout ends the dance', () => {
+    const at = (t: number, options = {}, m = model) =>
+      limitUsesAt(m, t, options).map((u) => [u.use.model, Boolean(u.range)]);
+    expect(at(11_000)).toEqual([['contradance', true]]);
+    expect(at(12_500)).toEqual([['contradance', false]]);
+    expect(at(13_600)).toEqual([]);
+    expect(at(11_000, { lbs: false })).toEqual([]);
+    const death = { t: 11_500, k: 'd', s: 0, g: 1 } as const;
+    const ended = buildModel({ ...replay, events: [...events, death] });
+    expect(at(11_400, {}, ended)).toEqual([['contradance', true]]);
+    expect(at(12_000, {}, ended)).toEqual([]);
   });
 });
 

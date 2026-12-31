@@ -32,6 +32,7 @@ import {
   limitGaugeAt,
   FILLS_CIRCLE,
   limitModel,
+  limitUsesAt,
   markerHeading,
   markerPosition,
   newActorState,
@@ -45,6 +46,7 @@ import {
   tornadoTurn,
 } from './replayModel';
 import { addLights, thingScale } from './arenaScenery';
+import { poseEffect, prepareEffect } from './effect';
 import {
   CRYSTAL,
   DAMAGE,
@@ -635,6 +637,34 @@ const Replay3D = (props: ViewProps) => {
       group.add(thing);
       return { c, mark, group, fill, thing };
     });
+    const limitUseMarks = new Map(
+      model.limitUses.map((use) => {
+        const color = new THREE.Color(use.color).getHex();
+        const mark = makeMark(color, 'ring', 0.5, true, 1.4);
+        mark.mat.visible = false;
+        const radius = use.range?.radius ?? 1;
+        const [fill, edge] = [flatMat(color, 0.28), flatMat(color, 0.95)];
+        const range = new THREE.Group();
+        const disc = new THREE.Mesh(discGeo, fill);
+        disc.scale.setScalar(radius);
+        const ring = new THREE.Mesh(
+          own(new THREE.RingGeometry(radius - 0.25, radius, 96)),
+          edge,
+        );
+        range.rotation.x = -Math.PI / 2;
+        range.position.y = 0.3;
+        // It moves, so it can't follow the ground like the others.
+        [fill, edge].forEach((mat) => {
+          mat.depthTest = false;
+        });
+        ring.renderOrder = 9;
+        range.add(disc, ring);
+        mark.group.add(range);
+        return [use, { mark, range, disc }] as const;
+      }),
+    );
+    /** Copies of the animations, by use. */
+    const playing = new Map<THREE.Group, THREE.Object3D>();
     const creatureMarks = (model.creatures ?? []).map((c) => {
       const mark = makeMark(0x804080, 'ball', 1.3, true);
       place(mark, c.x, c.y);
@@ -1196,6 +1226,27 @@ const Replay3D = (props: ViewProps) => {
           const drawn = showThing(thing, name, 0) !== undefined;
           fill.visible = !drawn || !FILLS_CIRCLE.includes(name);
         }
+      });
+      limitUseMarks.forEach(({ mark }) => {
+        mark.group.visible = false;
+      });
+      limitUsesAt(model, t, options).forEach(({ use, x, y, z, range }) => {
+        const { mark, range: circle, disc } = limitUseMarks.get(use)!;
+        mark.group.visible = true;
+        mark.group.position.set(x, z, y);
+        mark.label!.sprite.visible = Boolean(range);
+        setLabel(mark, use.name);
+        const thing = propsRef.current.things?.get(use.model);
+        let object = playing.get(mark.group);
+        if (thing && !object) {
+          object = thing.object.clone();
+          prepareEffect(object);
+          playing.set(mark.group, object);
+          mark.group.add(object);
+        }
+        if (object) poseEffect(object, (t - use.start) / 1000, camera, false);
+        circle.visible = Boolean(range);
+        disc.visible = !object;
       });
       ranges.forEach(({ m, group }) => {
         group.visible = showArena && t >= m.start && t <= m.end;

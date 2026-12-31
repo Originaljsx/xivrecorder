@@ -741,6 +741,99 @@ export const circleShown = (
   options: { lbs?: boolean; abilities?: boolean },
 ) => (c.lb ? options.lbs : options.abilities) ?? true;
 
+/** A limit break that's an animation. Times are ms. */
+type LimitEffect = {
+  name: string;
+  model: string;
+  ms: number;
+  /** The range is shown until everyone in it is hit. */
+  range?: { radius: number; ms: number; tip: string };
+  /** Moves with the player. */
+  follows?: boolean;
+};
+/** By action id. Same as on the website. */
+const LIMIT_EFFECTS: Record<number, LimitEffect> = {
+  29432: {
+    name: 'Contradance',
+    model: 'contradance',
+    ms: 3500,
+    follows: true,
+    range: {
+      radius: 15,
+      ms: 2150,
+      tip: 'Contradance: seduces enemies inside for 2 seconds once the dance ends. Damage from the dancer adds 2 more, once.',
+    },
+  },
+  29497: { name: 'Sky High', model: 'skyhigh', ms: 2000 },
+  29498: {
+    name: 'Sky Shatter',
+    model: 'skyshatter',
+    ms: 2750,
+    range: {
+      radius: 10,
+      ms: 1200,
+      tip: 'Sky Shatter: hits enemies inside, for double within 5 yalms. The dragoon gets a barrier.',
+    },
+  },
+};
+export type LimitUse = LimitEffect & {
+  /** Actor index. */
+  by: number;
+  /** ms since t0. */
+  start: number;
+  /** Color of the caster. */
+  color: string;
+};
+
+const limitUsesOf = (replay: CCReplay, actors: ActorInfo[]): LimitUse[] => {
+  const last = new Map<string, number>();
+  return replay.events.flatMap((e) => {
+    if (e.k !== 'a' || e.s < 0 || !LIMIT_EFFECTS[e.id]) return [];
+    const key = `${e.s}:${e.id}`;
+    const before = last.get(key);
+    // Logged again when it hits, up to 2.2s later.
+    if (before !== undefined && e.t - before < LIMIT_CIRCLE_PAIR_MS) return [];
+    last.set(key, e.t);
+    return [
+      {
+        ...LIMIT_EFFECTS[e.id],
+        by: e.s,
+        start: e.t,
+        color: actors[e.s].color,
+      },
+    ];
+  });
+};
+
+/** The dragoon still moves for about this long after the action. */
+const LANDED_MS = 200;
+/** The ones playing at `t`, and where. */
+export const limitUsesAt = (
+  model: ReplayModel,
+  t: number,
+  options: { lbs?: boolean },
+) =>
+  !(options.lbs ?? true)
+    ? []
+    : model.limitUses.flatMap((use) => {
+        if (t < use.start || t >= use.start + use.ms) return [];
+        const { actor } = model.actors[use.by];
+        const at = { x: 0, y: 0, z: 0, h: 0 };
+        const when = use.follows ? t : use.start + LANDED_MS;
+        if (!samplePosition(actor, when, at)) return [];
+        // A knockout ends the dance.
+        if (
+          use.follows &&
+          model.deaths.some(
+            (d) => d.g === use.by && d.t > use.start && d.t <= t,
+          )
+        )
+          return [];
+        const range =
+          use.range && t < use.start + use.range.ms ? use.range : undefined;
+        return [{ use, x: at.x, y: at.y, z: at.z, range }];
+      });
+
 /** A target mark on a player, in ms since t0. */
 export type SignSpan = { sign: number; from: number; to: number };
 
@@ -768,6 +861,7 @@ export type ReplayModel = {
   /** From the plugin's replay. */
   markers?: Marker[];
   limitCircles: LimitCircle[];
+  limitUses: LimitUse[];
   creatures?: Creature[];
   /** Start times in ms since t0. */
   heatWaves?: number[];
@@ -1582,6 +1676,7 @@ export const buildModel = (
     end,
     clockOffset,
     limitCircles: limitCirclesOf(replay, actors, statuses),
+    limitUses: limitUsesOf(replay, actors),
     limitGauges: actors.map((a) =>
       a.actor.kind === 'player'
         ? limitGauge?.[a.name]?.map((v, i) =>
@@ -1675,6 +1770,9 @@ export const hoverSpots = (
   model.limitCircles.forEach((c) => {
     if (!circleShown(c, show) || t < c.start || t >= c.end) return;
     spots.push({ x: c.x, y: c.y, r: c.radius, text: c.tip });
+  });
+  limitUsesAt(model, t, show).forEach(({ x, y, range }) => {
+    if (range) spots.push({ x, y, r: range.radius, text: range.tip });
   });
   if (show.arena) {
     if (heatWaveAt(model, t) !== undefined) {

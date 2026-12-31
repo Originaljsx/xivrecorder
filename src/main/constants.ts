@@ -67,6 +67,9 @@ export const replayModels = [
   'saltred',
   'seraph',
   'bishop',
+  'contradance',
+  'skyhigh',
+  'skyshatter',
 ];
 
 /** Set of all CC territory IDs for fast lookup. */

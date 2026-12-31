@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // @ts-expect-error Its types need a newer moduleResolution.
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { isEffect } from './effect';
 
 /** Undefined while loading, null if there's none. */
 export type Scenery = THREE.Object3D | null | undefined;
@@ -183,6 +184,8 @@ export type Thing = {
   /** From above, `span` yalms wide and high, with its origin in the middle. */
   picture: HTMLCanvasElement | null;
   span: number;
+  /** An animation, see effect.ts. Has no picture. */
+  effect?: boolean;
 };
 export type Things = ReadonlyMap<string, Thing>;
 
@@ -299,6 +302,17 @@ const loadThing = (name: string) => {
             return null;
           }
           const object = await parse(bytes);
+          if (isEffect(object)) {
+            return {
+              name,
+              object,
+              size: 0,
+              top: 0,
+              picture: null,
+              span: 0,
+              effect: true,
+            };
+          }
           object.traverse((o) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
