@@ -59,7 +59,7 @@ import {
   shortNumber,
 } from './replayDraw';
 import { thingScale } from './arenaScenery';
-import { EFFECT_YALMS, effectPainter } from './effect';
+import { EFFECT_YALMS, effectPainter, PLACED_YALMS } from './effect';
 
 const BG = '#101114';
 const FONT = '11px "Segoe UI", Tahoma, sans-serif';
@@ -221,13 +221,33 @@ const Replay2D = (props: ViewProps) => {
       const circles = model.limitCircles.filter(
         (c) => circleShown(c, options) && t >= c.start && t < c.end,
       );
+      const drawPlaced = (c: (typeof circles)[number], name: string) => {
+        const thing = things?.get(name);
+        if (!thing?.effect) return drawThing(name, c.x, c.y, 0);
+        const drawn = effects.draw(
+          thing.object,
+          (t - c.start) / 1000,
+          0,
+          PLACED_YALMS,
+        );
+        if (!drawn) return false;
+        const size = PLACED_YALMS * v.zoom;
+        ctx.drawImage(
+          drawn,
+          sx(c.x) - size / 2,
+          sy(c.y) - size / 2,
+          size,
+          size,
+        );
+        return true;
+      };
       circles.forEach((c) => {
         const r = v.zoom * c.radius;
-        ctx.beginPath();
-        ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
         const name = limitModel(c);
         const fills = FILLS_CIRCLE.includes(name);
-        if (!fills || !drawThing(name, c.x, c.y, 0)) {
+        if (!fills || !drawPlaced(c, name)) {
+          ctx.beginPath();
+          ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
           ctx.globalAlpha = 0.28;
           ctx.fillStyle = c.color;
           ctx.fill();
@@ -259,7 +279,7 @@ const Replay2D = (props: ViewProps) => {
         ctx.beginPath();
         ctx.arc(sx(c.x), sy(c.y), r, 0, Math.PI * 2);
         // Both teams' Mesotes are blue, so the edge has to tell them apart.
-        const thick = limitModel(c) === 'mesotes';
+        const thick = limitModel(c) === 'mesotesfx';
         if (thick) {
           ctx.lineWidth = 8;
           ctx.strokeStyle = '#000a';

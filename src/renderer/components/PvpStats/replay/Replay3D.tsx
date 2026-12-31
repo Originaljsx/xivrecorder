@@ -32,6 +32,7 @@ import {
   limitGaugeAt,
   FILLS_CIRCLE,
   limitModel,
+  topAt,
   limitUsesAt,
   markerHeading,
   markerPosition,
@@ -623,7 +624,7 @@ const Replay3D = (props: ViewProps) => {
         return mat;
       };
       // Drawn over the models, which would hide it.
-      if (limitModel(c) === 'mesotes') {
+      if (limitModel(c) === 'mesotesfx') {
         // Both teams' Mesotes are blue, so the edge has to tell them apart.
         edge(c.radius - 0.2, c.radius + 0.6, 0x000000, 8).depthTest = false;
         edge(c.radius - 0.05, c.radius + 0.45, color, 9).depthTest = false;
@@ -633,7 +634,10 @@ const Replay3D = (props: ViewProps) => {
       group.visible = false;
       scene.add(group);
       const thing = new THREE.Group();
-      thing.position.set(c.x, heightAt(terrain, c.x, c.y), c.y);
+      const ground = FILLS_CIRCLE.includes(limitModel(c))
+        ? topAt(terrain, c.x, c.y, c.radius)
+        : heightAt(terrain, c.x, c.y);
+      thing.position.set(c.x, ground, c.y);
       group.add(thing);
       return { c, mark, group, fill, thing };
     });
@@ -1216,6 +1220,25 @@ const Replay3D = (props: ViewProps) => {
         setLabel(mark, c.kind);
         showNpc(mark, c.kind, 0);
       });
+      const playEffect = (
+        group: THREE.Group,
+        name: string,
+        ms: number,
+        turn: number,
+      ) => {
+        const thing = propsRef.current.things?.get(name);
+        if (!thing?.effect) return false;
+        let object = playing.get(group);
+        if (!object) {
+          object = thing.object.clone();
+          prepareEffect(object);
+          playing.set(group, object);
+          group.add(object);
+        }
+        object.rotation.y = turn;
+        poseEffect(object, ms / 1000, camera, false);
+        return true;
+      };
       limitMarks.forEach(({ c, mark, group, fill, thing }) => {
         const on = circleShown(c, options) && t >= c.start && t < c.end;
         group.visible = on;
@@ -1223,7 +1246,9 @@ const Replay3D = (props: ViewProps) => {
         if (on) {
           setLabel(mark, `${c.name} ${Math.ceil((c.end - t) / 1000)}s`);
           const name = limitModel(c);
-          const drawn = showThing(thing, name, 0) !== undefined;
+          const drawn =
+            playEffect(thing, name, t - c.start, 0) ||
+            showThing(thing, name, 0) !== undefined;
           fill.visible = !drawn || !FILLS_CIRCLE.includes(name);
         }
       });
@@ -1237,20 +1262,9 @@ const Replay3D = (props: ViewProps) => {
         mark.group.position.set(x, z, y);
         mark.label!.sprite.visible = Boolean(range);
         setLabel(mark, use.name);
-        const thing = propsRef.current.things?.get(use.model);
-        let object = playing.get(mark.group);
-        if (thing && !object) {
-          object = thing.object.clone();
-          prepareEffect(object);
-          playing.set(mark.group, object);
-          mark.group.add(object);
-        }
-        if (object) {
-          object.rotation.y = turn;
-          poseEffect(object, (t - use.start) / 1000, camera, false);
-        }
+        const drawn = playEffect(mark.group, use.model, t - use.start, turn);
         circle.visible = Boolean(range);
-        disc.visible = !object;
+        disc.visible = !drawn;
       });
       ranges.forEach(({ m, group }) => {
         group.visible = showArena && t >= m.start && t <= m.end;

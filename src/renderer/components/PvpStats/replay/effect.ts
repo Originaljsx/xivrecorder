@@ -14,6 +14,8 @@ type Part = {
   order?: number;
   /** Hides what's behind it, unlike the light and smoke of the rest. */
   solid?: boolean;
+  /** Small enough that only what's in front of it cuts it off. */
+  cut?: boolean;
   /** [seconds, position, rotation, scale, color, opacity] */
   keys: number[][];
 };
@@ -33,7 +35,7 @@ export const prepareEffect = (model: THREE.Object3D) => {
       const material = (mesh.material as THREE.Material).clone();
       material.depthWrite = Boolean(fx.solid);
       // Otherwise the ground around them cuts them off.
-      material.depthTest = Boolean(fx.solid);
+      material.depthTest = Boolean(fx.solid || fx.cut);
       if (fx.add) {
         // Additive, but without covering what's behind the 2D view's picture.
         material.blending = THREE.CustomBlending;
@@ -98,6 +100,8 @@ export const poseEffect = (
 
 /** Width and height of what `effectPainter` usually draws, in yalms. */
 export const EFFECT_YALMS = 40;
+/** Same for the ones that start with a ground circle. */
+export const PLACED_YALMS = 24;
 const EFFECT_PX = 1024;
 
 /** Draws effects from above, for the 2D view. */

@@ -720,8 +720,8 @@ const LIMIT_MODELS: Record<number, string> = {
   [SUMMON_SERAPH]: 'seraph',
   [BISHOP_AUTOTURRET]: 'bishop',
   [DOTON]: 'doton',
-  [MESOTES]: 'mesotes',
-  [MESOTES_MOVED]: 'mesotes',
+  [MESOTES]: 'mesotesfx',
+  [MESOTES_MOVED]: 'mesotesfx',
 };
 
 /**
@@ -730,11 +730,16 @@ const LIMIT_MODELS: Record<number, string> = {
  */
 export const limitModel = (c: LimitCircle) => {
   if (c.id !== SALTED_EARTH) return LIMIT_MODELS[c.id];
-  return c.color === CC.enemyTeam ? 'saltred' : 'saltblue';
+  return c.color === CC.enemyTeam ? 'saltredfx' : 'saltbluefx';
 };
 
 /** These fill their circle, so it only needs its edge. */
-export const FILLS_CIRCLE = ['mesotes', 'doton', 'saltblue', 'saltred'];
+export const FILLS_CIRCLE = [
+  'mesotesfx',
+  'doton',
+  'saltbluefx',
+  'saltredfx',
+];
 
 export const circleShown = (
   c: LimitCircle,
@@ -2176,6 +2181,29 @@ export const heightAt = (t: Terrain, x: number, y: number) => {
   const top = t.heights[c] * (1 - kx) + t.heights[c + 1] * kx;
   const bottom = t.heights[c + t.w] * (1 - kx) + t.heights[c + t.w + 1] * kx;
   return top * (1 - ky) + bottom * ky;
+};
+
+/** Yalms. Anything higher than this next to a ground circle is a wall. */
+const STEP = 1;
+
+/**
+ * Height of the highest ground in a circle, without walls. A flat model lower
+ * than that would be cut.
+ */
+export const topAt = (t: Terrain, x: number, y: number, radius: number) => {
+  const middle = heightAt(t, x, y);
+  let top = middle;
+  for (let i = 0; i < 48; i++) {
+    const far = (radius * (1 + (i % 3))) / 3;
+    const angle = (i * Math.PI) / 24;
+    const height = heightAt(
+      t,
+      x + Math.sin(angle) * far,
+      y + Math.cos(angle) * far,
+    );
+    if (height - middle < STEP) top = Math.max(top, height);
+  }
+  return top;
 };
 
 /** Pixels to keep free around the players, for the gauge and the labels. */
