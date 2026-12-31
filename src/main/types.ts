@@ -325,6 +325,9 @@ type CCLogDeath = {
 };
 
 /** From the IINACT log, in HP. Accurate to ~1% of the target's max HP. */
+/** Action id -> [uses, wasted]. */
+type CCLogUses = Record<number, [number, number]>;
+
 type CCLogShieldStat = {
   /** To anyone, including themselves. */
   given: number;
@@ -362,6 +365,10 @@ type CCLogShieldStat = {
   /** Part of HP Restored from Recuperate and Standard-issue Elixir. */
   healedRecuperate?: number;
   healedRecuperateNames?: string[];
+  /** Job abilities that can go to waste. */
+  uses?: CCLogUses;
+  /** Average damage absorbed by each Radiant Aegis. */
+  aegisAbsorbed?: number;
 };
 
 /**
@@ -866,6 +873,7 @@ export {
   PvpStatsKill,
   CCLogDeath,
   CCLogShieldStat,
+  CCLogUses,
   CCLogActions,
   CCReplay,
   CCReplayActor,

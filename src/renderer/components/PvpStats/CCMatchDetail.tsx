@@ -155,6 +155,18 @@ const LOG_NOTE =
   'last value seen while the player was still alive; orange means at least ' +
   'one Recuperate (2,500 MP) went unused. A faded Guard icon means Guard was ' +
   'still on its 30s cooldown.';
+const RADIANT_AEGIS = 29670;
+const PER_GUARD_NOTE =
+  'Average damage prevented by each Guard, including unused ones.\n\n' +
+  'Calculated per hit from the damage that got through. Direct hits only, no ' +
+  'damage over time. From your IINACT log.';
+const WASTED_NOTE =
+  "The Warden's Paean: didn't remove or block anything.\n" +
+  'Radiant Aegis: the barrier ran out before it was used up.';
+const ABSORBED_NOTE =
+  `Guard: ${PER_GUARD_NOTE}\n\n` +
+  'Radiant Aegis: average damage absorbed by the barrier, without the 25% ' +
+  'damage reduction.';
 /** PvpStats merges these into their parent cast. */
 const SKIPPED_LBS = new Set([29499, 29469, 29267]);
 const NO_SHIELDS: CCLogShieldStat = {
@@ -865,6 +877,7 @@ const CCMatchDetail = ({
     header: 'Healing\nReduced',
     tip: HEALING_REDUCED_NOTE,
     width: 70,
+    defaultHide: true,
     sort: (r) => {
       if (!r.sh) return -1;
       return showPct && !r.isTeam ? reducedShare(r) : reduced(r);
@@ -1109,7 +1122,7 @@ const CCMatchDetail = ({
               onChange={setAdvancedScoreboard}
               label="Advanced"
             />
-            <HelpMarker text="Adds shielding, effective HP restored, damage mitigated and healing reduced, with extra options. From your IINACT log." />
+            <HelpMarker text="Adds shielding, effective HP restored and damage mitigated, with extra options. Right-click the table header to also show healing reduced. From your IINACT log." />
           </span>
         )}
       </div>
@@ -1963,6 +1976,88 @@ const CCMatchDetail = ({
     [match],
   );
 
+  const perGuard = (p: PvpStatsPlayer) => {
+    const guards = timeline?.keyCasts?.[playerAlias(p)]?.guard;
+    if (!allShields || !guards) return undefined;
+    return Math.round((allShields[p.name]?.mitigatedGuard ?? 0) / guards);
+  };
+
+  const renderAbilityUses = () => {
+    const p = allPlayers.find((x) => playerAlias(x) === source);
+    const stats = p && allShields?.[p.name];
+    if (!stats) return null;
+    const uses = Object.entries(stats.uses ?? {});
+    const guard = perGuard(p);
+    const rows: {
+      id: number;
+      total: number;
+      wasted?: number;
+      absorbed?: number;
+    }[] = uses.map(([id, [total, wasted]]) => ({
+      id: Number(id),
+      total,
+      wasted,
+      absorbed: Number(id) === RADIANT_AEGIS ? stats.aegisAbsorbed : undefined,
+    }));
+    if (guard !== undefined) {
+      rows.unshift({
+        id: GUARD_ACTION_ID,
+        total: timeline?.keyCasts?.[source]?.guard ?? 0,
+        absorbed: guard,
+      });
+    }
+    if (!rows.length) return null;
+    const absorbs = rows.some((r) => r.absorbed !== undefined);
+    return (
+      <table
+        className="im-table im-borders"
+        style={{ width: '45%', marginTop: 12 }}
+      >
+        <thead>
+          <tr>
+            <th style={{ textAlign: 'left' }}>Ability</th>
+            <th style={{ width: 50, textAlign: 'right' }}>Uses</th>
+            {uses.length > 0 && (
+              <th style={{ width: 60, textAlign: 'right' }}>
+                <Hover tip={WASTED_NOTE}>Wasted</Hover>
+              </th>
+            )}
+            {absorbs && (
+              <th style={{ width: 75, textAlign: 'right' }}>
+                <Hover tip={ABSORBED_NOTE}>
+                  Absorbed
+                  <br />
+                  per Use
+                </Hover>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <ActionIcon id={r.id} />
+                  {actionName(r.id)}
+                </span>
+              </td>
+              <td className="im-num">{r.total}</td>
+              {uses.length > 0 && <td className="im-num">{r.wasted}</td>}
+              {absorbs && <td className="im-num">{r.absorbed}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  };
+
   const renderKeyCasts = () => (
     <table className="im-table im-borders" style={{ width: '65%' }}>
       <thead>
@@ -1980,6 +2075,15 @@ const CCMatchDetail = ({
               <MedkitIcon />
             </Hover>
           </th>
+          {allShields && (
+            <th style={{ width: 75, textAlign: 'right' }}>
+              <Hover tip={PER_GUARD_NOTE}>
+                Absorbed
+                <br />
+                per Guard
+              </Hover>
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -1994,6 +2098,7 @@ const CCMatchDetail = ({
                 </td>
               ))}
               <td className="im-num">{kc ? kc.medkits : ''}</td>
+              {allShields && <td className="im-num">{perGuard(p)}</td>}
             </tr>
           );
         })}
@@ -2192,6 +2297,7 @@ const CCMatchDetail = ({
               style={{ width: '100%' }}
             />
           )}
+          {list !== null && renderAbilityUses()}
         </div>
       </div>
     );

@@ -12,6 +12,7 @@ import { CCLogActions, CCLogDeath, CCLogShieldStat } from './types';
 import ShieldTracker from './CCLogShields';
 import ActionTracker from './CCLogActions';
 import HealTracker from './CCLogHealing';
+import UseTracker from './CCLogUses';
 import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCLogRequest = { id: string; start: number; end: number };
@@ -26,7 +27,7 @@ const GUARD_RECAST_S = 30;
 const PAD_MS = 60_000;
 /** IINACT may still be writing newer matches to the log. */
 const SETTLE_MS = 2 * 60_000;
-const CACHE_VERSION = 21;
+const CACHE_VERSION = 22;
 const DEATH_TYPES = new Set(['21', '22', '25', '39']);
 const LINE_TYPES = new Set([
   ...DEATH_TYPES,
@@ -118,6 +119,7 @@ export default class CCLogDeaths {
     const shields = new ShieldTracker(req.start);
     const actions = new ActionTracker(req.start);
     const healing = new HealTracker(req.start);
+    const uses = new UseTracker(req.start);
     shields.onAbsorbed = (owner, hp, t) => actions.absorbed(owner, hp, t);
 
     const sample = (
@@ -148,6 +150,7 @@ export default class CCLogDeaths {
         actions.add(f, t);
         shields.add(f, t);
         healing.add(f, t);
+        uses.add(f, t);
         if (!DEATH_TYPES.has(f[0])) return;
         switch (f[0]) {
           case '39':
@@ -229,6 +232,19 @@ export default class CCLogDeaths {
       stat.healingReducedBy = h.reducedBy;
       stat.healedRecuperate = h.recuperate;
       stat.healedRecuperateNames = h.recuperateNames;
+      shieldStats[name] = stat;
+    });
+    Object.entries(uses.result()).forEach(([name, used]) => {
+      const stat = shieldStats[name] ?? {
+        given: 0,
+        effective: 0,
+        absorbed: 0,
+        blocked: 0,
+        by: {},
+      };
+      stat.uses = used;
+      const [, absorbed, casts] = stat.by[uses.aegisName] ?? [0, 0, 0];
+      if (casts) stat.aegisAbsorbed = Math.round(absorbed / casts);
       shieldStats[name] = stat;
     });
     return { deaths, shields: shieldStats, actions: actions.actions() };
