@@ -30,6 +30,7 @@ import {
   newActorState,
   onSpot,
   playerIconsAt,
+  signIconsAt,
   sampleActor,
   samplePosition,
   spansAt,
@@ -727,7 +728,8 @@ const Replay2D = (props: ViewProps) => {
             statuses: options.statuses ?? true,
             arena: options.arena ?? true,
           }).filter(({ icon: id }) => gameIcon(id));
-          drawIconRow(ctx, icons, x - bw / 2 - 1, by - 2, tall);
+          const signs = (options.signs ?? true) ? signIconsAt(model, i, t) : [];
+          drawIconRow(ctx, icons, x - bw / 2 - 1, by - 2, tall, signs);
           ctx.font = FONT;
         }
 

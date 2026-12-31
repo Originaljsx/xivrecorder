@@ -19,6 +19,7 @@ import {
   onSpot,
   guardCooldownAt,
   playerIconsAt,
+  signIconsAt,
   sampleActor,
   sampleIndex,
   samplePosition,
@@ -902,4 +903,27 @@ describe('limit break circles', () => {
       ['Mesotes', 5, 9, 1, 26_000, 26_230],
     ]);
   });
+});
+
+test('a target mark is on one player at a time', () => {
+  const mark = (t: number, s: number, id: number, on = true) =>
+    ({ t, k: 'm', s, id, on }) as const;
+  const model = buildModel({
+    ...replay,
+    events: [
+      mark(1000, 0, 0),
+      mark(3000, 1, 0),
+      { t: 4000, k: 'd', s: 1, g: 0 },
+      mark(5000, 1, 5),
+      mark(6000, 1, 0, false),
+      mark(7000, 1, 40),
+    ],
+  });
+  const at = (t: number) => [0, 1].map((i) => signIconsAt(model, i, t));
+  expect([2000, 4500, 5500, 8000].map(at)).toEqual([
+    [[61201], []],
+    [[], [61201]],
+    [[], [61201, 61211]],
+    [[], [61211]],
+  ]);
 });

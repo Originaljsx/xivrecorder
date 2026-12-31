@@ -739,6 +739,9 @@ export const circleShown = (
   options: { lbs?: boolean; abilities?: boolean },
 ) => (c.lb ? options.lbs : options.abilities) ?? true;
 
+/** A target mark on a player, in ms since t0. */
+export type SignSpan = { sign: number; from: number; to: number };
+
 export type ReplayModel = {
   replay: CCReplay;
   actors: ActorInfo[];
@@ -750,6 +753,7 @@ export type ReplayModel = {
   /** By actor index. */
   statuses: Span[][];
   casts: Span[][];
+  signs: SignSpan[][];
   /** ms since t0. Falls back to the first and last sample. */
   start: number;
   end: number;
@@ -1046,6 +1050,17 @@ export type PlayerIcon = {
   left: number;
 };
 
+/** Target marks, in the order the game numbers them. */
+const SIGNS = [
+  61201, 61202, 61203, 61204, 61205, 61211, 61212, 61213, 61221, 61222, 61231,
+  61232, 61233, 61234, 61206, 61207, 61208,
+];
+/** Icons of the target marks on a player. */
+export const signIconsAt = (model: ReplayModel, actor: number, t: number) =>
+  model.signs[actor]
+    .filter((s) => s.from <= t && t < s.to)
+    .map((s) => SIGNS[s.sign]);
+
 const GUARD = 3054;
 const GUARD_COOLDOWN_MS = 30_000;
 export const GUARD_ACTION_ICON = 9581;
@@ -1228,6 +1243,8 @@ export const buildModel = (
   const casts: Span[][] = actors.map(() => []);
   const openStatus = new Map<string, Span>();
   const openCast = new Map<number, Span>();
+  const signs: SignSpan[][] = actors.map(() => []);
+  const openSigns = new Map<number, SignSpan>();
   const actions: ActionEvent[] = [];
   const deaths: DeathEvent[] = [];
 
@@ -1284,6 +1301,17 @@ export const buildModel = (
         if (span && span.id === e.id && span.to > e.t) span.to = e.t;
         break;
       }
+      case 'm': {
+        // Each mark is on one player at a time. It stays through a knockout.
+        const span = openSigns.get(e.id);
+        if (span) span.to = e.t;
+        openSigns.delete(e.id);
+        if (!e.on || !SIGNS[e.id]) break;
+        const next = { sign: e.id, from: e.t, to: Infinity };
+        signs[e.s].push(next);
+        openSigns.set(e.id, next);
+        break;
+      }
       case 'd': {
         deaths.push(e);
         // Statuses drop on death.
@@ -1338,6 +1366,7 @@ export const buildModel = (
     deaths,
     statuses,
     casts,
+    signs,
     start,
     end,
     clockOffset,

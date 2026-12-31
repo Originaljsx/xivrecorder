@@ -37,6 +37,7 @@ import {
   newActorState,
   onSpot,
   playerIconsAt,
+  signIconsAt,
   sampleActor,
   samplePosition,
   spansAt,
@@ -810,16 +811,18 @@ const Replay3D = (props: ViewProps) => {
     segments.renderOrder = 5;
     scene.add(segments);
 
-    const drawIcons = (p: Pawn, icons: PlayerIcon[]) => {
-      p.icons.visible = icons.length > 0;
-      const key = icons.map((i) => `${i.icon}:${i.left}`).join('|');
-      if (!icons.length || key === p.iconsKey) return;
+    const drawIcons = (p: Pawn, icons: PlayerIcon[], signs: number[]) => {
+      p.icons.visible = icons.length + signs.length > 0;
+      const key = [...signs, ...icons.map((i) => `${i.icon}:${i.left}`)].join(
+        '|',
+      );
+      if (!p.icons.visible || key === p.iconsKey) return;
       p.iconsKey = key;
       p.iconsTex.needsUpdate = true;
       const ctx = p.iconsCanvas.getContext('2d')!;
       ctx.clearRect(0, 0, ICONS_W, ICONS_H);
       const tall = ICONS_H - 8;
-      drawIconRow(ctx, icons, 0, ICONS_H - 4, tall);
+      drawIconRow(ctx, icons, 0, ICONS_H - 4, tall, signs);
     };
 
     const drawLabel = (
@@ -1052,6 +1055,9 @@ const Replay3D = (props: ViewProps) => {
                 statuses: options.statuses ?? true,
                 arena: options.arena ?? true,
               }).filter(({ icon }) => gameIcon(icon)),
+          s.dead || !(options.signs ?? true)
+            ? []
+            : signIconsAt(model, p.index, t).filter((id) => gameIcon(id)),
         );
         const cast = s.dead ? undefined : spansAt(model.casts[p.index], t)[0];
         drawLabel(

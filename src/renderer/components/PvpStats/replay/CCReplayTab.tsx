@@ -533,6 +533,15 @@ const ReplayPlayer = ({
             label="Buffs and CC"
           />
         </Hover>
+        {model.signs.some((s) => s.length > 0) && (
+          <Hover tip="Target marks, like Attack 1. Only your team's, since the game doesn't show you the enemy's.">
+            <ImCheckbox
+              checked={options.signs ?? true}
+              onChange={setOption('signs')}
+              label="Marks"
+            />
+          </Hover>
+        )}
         {model.kits && (
           <Hover tip="Medicine kits. One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox

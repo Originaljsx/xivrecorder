@@ -14,7 +14,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 7;
+const VERSION = 8;
 /** The log's clock can be off, and zone-in is ~35s before the start. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -36,6 +36,7 @@ const LINE_TYPES = new Set([
   '24',
   '25',
   '26',
+  '29',
   '30',
   '33',
   '37',
@@ -412,6 +413,20 @@ export class ReplayBuilder {
           n: f[3] ?? '',
           g: this.idx(f[5]),
           d: Number(f[4]) || 0,
+        });
+        break;
+      }
+      case '29': {
+        // The name can be the previous player's, so only use the ID.
+        const l = this.live.get(f[6]);
+        const id = Number(f[3]);
+        if (l?.actor.kind !== 'player' || !Number.isInteger(id)) break;
+        this.events.push({
+          t: this.rel(t),
+          k: 'm',
+          s: l.index,
+          id,
+          on: f[2] === 'Add',
         });
         break;
       }

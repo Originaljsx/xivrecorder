@@ -264,3 +264,20 @@ test('knows when players left and came back, but not after the match', () => {
   expect(a.away).toEqual([54_900, 74_900, 84_900]);
   expect(b.away).toBeUndefined();
 });
+
+test('keeps target marks, by the ID of the player they are on', () => {
+  const c = new ReplayBuilder(S + 40_000);
+  add(c, 5000, '01|ts|472|the Red Sands|hash');
+  add(c, 5100, combatant(A, '17', -80, 10));
+  add(c, 5100, combatant(B, '21', 80, -10));
+  // Lines from a real log. The name can be out of date.
+  add(c, 60_000, `29|ts|Add|0|${A[0]}|${A[1]}|${B[0]}|Someone Else|hash`);
+  add(c, 65_000, `29|ts|Delete|0|${A[0]}|${A[1]}|${B[0]}||hash`);
+  add(c, 65_000, `29|ts|Add|0|${A[0]}|${A[1]}|10000099|Not Here|hash`);
+  const r = c.build()!;
+  expect(r.events.filter((e) => e.k === 'm')).toEqual([
+    { t: 54_900, k: 'm', s: 1, id: 0, on: true },
+    { t: 59_900, k: 'm', s: 1, id: 0, on: false },
+  ]);
+  expect(r.actors[1].name).toBe('Bob Bb');
+});

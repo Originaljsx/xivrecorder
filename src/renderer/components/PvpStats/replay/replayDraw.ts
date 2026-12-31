@@ -19,6 +19,8 @@ export type ViewOptions = {
   lbs?: boolean;
   abilities?: boolean;
   statuses?: boolean;
+  /** Target marks. */
+  signs?: boolean;
 };
 
 export type ViewProps = {
@@ -95,15 +97,30 @@ export const iconRowWidth = (icons: PlayerIcon[], height: number) =>
     return img ? sum + iconWidth(img, height) + 1 : sum;
   }, -1);
 
-/** Icons side by side with the seconds left on them. */
+/**
+ * Target marks have empty edges, so they're drawn this much bigger than their
+ * place in the row.
+ */
+const SIGN_SCALE = 1.25;
+
+/** Target marks, then icons with the seconds left on them. */
 export const drawIconRow = (
   ctx: CanvasRenderingContext2D,
   icons: PlayerIcon[],
   left: number,
   bottom: number,
   height: number,
+  signs: number[] = [],
 ) => {
   let x = left;
+  signs.forEach((id) => {
+    const img = gameIcon(id);
+    if (!img) return;
+    const size = height * SIGN_SCALE;
+    const edge = (size - height) / 2;
+    ctx.drawImage(img, x - edge, bottom - height - edge, size, size);
+    x += height;
+  });
   ctx.font = `bold ${Math.max(7, Math.round(height * 0.55))}px "Segoe UI", Tahoma, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

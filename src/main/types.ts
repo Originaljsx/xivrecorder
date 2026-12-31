@@ -434,7 +434,9 @@ type CCReplayEvent =
       d: number;
     }
   | { t: number; k: 'r'; s: number; id: number }
-  | { t: number; k: 'p'; s: number; id: number; x: number; y: number };
+  | { t: number; k: 'p'; s: number; id: number; x: number; y: number }
+  /** Target mark `id` (0 is Attack 1) put on or removed from `s`. */
+  | { t: number; k: 'm'; s: number; id: number; on: boolean };
 
 /** Times are on the log's (server) clock. */
 type CCReplay = {
