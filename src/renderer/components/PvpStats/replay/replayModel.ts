@@ -756,6 +756,8 @@ export type ReplayModel = {
   statuses: Span[][];
   casts: Span[][];
   signs: SignSpan[][];
+  /** Actions they used. Empty for older caches. */
+  uses: { t: number; id: number }[][];
   /** ms since t0. Falls back to the first and last sample. */
   start: number;
   end: number;
@@ -1229,6 +1231,23 @@ export const signIconsAt = (model: ReplayModel, actor: number, t: number) =>
     .filter((s) => s.from <= t && t < s.to)
     .map((s) => SIGNS[s.sign]);
 
+/** The game gives this one to follow-up hits, which nobody presses. */
+const NO_ICON = 405;
+/** Icon of the last action a player pressed. */
+export const lastUseIcon = (
+  model: ReplayModel,
+  actor: number,
+  t: number,
+  iconOf: (action: number) => number | undefined,
+) => {
+  const uses = model.uses[actor];
+  for (let i = uses.length - 1; i >= 0; i--) {
+    const icon = uses[i].t <= t ? iconOf(uses[i].id) : undefined;
+    if (icon !== undefined && icon !== NO_ICON) return icon;
+  }
+  return undefined;
+};
+
 const GUARD = 3054;
 const GUARD_COOLDOWN_MS = 30_000;
 export const GUARD_ACTION_ICON = 9581;
@@ -1433,6 +1452,7 @@ export const buildModel = (
   const openCast = new Map<number, Span>();
   const signs: SignSpan[][] = actors.map(() => []);
   const openSigns = new Map<number, SignSpan>();
+  const uses: ReplayModel['uses'] = actors.map(() => []);
   const actions: ActionEvent[] = [];
   const deaths: DeathEvent[] = [];
 
@@ -1486,6 +1506,7 @@ export const buildModel = (
       }
       case 'a': {
         actions.push(e);
+        if (e.u && e.s >= 0) uses[e.s].push({ t: e.t, id: e.id });
         const span = e.s >= 0 ? openCast.get(e.s) : undefined;
         if (span && span.id === e.id && span.to > e.t) span.to = e.t;
         break;
@@ -1556,6 +1577,7 @@ export const buildModel = (
     statuses,
     casts,
     signs,
+    uses,
     start,
     end,
     clockOffset,

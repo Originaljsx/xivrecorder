@@ -1,4 +1,4 @@
-import { CCReplay, PvpStatsMatch } from '../../main/types';
+import { CCReplay, CCReplayEvent, PvpStatsMatch } from '../../main/types';
 import {
   assignKits,
   buildKits,
@@ -25,6 +25,7 @@ import {
   samplePosition,
   spansAt,
   limitModel,
+  lastUseIcon,
 } from '../../renderer/components/PvpStats/replay/replayModel';
 
 const replay: CCReplay = {
@@ -955,4 +956,42 @@ test('a target mark is on one player at a time', () => {
     [[], [61201, 61211]],
     [[], [61211]],
   ]);
+});
+
+test('shows the last action a player pressed', () => {
+  const act = (t: number, s: number, id: number, u?: true): CCReplayEvent => ({
+    t,
+    k: 'a',
+    s,
+    id,
+    n: '',
+    g: [],
+    u,
+  });
+  const model = buildModel({
+    ...replay,
+    events: [
+      act(1000, 0, 29056, true),
+      act(2000, 0, 29400, true),
+      // Lands after the next one is pressed.
+      act(2100, 0, 29056),
+      act(3000, 0, 29706, true),
+      act(4000, 1, 29056, true),
+    ],
+  });
+  // Pneuma's second hit has no icon of its own.
+  const icons = new Map([
+    [29056, 9112],
+    [29400, 9628],
+    [29706, 405],
+  ]);
+  const at = (t: number, i = 0) =>
+    lastUseIcon(model, i, t, (id) => icons.get(id));
+  expect([500, 1000, 2500, 3500].map((t) => at(t))).toEqual([
+    undefined,
+    9112,
+    9628,
+    9628,
+  ]);
+  expect(at(3500, 1)).toBeUndefined();
 });

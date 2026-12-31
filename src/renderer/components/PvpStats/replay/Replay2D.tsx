@@ -51,8 +51,10 @@ import {
   gameIcon,
   jobIconImage,
   kitIconImage,
+  lastUseImage,
   limitGaugeColor,
   shortName,
+  USE_SCALE,
   shortNumber,
 } from './replayDraw';
 import { thingScale } from './arenaScenery';
@@ -731,6 +733,12 @@ const Replay2D = (props: ViewProps) => {
           }).filter(({ icon: id }) => gameIcon(id));
           const signs = (options.signs ?? true) ? signIconsAt(model, i, t) : [];
           drawIconRow(ctx, icons, x - bw / 2 - 1, by - 2, tall, signs);
+          const use =
+            (options.uses ?? true) ? lastUseImage(model, i, t) : undefined;
+          if (use) {
+            const side = tall * USE_SCALE;
+            ctx.drawImage(use, x + bw / 2 + 3, by - 1, side, side);
+          }
           ctx.font = FONT;
         }
 

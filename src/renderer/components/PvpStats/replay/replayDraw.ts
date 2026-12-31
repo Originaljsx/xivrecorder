@@ -1,11 +1,17 @@
 /** Shared by the 2D and 3D replay. */
 import { MutableRefObject } from 'react';
 import type { Object3D } from 'three';
-import { iconUrl } from '../xivGameData';
+import { getAction, iconUrl } from '../xivGameData';
 import { getJob } from '../ccData';
 import { ArenaMap } from './arenaMap';
 import type { ArenaPicture, Things } from './arenaScenery';
-import { ELIXIR_ICON, PlayerIcon, ReplayModel, Terrain } from './replayModel';
+import {
+  ELIXIR_ICON,
+  lastUseIcon,
+  PlayerIcon,
+  ReplayModel,
+  Terrain,
+} from './replayModel';
 
 export type ViewOptions = {
   names: boolean;
@@ -23,6 +29,8 @@ export type ViewOptions = {
   signs?: boolean;
   /** Off by default. */
   amps?: boolean;
+  /** Last action, right of the HP bar. */
+  uses?: boolean;
 };
 
 export type ViewProps = {
@@ -86,6 +94,15 @@ export const gameIcon = (id: number) => {
   img.src = iconUrl(id);
   gameIcons.set(id, img);
   return undefined;
+};
+
+/** The last action, compared to the icons above the bar. */
+export const USE_SCALE = 0.7;
+
+/** The last action a player pressed. */
+export const lastUseImage = (model: ReplayModel, actor: number, t: number) => {
+  const icon = lastUseIcon(model, actor, t, (id) => getAction(id)?.icon);
+  return icon === undefined ? undefined : gameIcon(icon);
 };
 
 export const kitIconImage = () => gameIcon(ELIXIR_ICON);

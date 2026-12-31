@@ -60,8 +60,10 @@ import {
   isGuard,
   jobIconImage,
   kitIconImage,
+  lastUseImage,
   limitGaugeColor,
   shortName,
+  USE_SCALE,
 } from './replayDraw';
 
 const BG = 0x0d0e12;
@@ -843,7 +845,13 @@ const Replay3D = (props: ViewProps) => {
         // eslint-disable-next-line no-param-reassign
         p.labelKey = '';
       });
+      const { timeRef, options } = propsRef.current;
+      const use =
+        s.dead || !(options.uses ?? true)
+          ? undefined
+          : lastUseImage(model, p.index, timeRef.current);
       const key = [
+        use?.src ?? '',
         Math.round(hp * 50),
         Math.round(s.mp / 500),
         s.shield,
@@ -943,6 +951,10 @@ const Replay3D = (props: ViewProps) => {
         if (gauge !== undefined) {
           ctx.fillStyle = limitGaugeColor(gauge);
           ctx.fillRect(bx, BARS_Y + 22, bw * gauge, 4);
+        }
+        if (use) {
+          const side = 48 * USE_SCALE;
+          ctx.drawImage(use, bx + bw + 5, BARS_Y, side, side);
         }
       }
       ctx.globalAlpha = 1;

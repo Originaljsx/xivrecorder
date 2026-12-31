@@ -208,6 +208,18 @@ test('records casts, actions, statuses and knockouts', () => {
   ]);
 });
 
+test('knows a use from the hit that follows', () => {
+  const c = new ReplayBuilder(S + 40_000);
+  add(c, 5000, '01|ts|472|the Red Sands|hash');
+  add(c, 5100, combatant(A, '17', -80, 10));
+  // The end of two lines from a real log.
+  const line = (seq: string, end: string) =>
+    `${ability(A, A, ['7180', 'Purify'], ['0', '0'], 50000, seq).split('|').slice(0, 45).join('|')}|${end}|hash`;
+  add(c, 50_000, line('6302', '0|1|00||01|7235|7235|0.600|E85D'));
+  add(c, 50_500, line('6313', '0|1|00||01|7235|7235|0.100|0000'));
+  expect(c.build()!.events.map((e) => 'u' in e)).toEqual([true, false]);
+});
+
 test('returns null when the window holds no players', () => {
   const b = new ReplayBuilder(S);
   add(b, 0, '01|ts|472|the Red Sands|hash');

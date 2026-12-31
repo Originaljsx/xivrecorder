@@ -412,7 +412,16 @@ type CCReplayActor = {
  * Actor indexes are -1 for anything that is not a tracked actor.
  */
 type CCReplayEvent =
-  | { t: number; k: 'a'; s: number; id: number; n: string; g: number[][] }
+  | {
+      t: number;
+      k: 'a';
+      s: number;
+      id: number;
+      n: string;
+      g: number[][];
+      /** Set when it's used, not when it lands. Missing in older caches. */
+      u?: true;
+    }
   | {
       t: number;
       k: 'c';

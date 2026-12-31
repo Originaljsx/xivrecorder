@@ -10,7 +10,7 @@ import { Pause, Play, SkipBack } from 'lucide-react';
 import { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
 import { CC, withAlpha } from '../ccData';
 import { Hover, ImButton, ImCheckbox, ImCombo, JobIcon } from '../imgui';
-import { iconUrl } from '../xivGameData';
+import { iconUrl, useGameData } from '../xivGameData';
 import { useArenaMap } from './arenaMap';
 import { useArenaPicture, useArenaScenery, useThings } from './arenaScenery';
 import {
@@ -188,6 +188,11 @@ const ReplayPlayer = ({
     [replay, match, timeline],
   );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
+  const used = useMemo(
+    () => [...new Set(model.uses.flat().map((u) => u.id))],
+    [model],
+  );
+  useGameData(used);
   const arena = useArenaMap(replay.zone, terrain);
   /** 3D only. Off uses the plain floor plan. */
   const [gameArena, setGameArena] = useState(place?.gameArena ?? true);
@@ -549,6 +554,15 @@ const ReplayPlayer = ({
             label="Amps and vulns"
           />
         </Hover>
+        {used.length > 0 && (
+          <Hover tip="The last action each player used, right of their HP bar.">
+            <ImCheckbox
+              checked={options.uses ?? true}
+              onChange={setOption('uses')}
+              label="Last action"
+            />
+          </Hover>
+        )}
         {model.kits && (
           <Hover tip="Medicine kits. One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox
