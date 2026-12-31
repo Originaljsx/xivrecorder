@@ -995,6 +995,12 @@ const STATUS_ICONS: (StatusIcon & { id: number })[] = [
     icon: 214891,
     tip: 'Nullifying status afflictions that can be removed by Purify, as well as knockback and draw-in effects.',
   },
+  {
+    id: 3191,
+    name: 'Death Link',
+    icon: 214944,
+    tip: 'Grants the ninja who applied this effect Unsealed Seiton Tenchu if defeated before effect expires.',
+  },
   { id: 1343, name: 'Stun', icon: 215004, tip: 'Unable to execute actions.' },
   {
     id: 1347,

@@ -526,7 +526,7 @@ const ReplayPlayer = ({
             />
           </Hover>
         )}
-        <Hover tip="Guard, Chiten, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.">
+        <Hover tip="Guard, Chiten, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, Death Link from the ninja's limit break, and crowd control, with the seconds left.">
           <ImCheckbox
             checked={options.statuses ?? true}
             onChange={setOption('statuses')}
