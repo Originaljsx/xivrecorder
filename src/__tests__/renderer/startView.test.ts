@@ -1,7 +1,4 @@
-import {
-  Terrain,
-  startView,
-} from '../../renderer/components/PvpStats/replay/replayModel';
+import { startView, type Terrain } from 'renderer/replay/terrain';
 
 /** Players only at (-80, 0) and (80, 20). */
 const terrain: Terrain = {
@@ -34,7 +31,7 @@ test('fits them in 3D too', () => {
     [-80, 0],
     [80, 20],
   ].map(
-    ([px, py]) =>
+    ([px = 0, py = 0]) =>
       w / 2 + ((px - x) * lens) / (lens / zoom - (py - y) * Math.cos(tilt)),
   );
   expect(across[0]).toBeCloseTo(48, 0);

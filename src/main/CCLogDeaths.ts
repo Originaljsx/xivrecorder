@@ -1,327 +1,213 @@
 /**
- * Reads knockouts from the IINACT log, for the victim's MP and Guard cooldown.
- * PvpStats doesn't have these: its snapshot is taken after death, when MP is
+ * Reads knockouts from the IINACT log, for the victim's MP and Guard cooldown,
+ * and everything the trackers work out.
+ * PvpStats doesn't have the MP: its snapshot is taken after death, when it's
  * already 0.
  * Cached on disk per match.
  */
+import type { LogLine } from 'parsing/logLine';
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
-import ConfigService from '../config/ConfigService';
-import { CCLogActions, CCLogDeath, CCLogShieldStat } from './types';
+import { CCLogDeath, CCLogRequest, CCLogShieldStat, CCLogStats } from './types';
 import ShieldTracker from './CCLogShields';
 import ActionTracker from './CCLogActions';
 import HealTracker from './CCLogHealing';
 import UseTracker from './CCLogUses';
-import { LogFile, listLogFiles, scanLog } from './IinactLog';
-
-export type CCLogRequest = { id: string; start: number; end: number };
+import { isSettled, logDir, readLogs } from './IinactLog';
+import { oneAtATime } from '../utils/async';
+import { isPlayer } from './ccLog';
+import { parseJson } from '../utils/trust';
 
 /** Guard (29054) */
 const GUARD_ID = '717E';
-const GUARD_RECAST_S = 30;
+const GUARD_RECAST_MS = 30_000;
 /**
  * The log uses the server's clock and PvpStats the PC's. They can be tens of
  * seconds apart.
  */
 const PAD_MS = 60_000;
-/** IINACT may still be writing newer matches to the log. */
-const SETTLE_MS = 2 * 60_000;
 const CACHE_VERSION = 23;
-const DEATH_TYPES = new Set(['21', '22', '25', '39']);
-const LINE_TYPES = new Set([
-  ...DEATH_TYPES,
-  '01',
-  '03',
-  '24',
-  '26',
-  '30',
-  '33',
-  '37',
-  '38',
-]);
+const LINE_TYPES = new Set('01 03 21 22 24 25 26 30 33 37 38 39'.split(' '));
 
-type Entry = {
-  deaths: CCLogDeath[];
-  shields: Record<string, CCLogShieldStat>;
-  actions: CCLogActions;
-};
-
-type CacheShape = {
+type Cache = {
   v: number;
   dir: string;
-  matches: Record<string, Entry | null>;
+  matches: Record<string, CCLogStats | null>;
 };
 
-const isPlayerId = (id: string) => id.startsWith('10');
+class DeathTracker {
+  deaths: CCLogDeath[] = [];
 
-export default class CCLogDeaths {
-  private static instance: CCLogDeaths;
+  private alive = new Map<string, { t: number; mp: number }>();
 
-  private cache: CacheShape | null = null;
+  private zeroAt = new Map<string, number>();
 
-  private queue: Promise<unknown> = Promise.resolve();
+  private guardAt = new Map<string, number>();
 
-  static getInstance() {
-    if (!CCLogDeaths.instance) CCLogDeaths.instance = new CCLogDeaths();
-    return CCLogDeaths.instance;
+  constructor(private matchStart: number) {}
+
+  private sample(
+    [id = '', name]: string[],
+    [hp, maxHp, mp]: string[],
+    t: number,
+  ) {
+    if (!isPlayer(id) || !name || !hp || !Number(maxHp)) return;
+    if (hp === '0') this.zeroAt.set(name, t);
+    else this.alive.set(name, { t, mp: Number(mp) });
   }
 
-  private cachePath() {
-    return path.join(app.getPath('userData'), 'cc-log-deaths.json');
-  }
-
-  private logDir(): string | undefined {
-    const dir = ConfigService.getInstance().get<string>('iinactLogPath');
-    return dir && fs.existsSync(dir) ? dir : undefined;
-  }
-
-  private async loadCache(dir: string): Promise<CacheShape> {
-    if (this.cache && this.cache.dir === dir) return this.cache;
-    try {
-      const raw = JSON.parse(
-        await fs.promises.readFile(this.cachePath(), 'utf-8'),
-      ) as CacheShape;
-      if (raw.v === CACHE_VERSION && raw.dir === dir) {
-        this.cache = raw;
-        return raw;
-      }
-    } catch {
-      /* no cache yet */
+  private died(name: string, t: number) {
+    const zero = this.zeroAt.get(name);
+    const moment = zero !== undefined && t - zero < 6000 ? zero : t;
+    const last = this.alive.get(name);
+    const guard = moment - (this.guardAt.get(name) ?? -Infinity);
+    const death: CCLogDeath = { name, t: moment };
+    if (last && last.t <= moment && moment - last.t < 20_000) {
+      death.mp = last.mp;
     }
-    this.cache = { v: CACHE_VERSION, dir, matches: {} };
-    return this.cache;
-  }
-
-  private async saveCache() {
-    if (!this.cache) return;
-    try {
-      await fs.promises.writeFile(this.cachePath(), JSON.stringify(this.cache));
-    } catch (e) {
-      console.warn('[CCLogDeaths] Failed to save cache:', String(e));
+    if (guard >= 0 && guard < GUARD_RECAST_MS) {
+      death.guardAgo = Math.round(guard / 100) / 10;
     }
+    this.deaths.push(death);
+    this.zeroAt.delete(name);
+    this.alive.delete(name);
   }
 
-  private async readMatch(
-    files: LogFile[],
-    req: CCLogRequest,
-  ): Promise<Entry | null> {
-    // Extra lead to catch a Guard used just before the first death.
-    const from = req.start - PAD_MS - GUARD_RECAST_S * 1000;
-    const to = req.end + PAD_MS;
-    const covering = files.filter((f) => f.start <= to && f.end >= from);
-    if (covering.length === 0) return null;
-
-    const alive = new Map<string, { t: number; mp: number }>();
-    const zeroAt = new Map<string, number>();
-    const guardAt = new Map<string, number>();
-    const deaths: CCLogDeath[] = [];
-    const shields = new ShieldTracker(req.start);
-    const actions = new ActionTracker(req.start);
-    const healing = new HealTracker(req.start);
-    const uses = new UseTracker(req.start);
-    shields.onAbsorbed = (owner, hp, t) => actions.absorbed(owner, hp, t);
-
-    const sample = (
-      id: string,
-      name: string,
-      hp: string,
-      maxHp: string,
-      mp: string,
-      t: number,
-    ) => {
-      if (
-        !isPlayerId(id) ||
-        !name ||
-        hp === '' ||
-        maxHp === '' ||
-        maxHp === '0'
-      )
-        return;
-      if (hp === '0') zeroAt.set(name, t);
-      else alive.set(name, { t, mp: Number(mp) });
-    };
-
-    for (const lf of covering) {
-      // eslint-disable-next-line no-await-in-loop
-      await scanLog(lf.file, from, to, LINE_TYPES, (f, t) => {
-        // Has to run before the shields, so the hit sees the statuses from when
-        // it landed.
-        actions.add(f, t);
-        shields.add(f, t);
-        healing.add(f, t);
-        uses.add(f, t);
-        if (!DEATH_TYPES.has(f[0])) return;
-        switch (f[0]) {
-          case '39':
-            sample(f[2], f[3], f[4], f[5], f[6], t);
-            break;
-          case '21':
-          case '22':
-            if (f.length < 38) break;
-            if (f[4] === GUARD_ID && isPlayerId(f[2])) guardAt.set(f[3], t);
-            sample(f[6], f[7], f[24], f[25], f[26], t);
-            sample(f[2], f[3], f[34], f[35], f[36], t);
-            break;
-          case '25': {
-            const name = f[3];
-            if (!isPlayerId(f[2]) || t < req.start - PAD_MS) break;
-            const z = zeroAt.get(name);
-            const moment = z !== undefined && t - z < 6000 ? z : t;
-            const d: CCLogDeath = { name, t: moment };
-            const a = alive.get(name);
-            if (
-              a &&
-              a.t <= moment &&
-              moment - a.t < 20_000 &&
-              Number.isFinite(a.mp)
-            ) {
-              d.mp = a.mp;
-            }
-            const g = guardAt.get(name);
-            if (g !== undefined && g <= moment) {
-              const ago = (moment - g) / 1000;
-              if (ago < GUARD_RECAST_S) d.guardAgo = Math.round(ago * 10) / 10;
-            }
-            deaths.push(d);
-            zeroAt.delete(name);
-            alive.delete(name);
-            break;
-          }
-          default:
+  add(f: LogLine, t: number) {
+    switch (f[0]) {
+      case '39':
+        this.sample(f.slice(2), f.slice(4), t);
+        break;
+      case '21':
+      case '22':
+        if (!f[44]) break;
+        if (f[4] === GUARD_ID && isPlayer(f[2])) this.guardAt.set(f[3], t);
+        this.sample(f.slice(6), f.slice(24), t);
+        this.sample(f.slice(2), f.slice(34), t);
+        break;
+      case '25':
+        if (isPlayer(f[2]) && t >= this.matchStart - PAD_MS) {
+          this.died(f[3], t);
         }
-      });
+        break;
+      default:
     }
-    const shieldStats = shields.result();
-    Object.entries(actions.mitigated()).forEach(([name, m]) => {
-      const stat = shieldStats[name] ?? {
-        given: 0,
-        effective: 0,
-        absorbed: 0,
-        blocked: 0,
-        by: {},
-      };
-      stat.mitigated = m.total;
-      stat.mitigatedBy = m.by;
-      stat.mitigatedGuard = m.guard;
-      stat.mitigatedGuardNames = m.guardNames;
-      shieldStats[name] = stat;
-    });
-    Object.entries(actions.amplified()).forEach(([name, a]) => {
-      const stat = shieldStats[name] ?? {
-        given: 0,
-        effective: 0,
-        absorbed: 0,
-        blocked: 0,
-        by: {},
-      };
-      stat.amplified = a.total;
-      stat.amplifiedBy = a.by;
-      shieldStats[name] = stat;
-    });
-    Object.entries(healing.healed()).forEach(([name, h]) => {
-      const stat = shieldStats[name] ?? {
-        given: 0,
-        effective: 0,
-        absorbed: 0,
-        blocked: 0,
-        by: {},
-      };
-      stat.healedBy = h.by;
-      stat.healedEffectiveBy = h.effectiveBy;
-      stat.healingReducedBy = h.reducedBy;
-      stat.healedRecuperate = h.recuperate;
-      stat.healedRecuperateNames = h.recuperateNames;
-      shieldStats[name] = stat;
-    });
-    Object.entries(uses.result()).forEach(([name, used]) => {
-      const stat = shieldStats[name] ?? {
-        given: 0,
-        effective: 0,
-        absorbed: 0,
-        blocked: 0,
-        by: {},
-      };
-      stat.uses = used;
-      const [, absorbed, casts] = stat.by[uses.aegisName] ?? [0, 0, 0];
-      if (casts) stat.aegisAbsorbed = Math.round(absorbed / casts);
-      shieldStats[name] = stat;
-    });
-    return { deaths, shields: shieldStats, actions: actions.actions() };
-  }
-
-  /**
-   * Null if no log covers the match. Runs one at a time because of the cache.
-   */
-  private load(reqs: CCLogRequest[]): Promise<Record<string, Entry | null>> {
-    const run = async () => {
-      const result: Record<string, Entry | null> = {};
-      const dir = this.logDir();
-      if (!dir) return result;
-      const cache = await this.loadCache(dir);
-      const todo = reqs.filter((r) => !(r.id in cache.matches));
-      reqs.forEach((r) => {
-        if (r.id in cache.matches) result[r.id] = cache.matches[r.id];
-      });
-      if (todo.length === 0) return result;
-
-      const files = await listLogFiles(dir);
-      const started = Date.now();
-      let dirty = false;
-      for (const r of todo) {
-        let entry: Entry | null = null;
-        try {
-          // eslint-disable-next-line no-await-in-loop
-          entry = await this.readMatch(files, r);
-        } catch (e) {
-          console.warn('[CCLogDeaths] Failed to read log for', r.id, String(e));
-          continue;
-        }
-        result[r.id] = entry;
-        if (Date.now() - r.end > SETTLE_MS) {
-          cache.matches[r.id] = entry;
-          dirty = true;
-        }
-      }
-      if (dirty) await this.saveCache();
-      console.info(
-        `[CCLogDeaths] Read ${todo.length} match(es) from IINACT logs in ${Date.now() - started} ms`,
-      );
-      return result;
-    };
-    const p = this.queue.then(run, run);
-    this.queue = p.catch(() => {});
-    return p;
-  }
-
-  private static pick<T>(
-    all: Record<string, Entry | null>,
-    of: (e: Entry) => T,
-  ): Record<string, T | null> {
-    const out: Record<string, T | null> = {};
-    Object.entries(all).forEach(([id, e]) => {
-      out[id] = e ? of(e) : null;
-    });
-    return out;
-  }
-
-  /** By match id. Null if no log covers the match. */
-  public async get(
-    reqs: CCLogRequest[],
-  ): Promise<Record<string, CCLogDeath[] | null>> {
-    return CCLogDeaths.pick(await this.load(reqs), (e) => e.deaths);
-  }
-
-  public async getActions(
-    reqs: CCLogRequest[],
-  ): Promise<Record<string, CCLogActions | null>> {
-    return CCLogDeaths.pick(await this.load(reqs), (e) => e.actions);
-  }
-
-  /** By character name. */
-  public async getShields(
-    reqs: CCLogRequest[],
-  ): Promise<Record<string, Record<string, CCLogShieldStat> | null>> {
-    return CCLogDeaths.pick(await this.load(reqs), (e) => e.shields);
   }
 }
+
+const readMatch = async (
+  dir: string,
+  req: CCLogRequest,
+): Promise<CCLogStats | null> => {
+  const deaths = new DeathTracker(req.start);
+  const shields = new ShieldTracker(req.start);
+  const actions = new ActionTracker(req.start);
+  const healing = new HealTracker(req.start);
+  const uses = new UseTracker(req.start);
+  shields.onAbsorbed = (owner, hp, t) => actions.absorbed(owner, hp, t);
+  // Actions have to run before the shields, so a hit sees the statuses from
+  // when it landed.
+  const trackers = [actions, shields, healing, uses, deaths];
+  // Extra lead to catch a Guard used just before the first death.
+  const from = req.start - PAD_MS - GUARD_RECAST_MS;
+  const found = await readLogs(
+    dir,
+    from,
+    req.end + PAD_MS,
+    LINE_TYPES,
+    (f, t) => trackers.forEach((tracker) => tracker.add(f, t)),
+  );
+  if (!found) return null;
+
+  const stats = shields.result();
+  const merge = <T>(
+    by: Record<string, T>,
+    convert: (from: T, to: CCLogShieldStat) => Partial<CCLogShieldStat>,
+  ) =>
+    Object.entries(by).forEach(([name, value]) => {
+      const stat = (stats[name] ??= {
+        given: 0,
+        effective: 0,
+        absorbed: 0,
+        blocked: 0,
+        by: {},
+      });
+      Object.assign(stat, convert(value, stat));
+    });
+  merge(actions.mitigated(), (m) => ({
+    mitigated: m.total,
+    mitigatedBy: m.by,
+    mitigatedGuard: m.guard,
+    mitigatedGuardNames: m.guardNames,
+  }));
+  merge(actions.amplified(), (a) => ({
+    amplified: a.total,
+    amplifiedBy: a.by,
+  }));
+  merge(healing.healed(), (h) => ({
+    healedBy: h.by,
+    healedEffectiveBy: h.effectiveBy,
+    healingReducedBy: h.reducedBy,
+    healedRecuperate: h.recuperate,
+    healedRecuperateNames: h.recuperateNames,
+  }));
+  merge(uses.result(), (used, stat) => {
+    const [, absorbed, casts] = stat.by[uses.aegisName] ?? [0, 0, 0];
+    return casts
+      ? { uses: used, aegisAbsorbed: Math.round(absorbed / casts) }
+      : { uses: used };
+  });
+  return { deaths: deaths.deaths, shields: stats, actions: actions.actions() };
+};
+
+let cache: Cache | undefined;
+const queue = oneAtATime();
+
+const cachePath = () =>
+  path.join(app.getPath('userData'), 'cc-log-deaths.json');
+
+const loadCache = async (dir: string): Promise<Cache> => {
+  if (cache?.dir === dir) return cache;
+  try {
+    const saved = parseJson<Cache>(
+      await fs.promises.readFile(cachePath(), 'utf-8'),
+    );
+    if (saved.v === CACHE_VERSION && saved.dir === dir) return saved;
+  } catch {
+    /* no cache yet */
+  }
+  return { v: CACHE_VERSION, dir, matches: {} };
+};
+
+/** By match id. Null if no log covers the match. */
+export const getLogStats = (
+  reqs: CCLogRequest[],
+): Promise<Record<string, CCLogStats | null>> =>
+  queue(async () => {
+    const dir = logDir();
+    if (!dir) return {};
+    cache = await loadCache(dir);
+    const out: Record<string, CCLogStats | null> = {};
+    let changed = false;
+    for (const req of reqs) {
+      try {
+        const stats = cache.matches[req.id];
+        out[req.id] = stats === undefined ? await readMatch(dir, req) : stats;
+        if (stats === undefined && isSettled(req.end)) {
+          cache.matches[req.id] = out[req.id] ?? null;
+          changed = true;
+        }
+      } catch (e) {
+        console.warn('[CCLogDeaths] Failed to read log for', req.id, e);
+      }
+    }
+    if (changed) {
+      await fs.promises
+        .writeFile(cachePath(), JSON.stringify(cache))
+        .catch((e: unknown) =>
+          console.warn('[CCLogDeaths] Failed to save cache:', e),
+        );
+    }
+    return out;
+  });

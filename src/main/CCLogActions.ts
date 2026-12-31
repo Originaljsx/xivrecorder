@@ -15,116 +15,103 @@
  *
  * Values are from the tooltips, checked against logs. DoTs aren't covered.
  */
-import { CCLogActions } from './types';
+import type { LogLine } from 'parsing/logLine';
+import { CCLogActions, KeyActionKind } from './types';
+import {
+  Amounts,
+  Effect,
+  MatchTracker,
+  STATUS_TARGET,
+  addTo,
+  effectsOf,
+  expiry,
+  getOrAdd,
+  isDamage,
+  isPlayer,
+  rounded,
+  statusOf,
+  sumOf,
+} from './ccLog';
 import TYPICAL_DAMAGE from './typicalDamage';
 
-const START = '40000001';
-const END = '40000002';
-
-type Mitigation = {
-  /** Reduction, per stack if `perStack`. */
-  r: number;
-  /** Debuff on the attacker. */
-  onAttacker?: boolean;
+type Modifier = {
+  /** Share of the damage, per stack if `perStack`. */
+  by: number;
+  /** Who has the status. */
+  on: 'target' | 'attacker';
   /** Only between the holder and whoever applied it. */
   sourceOnly?: boolean;
   perStack?: boolean;
 };
 
-export const GUARD_STATUS = 3054;
+const GUARD_STATUS = 3054;
 /** After Shield Smite or Chain Stratagem. */
-export const GUARD_HALVED = 3673;
+const GUARD_HALVED = 3673;
 /**
  * Anything above this on a guarding player ignored Guard (Enchanted Riposte,
  * Seiton Tenchu etc.).
  */
 const GUARD_IGNORED_ABOVE = 1200;
 
-export const MITIGATION: Readonly<Record<number, Mitigation>> = {
-  // On the target.
-  [GUARD_STATUS]: { r: 0.99 },
-  [GUARD_HALVED]: { r: 0.5 },
-  2282: { r: 0.08 }, // Embolden
-  1452: { r: 0.1 }, // Lady of Crowns
-  4320: { r: 0.5 }, // Forte
-  1415: { r: 0.1 }, // Protect
-  3088: { r: 0.1 }, // Catalyze
-  5531: { r: 0.15 }, // Mountain Buster
-  3224: { r: 0.25 }, // Radiant Aegis
-  3037: { r: 0.2 }, // Salted Earth
-  2052: { r: 0.2 }, // Fan Dance
-  1240: { r: 0.33 }, // Chiten
-  4117: { r: 0.25 }, // Chocobastion
-  4295: { r: 0.1 }, // Heart of Corundum
-  2178: { r: 0.25 }, // Warden's Grace
-  4096: { r: 0.5 }, // Hardened Scales
-  4316: { r: 0.2 }, // Wreath of Ice
-  3188: { r: 0.15 }, // Shield Oath
-  4304: { r: 0.15 }, // Doton
-  3210: { r: 0.33 }, // Phalanx
-  3162: { r: 0.25 }, // Honing Dance
-  3052: { r: 0.25 }, // Relentless Rush
-  // On the attacker.
-  3106: { r: 0.1, onAttacker: true, perStack: true }, // Celestial Tide
-  3179: { r: 0.5, onAttacker: true, sourceOnly: true }, // Horrid Roar
-  4333: { r: 0.33, onAttacker: true }, // Lethargy
-  3256: { r: 0.1, onAttacker: true }, // Orogeny
-  3232: { r: 0.5, onAttacker: true }, // Revelation
-  3242: { r: 0.15, onAttacker: true, sourceOnly: true }, // Monomachy
+const MITIGATION: Readonly<Record<number, Modifier | undefined>> = {
+  [GUARD_STATUS]: { by: 0.99, on: 'target' },
+  [GUARD_HALVED]: { by: 0.5, on: 'target' },
+  2282: { by: 0.08, on: 'target' }, // Embolden
+  1452: { by: 0.1, on: 'target' }, // Lady of Crowns
+  4320: { by: 0.5, on: 'target' }, // Forte
+  1415: { by: 0.1, on: 'target' }, // Protect
+  3088: { by: 0.1, on: 'target' }, // Catalyze
+  5531: { by: 0.15, on: 'target' }, // Mountain Buster
+  3224: { by: 0.25, on: 'target' }, // Radiant Aegis
+  3037: { by: 0.2, on: 'target' }, // Salted Earth
+  2052: { by: 0.2, on: 'target' }, // Fan Dance
+  1240: { by: 0.33, on: 'target' }, // Chiten
+  4117: { by: 0.25, on: 'target' }, // Chocobastion
+  4295: { by: 0.1, on: 'target' }, // Heart of Corundum
+  2178: { by: 0.25, on: 'target' }, // Warden's Grace
+  4096: { by: 0.5, on: 'target' }, // Hardened Scales
+  4316: { by: 0.2, on: 'target' }, // Wreath of Ice
+  3188: { by: 0.15, on: 'target' }, // Shield Oath
+  4304: { by: 0.15, on: 'target' }, // Doton
+  3210: { by: 0.33, on: 'target' }, // Phalanx
+  3162: { by: 0.25, on: 'target' }, // Honing Dance
+  3052: { by: 0.25, on: 'target' }, // Relentless Rush
+  3106: { by: 0.1, on: 'attacker', perStack: true }, // Celestial Tide
+  3179: { by: 0.5, on: 'attacker', sourceOnly: true }, // Horrid Roar
+  4333: { by: 0.33, on: 'attacker' }, // Lethargy
+  3256: { by: 0.1, on: 'attacker' }, // Orogeny
+  3232: { by: 0.5, on: 'attacker' }, // Revelation
+  3242: { by: 0.15, on: 'attacker', sourceOnly: true }, // Monomachy
 };
 
-type Amplification = {
-  /** Extra damage, per stack if `perStack`. */
-  b: number;
-  /** Buff on the attacker, otherwise debuff on the target. */
-  onAttacker?: boolean;
-  perStack?: boolean;
-};
-
-export const AMPLIFICATION: Readonly<Record<number, Amplification>> = {
-  // On the target.
-  3053: { b: 0.05, perStack: true }, // Relentless Shrapnel
-  3154: { b: 0.2 }, // Chain Saw
-  3085: { b: 0.2 }, // Miracle of Nature
-  4283: { b: 0.1 }, // Shield Smite
-  3029: { b: 0.1 }, // Onslaught
-  1406: { b: 0.1 }, // Chain Stratagem
-  1451: { b: 0.1 }, // Lord of Crowns
-  3113: { b: 0.1 }, // Toxikon
-  4303: { b: 0.1 }, // Dokumori
-  4111: { b: 0.1 }, // Clawed Muse
-  // On the attacker.
-  3105: { b: 0.1, onAttacker: true, perStack: true }, // Celestial River
-  3145: { b: 0.1, onAttacker: true }, // Heroes' Fantasia (Final Fantasia)
-  3139: { b: 0.05, onAttacker: true }, // Frontline March
-  4119: { b: 0.1, onAttacker: true }, // Star Prism
-  3093: { b: 0.1, onAttacker: true }, // Desperate Measures
-  2282: { b: 0.08, onAttacker: true }, // Embolden
-  2022: { b: 0.1, onAttacker: true }, // Saber Dance
+const AMPLIFICATION: Readonly<Record<number, Modifier | undefined>> = {
+  3053: { by: 0.05, on: 'target', perStack: true }, // Relentless Shrapnel
+  3154: { by: 0.2, on: 'target' }, // Chain Saw
+  3085: { by: 0.2, on: 'target' }, // Miracle of Nature
+  4283: { by: 0.1, on: 'target' }, // Shield Smite
+  3029: { by: 0.1, on: 'target' }, // Onslaught
+  1406: { by: 0.1, on: 'target' }, // Chain Stratagem
+  1451: { by: 0.1, on: 'target' }, // Lord of Crowns
+  3113: { by: 0.1, on: 'target' }, // Toxikon
+  4303: { by: 0.1, on: 'target' }, // Dokumori
+  4111: { by: 0.1, on: 'target' }, // Clawed Muse
+  3105: { by: 0.1, on: 'attacker', perStack: true }, // Celestial River
+  3145: { by: 0.1, on: 'attacker' }, // Heroes' Fantasia (Final Fantasia)
+  3139: { by: 0.05, on: 'attacker' }, // Frontline March
+  4119: { by: 0.1, on: 'attacker' }, // Star Prism
+  3093: { by: 0.1, on: 'attacker' }, // Desperate Measures
+  2282: { by: 0.08, on: 'attacker' }, // Embolden
+  2022: { by: 0.1, on: 'attacker' }, // Saber Dance
 };
 
 /**
  * Invulnerabilities. Mesotes only works against enemies without Lype, so
  * Hallowed Ground gets the credit if both are up.
  */
-export const NULLIFYING: readonly number[] = [
+const NULLIFYING: readonly number[] = [
   1302, // Hallowed Ground
   3119, // Mesotes
 ];
-
-export enum KeyActionKind {
-  Defensive = 0,
-  /** Stun, silence, deep freeze, transformation, knockback */
-  CrowdControl = 1,
-  Hinder = 2,
-  Guard = 3,
-  /** Shield Smite or Chain Stratagem on Guard */
-  GuardCrack = 4,
-  /** Damage taken debuff on an enemy */
-  Vulnerability = 5,
-  /** Damage buff on allies. 6 is medicine kits in the plugin. */
-  Amplification = 7,
-}
 
 /**
  * Damage taken debuffs. Miracle of Nature is left out since it's crowd control,
@@ -240,137 +227,67 @@ const LIMIT_BREAKS: ReadonlySet<number> = new Set([
 /** Same player and action within this time is one use. */
 const MERGE_MS = 1500;
 
-type StatusOn = { src: string; stacks: number; until: number };
+type Applied = { src: string; stacks: number };
+type StatusOn = Applied & { until: number };
+type Active = Iterable<readonly [number, Applied]>;
 type Share = { src: string; status: number; amount: number };
 
-/** `onAttacker` is undefined if unknown. */
+/** Splits `total(weights)` between the statuses that apply, by weight. */
+const split = (
+  modifiers: Readonly<Record<number, Modifier | undefined>>,
+  active: Record<Modifier['on'], Active>,
+  applies: (status: number, on: Applied, m: Modifier) => boolean,
+  weigh: (by: number) => number,
+  total: (weights: number) => number,
+): Share[] => {
+  const shares = (['target', 'attacker'] as const).flatMap((side) =>
+    [...active[side]].flatMap(([status, on]) => {
+      const m = modifiers[status];
+      if (m?.on !== side || !applies(status, on, m)) return [];
+      const stacks = m.perStack ? Math.max(1, on.stacks) : 1;
+      return [{ src: on.src, status, amount: weigh(m.by * stacks) }];
+    }),
+  );
+  const weights = shares.reduce((sum, s) => sum + s.amount, 0);
+  return shares.map((s) => ({
+    ...s,
+    amount: (total(weights) * s.amount) / weights,
+  }));
+};
+
 export const splitMitigation = (
   damage: number,
   attacker: string,
   target: string,
-  onTarget: Iterable<[number, { src: string; stacks: number }]>,
-  onAttacker?: Iterable<[number, { src: string; stacks: number }]>,
-): Share[] => {
-  if (damage <= 0) return [];
-  const out: Share[] = [];
-  let total = 0;
-  const consider = (
-    status: number,
-    on: { src: string; stacks: number },
-    attackerSide: boolean,
-    other: string,
-  ) => {
-    const m = MITIGATION[status];
-    if (!m || Boolean(m.onAttacker) !== attackerSide) return;
-    if (m.sourceOnly && on.src !== other) return;
-    if (status === GUARD_STATUS && damage > GUARD_IGNORED_ABOVE) return;
-    const r = Math.min(
-      0.99,
-      Math.max(0, m.perStack ? m.r * Math.max(1, on.stacks) : m.r),
-    );
-    if (r <= 0) return;
-    const weight = -Math.log(1 - r);
-    total += weight;
-    out.push({ src: on.src, status, amount: weight });
-  };
-  for (const [status, on] of onTarget) consider(status, on, false, attacker);
-  if (onAttacker) {
-    for (const [status, on] of onAttacker) consider(status, on, true, target);
-  }
-  if (out.length === 0) return out;
-  // exp(total) = 1 / product(1 - r)
-  const prevented = damage * (Math.exp(total) - 1);
-  out.forEach((s) => {
-    // eslint-disable-next-line no-param-reassign
-    s.amount = (prevented * s.amount) / total;
-  });
-  return out;
-};
+  onTarget: Active,
+  onAttacker: Active = [],
+) =>
+  split(
+    MITIGATION,
+    { target: onTarget, attacker: onAttacker },
+    (status, on, m) =>
+      (!m.sourceOnly || on.src === (m.on === 'target' ? attacker : target)) &&
+      (status !== GUARD_STATUS || damage <= GUARD_IGNORED_ABOVE),
+    (by) => -Math.log(1 - Math.min(0.99, by)),
+    // exp(weights) = 1 / product(1 - r)
+    (weights) => damage * (Math.exp(weights) - 1),
+  );
 
 /** Skips the attacker's own buffs. */
 export const splitAmplification = (
   damage: number,
   attacker: string,
-  onTarget: Iterable<[number, { src: string; stacks: number }]>,
-  onAttacker?: Iterable<[number, { src: string; stacks: number }]>,
-): Share[] => {
-  if (damage <= 0) return [];
-  const out: Share[] = [];
-  let total = 0;
-  const consider = (
-    status: number,
-    on: { src: string; stacks: number },
-    attackerSide: boolean,
-  ) => {
-    const a = AMPLIFICATION[status];
-    if (!a || Boolean(a.onAttacker) !== attackerSide) return;
-    const b = a.perStack ? a.b * Math.max(1, on.stacks) : a.b;
-    if (b <= 0) return;
-    const weight = Math.log(1 + b);
-    total += weight;
-    out.push({ src: on.src, status, amount: weight });
-  };
-  for (const [status, on] of onTarget) consider(status, on, false);
-  if (onAttacker) {
-    for (const [status, on] of onAttacker) consider(status, on, true);
-  }
-  if (out.length === 0) return out;
-  // exp(-total) = 1 / product(1 + b)
-  const added = damage * (1 - Math.exp(-total));
-  return out
-    .filter((s) => s.src !== attacker)
-    .map((s) => ({ ...s, amount: (added * s.amount) / total }));
-};
-
-const isPlayer = (id: string | undefined) =>
-  Boolean(id && id.length === 8 && id.startsWith('10'));
-
-const damageOf = (f: string[]): number => {
-  let sum = 0;
-  for (let i = 8; i < 24; i += 2) {
-    const flags = f[i];
-    if (!flags || flags === '0') continue;
-    const type = parseInt(flags, 16) & 0xff;
-    if (type !== 3 && type !== 5 && type !== 6) continue;
-    const v = (f[i + 1] ?? '').padStart(8, '0');
-    let n: number;
-    if (v[4] === '4') {
-      const a = parseInt(v.slice(0, 2), 16);
-      const b = parseInt(v.slice(2, 4), 16);
-      const d = parseInt(v.slice(6, 8), 16);
-      n = (d << 16) | (a << 8) | ((b - d) & 0xff);
-    } else {
-      n = parseInt(v.slice(0, 4), 16);
-    }
-    if (Number.isFinite(n)) sum += n;
-  }
-  return sum;
-};
-
-/**
- * 'nullified' is 0 damage and flagged as invulnerable. Fully absorbed or
- * guarded hits are neither.
- */
-const hitKind = (f: string[]): 'nullified' | 'plain' | undefined => {
-  let nullified = false;
-  let plain = false;
-  let other = false;
-  for (let i = 8; i < 24; i += 2) {
-    const flags = f[i];
-    if (!flags || flags === '0') continue;
-    const n = parseInt(flags, 16);
-    const type = n & 0xff;
-    if (type !== 3 && type !== 5 && type !== 6) continue;
-    const marker = (n >> 8) & 0x0f;
-    const zero =
-      parseInt((f[i + 1] ?? '').padStart(8, '0').slice(0, 4), 16) === 0;
-    if (zero && marker === 1) nullified = true;
-    else if (!zero && marker === 0) plain = true;
-    else other = true;
-  }
-  if (nullified) return 'nullified';
-  return plain && !other ? 'plain' : undefined;
-};
+  onTarget: Active,
+  onAttacker: Active = [],
+) =>
+  split(
+    AMPLIFICATION,
+    { target: onTarget, attacker: onAttacker },
+    () => true,
+    (by) => Math.log(1 + by),
+    // exp(-weights) = 1 / product(1 + b)
+    (weights) => damage * (1 - Math.exp(-weights)),
+  ).filter((s) => s.src !== attacker);
 
 type KeyEvent = {
   t: number;
@@ -381,36 +298,87 @@ type KeyEvent = {
   targets: string[];
 };
 
-export type MitigationStat = {
+type Use = {
+  kind: KeyActionKind;
+  status: number;
+  /** The target was affected. */
+  landed: boolean;
+};
+
+/** What makes an action worth showing on the timeline, if anything. */
+const effectOf = (
+  action: number,
+  effects: Effect[],
+  onOther: boolean,
+): Use | undefined => {
+  const amplifies = AMPLIFIES.get(action);
+  if (amplifies !== undefined) {
+    return {
+      kind: KeyActionKind.Amplification,
+      status: amplifies,
+      landed: onOther && amplifies !== SABER_DANCE_STATUS,
+    };
+  }
+  if (DEFENSIVES.has(action)) {
+    return { kind: KeyActionKind.Defensive, status: 0, landed: onOther };
+  }
+  if (GUARD_ACTIONS.has(action)) {
+    return { kind: KeyActionKind.Guard, status: 0, landed: false };
+  }
+  if (!onOther) return undefined;
+  const applied = effects
+    .filter((e) => e.type === STATUS_TARGET)
+    .map((e) => e.status);
+  const hard = applied.findLast((id) => HARD_CONTROL.has(id));
+  const soft = applied.find((id) => SOFT_CONTROL.has(id));
+  const vulnerability = applied.find((id) => VULNERABILITIES.has(id));
+  if (hard || effects.some((e) => isDisplacement(e.type))) {
+    const status = hard ?? soft ?? 0;
+    return { kind: KeyActionKind.CrowdControl, status, landed: true };
+  }
+  if (soft) return { kind: KeyActionKind.Hinder, status: soft, landed: true };
+  if (!vulnerability) return undefined;
+  return {
+    kind: KeyActionKind.Vulnerability,
+    status: vulnerability,
+    landed: true,
+  };
+};
+
+const merge = (event: KeyEvent, kind: KeyActionKind, status: number) => {
+  const { Vulnerability } = KeyActionKind;
+  // Only use a vulnerability's status if there's nothing else.
+  const isBetter =
+    HARD_CONTROL.has(status) ||
+    !event.status ||
+    (event.kind === Vulnerability && status !== 0);
+  if (kind !== Vulnerability && isBetter) event.status = status;
+  if (kind < event.kind) event.kind = kind;
+};
+
+const addTarget = (e: KeyEvent, name: string) => {
+  if (!e.targets.includes(name)) e.targets.push(name);
+};
+
+type MitigationStat = {
   total: number;
-  by: Record<string, number>;
+  by: Amounts;
   /** Part of `total` from Guard. */
   guard: number;
   guardNames: string[];
 };
 
-export type AmplificationStat = {
-  total: number;
-  /** Status name -> extra damage on other players' hits. */
-  by: Record<string, number>;
-};
-
-export default class ActionTracker {
-  private names = new Map<string, string>();
-
-  /** Pet or turret id -> owner. */
-  private owners = new Map<string, string>();
-
+export default class ActionTracker extends MatchTracker {
   private statuses = new Map<string, Map<number, StatusOn>>();
 
-  private statusNames = new Map<number, string>();
+  /** By character and status name. */
+  private mitigation = new Map<string, Amounts>();
 
-  private mitigation = new Map<string, MitigationStat>();
+  /** Extra damage on other players' hits, by character and status name. */
+  private amplification = new Map<string, Amounts>();
 
-  private amplification = new Map<string, AmplificationStat>();
-
-  /** Action -> [damage, hits] this match. Fallback for typicalDamage.ts. */
-  private seen = new Map<number, [number, number]>();
+  /** Damage of each hit this match. Fallback for typicalDamage.ts. */
+  private seen = new Map<number, number[]>();
 
   private events: KeyEvent[] = [];
 
@@ -423,88 +391,66 @@ export default class ActionTracker {
     landed: boolean;
   }[] = [];
 
-  private counting = false;
-
-  private ended = false;
-
-  constructor(private matchStart: number) {}
-
-  private live(id: string, t: number): Map<number, StatusOn> | undefined {
-    const m = this.statuses.get(id);
-    if (!m) return undefined;
-    m.forEach((s, status) => {
-      if (s.until < t) m.delete(status);
-    });
-    return m;
+  protected clear() {
+    this.statuses.clear();
+    this.seen.clear();
+    this.begin();
   }
 
-  private credit(shares: Share[]) {
-    if (!this.counting || this.ended) return;
-    shares.forEach((s) => {
-      const name = this.names.get(this.owners.get(s.src) ?? s.src);
-      if (!name) return;
-      let stat = this.mitigation.get(name);
-      if (!stat) {
-        stat = { total: 0, by: {}, guard: 0, guardNames: [] };
-        this.mitigation.set(name, stat);
-      }
-      stat.total += s.amount;
-      const label = this.statusNames.get(s.status) ?? `Status ${s.status}`;
-      stat.by[label] = (stat.by[label] ?? 0) + s.amount;
-      if (s.status === GUARD_STATUS || s.status === GUARD_HALVED) {
-        stat.guard += s.amount;
-      }
-    });
+  protected begin() {
+    this.mitigation.clear();
+    this.amplification.clear();
+    this.events = [];
   }
 
-  private creditAmplified(shares: Share[]) {
-    if (!this.counting || this.ended) return;
+  private active(id: string, t: number) {
+    const on = getOrAdd(this.statuses, id, () => new Map<number, StatusOn>());
+    on.forEach((s, status) => {
+      if (s.until < t) on.delete(status);
+    });
+    return on;
+  }
+
+  private credit(to: Map<string, Amounts>, shares: Share[]) {
+    if (!this.counting) return;
     shares.forEach((s) => {
-      const name = this.names.get(this.owners.get(s.src) ?? s.src);
+      const name = this.names.get(this.ownerOf(s.src));
       if (!name) return;
-      let stat = this.amplification.get(name);
-      if (!stat) {
-        stat = { total: 0, by: {} };
-        this.amplification.set(name, stat);
-      }
-      stat.total += s.amount;
-      const label = this.statusNames.get(s.status) ?? `Status ${s.status}`;
-      stat.by[label] = (stat.by[label] ?? 0) + s.amount;
+      const by = getOrAdd(to, name, () => ({}));
+      addTo(by, this.statusName(s.status), s.amount);
     });
   }
 
   /** Absorbed damage was mitigated too, but never shows up as a hit. */
   absorbed(owner: string, hp: number, t: number) {
-    const on = this.live(owner, t);
-    if (!on || on.size === 0) return;
-    this.credit(splitMitigation(hp, '', owner, on));
+    this.credit(
+      this.mitigation,
+      splitMitigation(hp, '', owner, this.active(owner, t)),
+    );
   }
 
   /** Nullified hits have no damage, so use the typical amount. */
   private nullified(target: string, action: number, t: number) {
-    const seen = this.seen.get(action);
-    const typical =
-      TYPICAL_DAMAGE[action] ?? (seen && seen[1] > 0 ? seen[0] / seen[1] : 0);
-    if (typical <= 0) return;
-    const on = this.live(target, t);
-    if (!on) return;
+    const seen = this.seen.get(action) ?? [];
+    const amount =
+      TYPICAL_DAMAGE[action] ?? seen.reduce((a, b) => a + b, 0) / seen.length;
+    const on = this.active(target, t);
     const status = NULLIFYING.find((id) => on.has(id));
-    if (status === undefined) return;
-    this.credit([{ src: on.get(status)!.src, status, amount: typical }]);
+    const src = status && on.get(status)?.src;
+    if (!src || !amount) return;
+    this.credit(this.mitigation, [{ src, status, amount }]);
   }
 
   /** Credits the last Shield Smite or Chain Stratagem that landed. */
   private guardCracked(tgt: string, name: string, t: number) {
-    if (!this.counting || this.ended) return;
     // The log can repeat active statuses.
-    if (this.live(tgt, t)?.has(GUARD_HALVED)) return;
+    if (!this.counting || this.active(tgt, t).has(GUARD_HALVED)) return;
     const hits = this.crackHits.filter(
       (h) => h.tgt === tgt && t - h.t <= GUARD_CRACK_MS,
     );
-    if (hits.length === 0) return;
-    // Prefer one that landed, others may still be in flight.
-    const hit =
-      [...hits].reverse().find((h) => h.landed) ?? hits[hits.length - 1];
+    // Others may still be in flight.
+    const hit = hits.findLast((h) => h.landed) ?? hits.at(-1);
+    if (!hit) return;
     this.events.push({
       t,
       action: hit.action,
@@ -515,241 +461,113 @@ export default class ActionTracker {
     });
   }
 
-  private action(f: string[], t: number) {
-    const src = f[2];
-    const tgt = f[6];
-    if (isPlayer(src)) this.names.set(src, f[3]);
-    if (isPlayer(tgt)) this.names.set(tgt, f[7]);
-    const owner = this.owners.get(src);
-    const attacker = owner ?? src;
-
-    if (isPlayer(tgt) && tgt !== attacker) {
-      const damage = damageOf(f);
-      const kind = hitKind(f);
-      const id = parseInt(f[4], 16);
-      if (kind === 'nullified') {
-        this.nullified(tgt, id, t);
-      } else if (kind === 'plain' && damage > 0) {
-        const s = this.seen.get(id) ?? [0, 0];
-        this.seen.set(id, [s[0] + damage, s[1] + 1]);
-      }
-      if (damage > 0) {
-        const onTarget = this.live(tgt, t) ?? new Map<number, StatusOn>();
-        // Pets don't have their owner's debuffs.
-        const onAttacker = isPlayer(src) ? this.live(src, t) : undefined;
-        if (onTarget.size > 0 || (onAttacker?.size ?? 0) > 0) {
-          this.credit(
-            splitMitigation(damage, attacker, tgt, onTarget, onAttacker),
-          );
-          this.creditAmplified(
-            splitAmplification(damage, attacker, onTarget, onAttacker),
-          );
-        }
-      }
+  private hit(f: LogLine, effects: Effect[], t: number) {
+    const [src, tgt] = [f[2], f[6]];
+    const action = parseInt(f[4], 16);
+    const attacker = this.ownerOf(src);
+    const hits = effects.filter(isDamage);
+    if (!hits.length || !isPlayer(tgt) || tgt === attacker) return;
+    // Fully absorbed or guarded hits are 0 too, but not flagged.
+    if (hits.some((e) => !e.status && e.marker === 1)) {
+      this.nullified(tgt, action, t);
     }
-
-    if (!isPlayer(src) || !this.counting || this.ended) return;
-    let action = parseInt(f[4], 16);
-    if (!action || LIMIT_BREAKS.has(action)) return;
-
-    let control = 0;
-    let vulnerability = 0;
-    let displaced = false;
-    const other = isPlayer(tgt) && tgt !== src;
-    if (other && GUARD_CRACK_ACTIONS.has(action)) {
-      this.crackHits = this.crackHits.filter((h) => t - h.t <= GUARD_CRACK_MS);
-      this.crackHits.push({
-        t,
-        actor: f[3],
-        action,
-        tgt,
-        landed: Number(f[52]) < USE_ANIMATION_LOCK,
-      });
+    const damage = hits.reduce((sum, e) => sum + e.amount, 0);
+    if (damage <= 0) return;
+    if (hits.every((e) => e.status && !e.marker)) {
+      getOrAdd(this.seen, action, () => []).push(damage);
     }
-    if (other) {
-      for (let i = 8; i < 24; i += 2) {
-        const flags = f[i];
-        if (!flags || flags === '0') continue;
-        const type = parseInt(flags, 16) & 0xff;
-        if (type === 0x0e) {
-          const status = parseInt(
-            (f[i + 1] ?? '').padStart(8, '0').slice(0, 4),
-            16,
-          );
-          if (
-            HARD_CONTROL.has(status) ||
-            (control === 0 && SOFT_CONTROL.has(status))
-          ) {
-            control = status;
-          } else if (vulnerability === 0 && VULNERABILITIES.has(status)) {
-            vulnerability = status;
-          }
-        } else if (isDisplacement(type)) {
-          displaced = true;
-        }
-      }
-    }
-
-    let kind: KeyActionKind;
-    let landed = false;
-    const amplifies = AMPLIFIES.get(action);
-    if (amplifies !== undefined) {
-      kind = KeyActionKind.Amplification;
-      control = amplifies;
-      landed = other && amplifies !== SABER_DANCE_STATUS;
-      if (action === STAR_PRISM_ALLIES) action = STAR_PRISM;
-    } else if (DEFENSIVES.has(action)) {
-      kind = KeyActionKind.Defensive;
-      control = 0;
-      landed = other;
-    } else if (GUARD_ACTIONS.has(action)) {
-      kind = KeyActionKind.Guard;
-      control = 0;
-    } else if (!other || (control === 0 && !displaced && vulnerability === 0)) {
-      return;
-    } else {
-      landed = true;
-      if (displaced || HARD_CONTROL.has(control)) {
-        kind = KeyActionKind.CrowdControl;
-      } else if (control !== 0) {
-        kind = KeyActionKind.Hinder;
-      } else {
-        kind = KeyActionKind.Vulnerability;
-        control = vulnerability;
-      }
-    }
-
-    const actor = f[3];
-    let ev: KeyEvent | undefined;
-    for (let i = this.events.length - 1; i >= 0; i--) {
-      const e = this.events[i];
-      if (t - e.t > MERGE_MS) break;
-      if (e.action === action && e.actor === actor) {
-        ev = e;
-        break;
-      }
-    }
-    if (!ev) {
-      ev = { t, action, kind, actor, status: control, targets: [] };
-      this.events.push(ev);
-    } else {
-      const wasVulnerability = ev.kind === KeyActionKind.Vulnerability;
-      if (kind < ev.kind) ev.kind = kind;
-      if (kind === KeyActionKind.Vulnerability) {
-        // Only use the debuff's status if there's nothing else.
-        if (wasVulnerability && ev.status === 0) ev.status = control;
-      } else if (
-        HARD_CONTROL.has(control) ||
-        ev.status === 0 ||
-        (wasVulnerability && control !== 0)
-      ) {
-        ev.status = control;
-      }
-    }
-    const { targets } = ev;
-    const on = (name?: string) => {
-      if (name && !targets.includes(name)) targets.push(name);
-    };
-    if (action === FAN_DANCE) {
-      this.statuses.forEach((_, id) => {
-        if (id === src) return;
-        if (this.live(id, t)?.get(FAN_DANCE_STATUS)?.src === src) {
-          on(this.names.get(id));
-        }
-      });
-    } else if (landed) on(f[7]);
+    const onTarget = this.active(tgt, t);
+    // Pets don't have their owner's debuffs.
+    const onAttacker = isPlayer(src) ? this.active(src, t) : [];
+    this.credit(
+      this.mitigation,
+      splitMitigation(damage, attacker, tgt, onTarget, onAttacker),
+    );
+    this.credit(
+      this.amplification,
+      splitAmplification(damage, attacker, onTarget, onAttacker),
+    );
   }
 
-  private saberDanced(actor: string, partner: string, t: number) {
-    const ev = [...this.events]
-      .reverse()
-      .find(
+  private use(f: LogLine, effects: Effect[], t: number) {
+    const [src, actor, tgt] = [f[2], f[3], f[6]];
+    const id = parseInt(f[4], 16);
+    if (!isPlayer(src) || !this.counting || !id || LIMIT_BREAKS.has(id)) return;
+    const onOther = isPlayer(tgt) && tgt !== src;
+    if (onOther && GUARD_CRACK_ACTIONS.has(id)) {
+      const landed = f[52] !== '' && Number(f[52]) < USE_ANIMATION_LOCK;
+      this.crackHits.push({ t, actor, action: id, tgt, landed });
+    }
+    const use = effectOf(id, effects, onOther);
+    if (!use) return;
+    const { kind, status, landed } = use;
+    const action = id === STAR_PRISM_ALLIES ? STAR_PRISM : id;
+
+    let event = this.events.findLast(
+      (e) => t - e.t <= MERGE_MS && e.action === action && e.actor === actor,
+    );
+    if (!event) {
+      event = { t, action, kind, actor, status, targets: [] };
+      this.events.push(event);
+    } else merge(event, kind, status);
+    if (action !== FAN_DANCE) {
+      if (landed) addTarget(event, f[7]);
+      return;
+    }
+    for (const player of this.statuses.keys()) {
+      const name = this.names.get(player);
+      const danced = this.active(player, t).get(FAN_DANCE_STATUS)?.src === src;
+      if (player !== src && danced && name) addTarget(event, name);
+    }
+  }
+
+  private gained(f: LogLine, t: number) {
+    const s = statusOf(f);
+    if (!isPlayer(s.tgt)) return;
+    const matters =
+      MITIGATION[s.status] ??
+      AMPLIFICATION[s.status] ??
+      NULLIFYING.includes(s.status);
+    if (!matters) return;
+    if (s.status === GUARD_HALVED) this.guardCracked(s.tgt, s.tgtName, t);
+    if (s.status === SABER_DANCE_STATUS && s.src !== s.tgt) {
+      const dance = this.events.findLast(
         (e) =>
-          e.actor === actor &&
+          e.actor === s.srcName &&
           e.kind === KeyActionKind.Amplification &&
           e.status === SABER_DANCE_STATUS &&
           t - e.t <= SABER_DANCE_MS,
       );
-    if (ev && !ev.targets.includes(partner)) ev.targets.push(partner);
+      if (dance) addTarget(dance, s.tgtName);
+    }
+    this.active(s.tgt, t).set(s.status, {
+      src: s.src,
+      stacks: s.stacks,
+      until: expiry(t, s.secs, 1500),
+    });
   }
 
-  add(f: string[], t: number) {
-    if (this.ended) return;
+  protected line(f: LogLine, t: number) {
     switch (f[0]) {
-      case '01':
-        if (t <= this.matchStart + 30_000) {
-          this.names.clear();
-          this.owners.clear();
-          this.statuses.clear();
-          this.mitigation.clear();
-          this.amplification.clear();
-          this.seen.clear();
-          this.events = [];
-          this.counting = false;
-        } else {
-          this.ended = true;
-        }
-        break;
-      case '33':
-        if (f[3] === START) {
-          this.mitigation.clear();
-          this.amplification.clear();
-          this.events = [];
-          this.counting = true;
-        } else if (f[3] === END && t > this.matchStart - 20_000) {
-          // Ignore the end of the previous match.
-          this.ended = true;
-        }
-        break;
-      case '03': {
-        const owner = (f[6] ?? '').padStart(8, '0').toUpperCase();
-        if (!isPlayer(f[2]) && isPlayer(owner)) this.owners.set(f[2], owner);
-        else if (isPlayer(f[2])) this.names.set(f[2], f[3]);
+      case '21':
+      case '22': {
+        if (!f[44]) break;
+        const effects = effectsOf(f);
+        this.hit(f, effects, t);
+        this.use(f, effects, t);
         break;
       }
-      case '21':
-      case '22':
-        if (f.length >= 24) this.action(f, t);
-        break;
       case '25':
         this.statuses.delete(f[2]);
         break;
-      case '26': {
-        const status = parseInt(f[2], 16);
-        if (!status || !isPlayer(f[7])) break;
-        if (isPlayer(f[5])) this.names.set(f[5], f[6]);
-        this.names.set(f[7], f[8]);
-        if (
-          !MITIGATION[status] &&
-          !AMPLIFICATION[status] &&
-          !NULLIFYING.includes(status)
-        ) {
-          break;
-        }
-        this.statusNames.set(status, f[3]);
-        if (status === GUARD_HALVED) this.guardCracked(f[7], f[8], t);
-        if (status === SABER_DANCE_STATUS && f[5] !== f[7]) {
-          this.saberDanced(f[6], f[8], t);
-        }
-        let m = this.statuses.get(f[7]);
-        if (!m) {
-          m = new Map();
-          this.statuses.set(f[7], m);
-        }
-        const dur = Number(f[4]);
-        m.set(status, {
-          src: f[5],
-          stacks: parseInt(f[9], 16) || 0,
-          // Fallback if the "wears off" line is missing.
-          until: dur > 0 && dur < 3600 ? t + dur * 1000 + 1500 : Infinity,
-        });
+      case '26':
+        this.gained(f, t);
         break;
-      }
       case '30': {
-        const status = parseInt(f[2], 16);
-        const on = this.statuses.get(f[7])?.get(status);
-        // Someone else has re-applied it since.
-        if (on && on.src === f[5]) this.statuses.get(f[7])!.delete(status);
+        const { status, src, tgt } = statusOf(f);
+        const on = this.statuses.get(tgt);
+        // Someone else may have re-applied it since.
+        if (on?.get(status)?.src === src) on.delete(status);
         break;
       }
       default:
@@ -758,62 +576,49 @@ export default class ActionTracker {
 
   /** By character name. */
   mitigated(): Record<string, MitigationStat> {
+    const guards = new Set(
+      [GUARD_STATUS, GUARD_HALVED].map((id) => this.statusName(id)),
+    );
     const out: Record<string, MitigationStat> = {};
-    const guardNames = [
-      ...new Set(
-        [GUARD_STATUS, GUARD_HALVED].map(
-          (id) => this.statusNames.get(id) ?? `Status ${id}`,
-        ),
-      ),
-    ];
-    this.mitigation.forEach((s, name) => {
-      if (s.total < 1) return;
-      const by: Record<string, number> = {};
-      Object.entries(s.by).forEach(([k, v]) => {
-        if (v >= 1) by[k] = Math.round(v);
-      });
+    this.mitigation.forEach((amounts, name) => {
+      const by = rounded(amounts);
+      const guardNames = [...guards].filter((n) => n in by);
+      const guard = [...guards].reduce((sum, n) => sum + (amounts[n] ?? 0), 0);
+      const total = sumOf(amounts);
+      if (total < 1) return;
       out[name] = {
-        total: Math.round(s.total),
+        total: Math.round(total),
         by,
-        guard: Math.round(s.guard),
-        guardNames: guardNames.filter((n) => n in by),
+        guard: Math.round(guard),
+        guardNames,
       };
     });
     return out;
   }
 
   /** By character name. */
-  amplified(): Record<string, AmplificationStat> {
-    const out: Record<string, AmplificationStat> = {};
-    this.amplification.forEach((s, name) => {
-      if (s.total < 1) return;
-      const by: Record<string, number> = {};
-      Object.entries(s.by).forEach(([k, v]) => {
-        if (v >= 1) by[k] = Math.round(v);
-      });
-      out[name] = { total: Math.round(s.total), by };
+  amplified(): Record<string, { total: number; by: Amounts }> {
+    const out: Record<string, { total: number; by: Amounts }> = {};
+    this.amplification.forEach((by, name) => {
+      const total = sumOf(by);
+      if (total < 1) return;
+      out[name] = { total: Math.round(total), by: rounded(by) };
     });
     return out;
   }
 
   actions(): CCLogActions {
-    const names: string[] = [];
-    const index = (name: string) => {
-      let i = names.indexOf(name);
-      if (i < 0) i = names.push(name) - 1;
-      return i;
-    };
-    const ev = this.events.map(
-      (e) =>
-        [
-          e.t,
-          e.action,
-          e.kind,
-          index(e.actor),
-          e.status,
-          ...e.targets.map(index),
-        ] as number[],
-    );
+    const names = [
+      ...new Set(this.events.flatMap((e) => [e.actor, ...e.targets])),
+    ];
+    const ev = this.events.map((e) => [
+      e.t,
+      e.action,
+      e.kind,
+      names.indexOf(e.actor),
+      e.status,
+      ...e.targets.map((n) => names.indexOf(n)),
+    ]);
     return { names, ev };
   }
 }

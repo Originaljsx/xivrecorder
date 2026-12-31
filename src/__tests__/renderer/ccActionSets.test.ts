@@ -1,4 +1,4 @@
-import { combineActions } from '../../renderer/components/PvpStats/ccActionSets';
+import { combineActions } from 'renderer/stats/actionSets';
 
 const row = (id: number, n: number, isStatus = false) => ({
   id,

@@ -1,33 +1,41 @@
-import { CCReplay, CCReplayEvent, PvpStatsMatch } from '../../main/types';
+import type { CCReplay, CCReplayEvent, PvpStatsMatch } from 'main/types';
 import {
-  assignKits,
-  buildKits,
-  buildModel,
   arenaTimerAt,
   castBy,
-  kitCooldown,
-  markerHeading,
-  markerPosition,
-  buildTerrain,
-  firstEventAt,
-  heatWaveAt,
-  heightAt,
-  hoverSpots,
+  isHeatWave,
+  showsCaster,
+} from 'renderer/replay/arena';
+import {
+  SIGN_ICONS,
+  guardCooldownAt,
+  lastUseIcon,
+  playerIconsAt,
+} from 'renderer/replay/icons';
+import { kitCooldown, kitsOf, type Kit } from 'renderer/replay/kits';
+import {
+  buildModel as build,
   limitGaugeAt,
   matchClock,
-  newActorState,
-  onSpot,
-  guardCooldownAt,
-  playerIconsAt,
-  signIconsAt,
-  sampleActor,
-  sampleIndex,
-  samplePosition,
+  type ReplayModel,
+} from 'renderer/replay/model';
+import { DEFAULT_OPTIONS, type ViewOptions } from 'renderer/replay/options';
+import { isOn, itemsAt } from 'renderer/replay/scene';
+import { buildTerrain, heightAt } from 'renderer/replay/terrain';
+import {
+  headingAt,
+  pathAt,
+  positionAt,
+  rowAt,
   spansAt,
-  limitModel,
-  lastUseIcon,
-  limitUsesAt,
-} from '../../renderer/components/PvpStats/replay/replayModel';
+  stateAt,
+} from 'renderer/replay/track';
+
+/** Fails the test if it isn't there. */
+const get = <T>(list: readonly T[] | undefined, index: number): T => {
+  const found = list?.at(index);
+  if (found === undefined) throw new Error(`Nothing at ${index}`);
+  return found;
+};
 
 const replay: CCReplay = {
   v: 1,
@@ -134,90 +142,94 @@ const match = {
   },
 } as unknown as PvpStatsMatch;
 
-test('finds samples by time', () => {
+/** Doesn't know the players. */
+const noMatch = {
+  id: 'm',
+  localTeam: undefined,
+  teams: {},
+} as unknown as PvpStatsMatch;
+const buildModel = (
+  data: CCReplay,
+  known: PvpStatsMatch = noMatch,
+  timeline: Parameters<typeof build>[2] = undefined,
+) => build(data, known, timeline);
+const withEvents = (events: object[], known?: PvpStatsMatch) =>
+  buildModel({ ...replay, events: events as CCReplayEvent[] }, known);
+const alice = get(replay.actors, 0);
+
+test('finds rows by time', () => {
   const track = [0, 1, 10, 2, 20, 3];
-  expect(sampleIndex(track, 2, -1)).toBe(-1);
-  expect(sampleIndex(track, 2, 0)).toBe(0);
-  expect(sampleIndex(track, 2, 15)).toBe(1);
-  expect(sampleIndex(track, 2, 99)).toBe(2);
-  expect(firstEventAt([{ t: 1 }, { t: 5 }, { t: 5 }, { t: 9 }], 5)).toBe(1);
+  expect([-1, 0, 15, 99].map((t) => rowAt(track, 2, t))).toEqual([-1, 0, 1, 2]);
 });
 
 test('interpolates movement but not standing still or respawns', () => {
-  const a = replay.actors[0];
-  const p = { x: 0, y: 0, z: 0, h: 0 };
-  samplePosition(a, 500, p);
-  expect(p.x).toBeCloseTo(5);
+  expect(positionAt(alice, 500)?.x).toBeCloseTo(5);
   // Stood still for most of the gap.
-  samplePosition(a, 6000, p);
-  expect([p.x, p.y]).toEqual([10, 0]);
-  samplePosition(a, 10_650, p);
-  expect(p.y).toBeCloseTo(-2);
-  expect(p.z).toBeCloseTo(2);
-  expect(p.h).toBeCloseTo(Math.PI / 2);
+  expect(positionAt(alice, 6000)).toMatchObject({ x: 10, y: 0 });
+  const p = positionAt(alice, 10_650);
+  expect(p?.y).toBeCloseTo(-2);
+  expect(p?.z).toBeCloseTo(2);
+  expect(p?.h).toBeCloseTo(Math.PI / 2);
   // 80y in 1s is a respawn.
-  samplePosition(a, 11_900, p);
-  expect(p.x).toBe(10);
-  samplePosition(a, 12_000, p);
-  expect(p.x).toBe(90);
+  expect(positionAt(alice, 11_900)?.x).toBe(10);
+  expect(positionAt(alice, 12_000)?.x).toBe(90);
   // Before the first sample.
-  expect(samplePosition(a, -50, p)).toBe(true);
-  expect(p.x).toBe(0);
+  expect(positionAt(alice, -50)?.x).toBe(0);
+  expect(positionAt({ ...alice, pos: [] }, 0)).toBeUndefined();
 });
 
-test('samples vitals, death and target', () => {
-  const a = replay.actors[0];
-  const s = newActorState();
-  sampleActor(a, 3000, s);
-  expect([s.hp, s.mp, s.dead, s.target]).toEqual([60000, 10000, false, 1]);
-  sampleActor(a, 6000, s);
-  expect([s.hp, s.mp, s.dead, s.target]).toEqual([0, 2500, true, -1]);
-  expect(s.shield).toBe(0);
-  sampleActor({ ...a, shield: [2000, 25, 4000, 0] }, 3000, s);
-  expect(s.shield).toBe(25);
-  sampleActor(a, 12_500, s);
-  expect(s.dead).toBe(false);
+test('reads vitals, death and target', () => {
+  expect(stateAt(alice, 3000)).toMatchObject({
+    hp: 60000,
+    mp: 10000,
+    life: 'alive',
+    target: 1,
+    shield: 0,
+  });
+  expect(stateAt(alice, 6000)).toMatchObject({
+    hp: 0,
+    mp: 2500,
+    life: 'dead',
+    target: -1,
+  });
+  const shielded = { ...alice, shield: [2000, 25, 4000, 0] };
+  expect(stateAt(shielded, 3000).shield).toBe(25);
+  expect(stateAt(alice, 12_500).life).toBe('alive');
 });
 
-test('samples players who left as gone until they are back', () => {
-  const a = { ...replay.actors[0], away: [2000, 3000, 7000] };
-  const s = newActorState();
-  const at = (t: number) => {
-    sampleActor(a, t, s);
-    return [s.left, s.dead];
-  };
-  expect(at(1900)).toEqual([false, false]);
-  expect(at(2000)).toEqual([true, true]);
-  expect(at(3000)).toEqual([false, false]);
-  expect(at(12_500)).toEqual([true, true]);
+test('players who left are gone until they are back', () => {
+  const a = { ...alice, away: [2000, 3000, 7000] };
+  const times = [1900, 2000, 3000, 12_500];
+  expect(times.map((t) => stateAt(a, t).life)).toEqual([
+    'alive',
+    'left',
+    'alive',
+    'left',
+  ]);
 });
 
 test('builds teams, spans and the clock offset', () => {
   const m = buildModel(replay, match);
-  expect(m.players).toEqual([0, 1]);
-  expect(m.crystal).toBe(2);
-  expect(m.actors[0]).toMatchObject({
-    job: 'BRD',
-    team: 'Astra',
-    isLocal: true,
-  });
-  expect(m.actors[1]).toMatchObject({
-    job: 'AST',
-    team: 'Umbra',
-    isLocal: false,
-  });
-  expect(m.actors[0].color).not.toBe(m.actors[1].color);
-  // The log's clock is 2s ahead.
-  expect(m.clockOffset).toBe(2000);
+  expect(m.players.map((p) => p.index)).toEqual([0, 1]);
+  expect(m.crystal?.index).toBe(2);
+  const [a, b] = [get(m.actors, 0), get(m.actors, 1)];
+  expect(a).toMatchObject({ job: 'BRD', team: 'Astra', isLocal: true });
+  expect(b).toMatchObject({ job: 'AST', team: 'Umbra', isLocal: false });
+  expect(a.color).not.toBe(b.color);
+  // The log's clock is 2s ahead of the plugin's.
+  expect(m.offset).toBe(-998_000);
 
   // Guard was removed early, Sprint ended on death.
-  expect(spansAt(m.statuses[0], 2000).map((s) => s.name)).toEqual(['Guard']);
-  expect(spansAt(m.statuses[0], 3200)).toEqual([]);
-  expect(spansAt(m.statuses[0], 4500).map((s) => s.name)).toEqual(['Sprint']);
-  expect(spansAt(m.statuses[0], 5500)).toEqual([]);
+  const on = (t: number) => spansAt(a.statuses, t).map((s) => s.name);
+  expect([2000, 3200, 4500, 5500].map(on)).toEqual([
+    ['Guard'],
+    [],
+    ['Sprint'],
+    [],
+  ]);
   // Cancelled after 0.5s.
-  expect(spansAt(m.casts[1], 2400)).toHaveLength(1);
-  expect(spansAt(m.casts[1], 2600)).toEqual([]);
+  expect(spansAt(b.casts, 2400)).toHaveLength(1);
+  expect(spansAt(b.casts, 2600)).toEqual([]);
   expect(m.deaths).toHaveLength(1);
   expect(m.actions).toHaveLength(1);
 
@@ -226,11 +238,10 @@ test('builds teams, spans and the clock offset', () => {
   expect(matchClock(m, 7_000)).toBe('-0:03');
 });
 
-test('falls back to log job ids without a PvpStats match', () => {
+test('uses the job ids of the log for players PvpStats does not know', () => {
   const m = buildModel(replay);
-  expect(m.actors[0].job).toBe('BRD');
-  expect(m.actors[0].team).toBeUndefined();
-  expect(m.clockOffset).toBe(0);
+  expect(get(m.actors, 0)).toMatchObject({ job: 'BRD', team: undefined });
+  expect(m.offset).toBe(-1_000_000);
 });
 
 test('learns ground height from where players stood', () => {
@@ -243,93 +254,81 @@ test('learns ground height from where players stood', () => {
 });
 
 describe('medicine kits', () => {
-  const pick = (t: number, x: number, y: number, name = 'Alice Aa') => ({
+  const pick = (t: number, x: number, z: number) => ({
     t,
     x,
-    y,
-    name,
-    color: '#fff',
+    z,
+    player: 'Alice Aa',
   });
+  const RED_SANDS = 1138;
+  const times = (kits: Kit[]) => kits.map((k) => k.pickups.map((p) => p.t));
 
   it('puts pickups at one spot on the same kit once it is back', () => {
-    const kits = buildKits([pick(40_000, 10, 10), pick(75_000, 11, 10)]);
-    expect(kits).toHaveLength(1);
-    expect(kits[0].pickups.map((p) => p.t)).toEqual([40_000, 75_000]);
+    const kits = kitsOf([pick(40_000, 10, 10), pick(75_000, 11, 10)]);
+    expect(times(kits)).toEqual([[40_000, 75_000]]);
   });
 
   it('takes a second pickup during the cooldown as another kit', () => {
-    const kits = buildKits([pick(40_000, 10, 10), pick(42_000, 11, 10)]);
+    const kits = kitsOf([pick(40_000, 10, 10), pick(42_000, 11, 10)]);
     expect(kits).toHaveLength(2);
   });
 
   it('keeps kits that are far apart separate', () => {
-    expect(
-      buildKits([pick(40_000, 10, 10), pick(90_000, 30, 10)]),
-    ).toHaveLength(2);
+    const kits = kitsOf([pick(40_000, 10, 10), pick(90_000, 30, 10)]);
+    expect(kits).toHaveLength(2);
   });
 
   it('counts down 30s after a pickup and is up otherwise', () => {
-    const [kit] = buildKits([pick(40_000, 10, 10)]);
-    expect(kitCooldown(kit, 39_000)).toBe(0);
-    expect(kitCooldown(kit, 40_000)).toBe(30);
-    expect(kitCooldown(kit, 55_000)).toBe(15);
-    expect(kitCooldown(kit, 70_000)).toBe(0);
+    const kit = get(kitsOf([pick(40_000, 10, 10)]), 0);
+    expect(
+      [39_000, 40_000, 55_000, 70_000].map((t) => kitCooldown(kit, t)?.seconds),
+    ).toEqual([undefined, 30, 15, undefined]);
   });
 
   it('places pickups from the plugin on the replay clock, on the nearest kit', () => {
-    // Red Sands
-    const m = buildModel(replay, undefined, [
+    const pickups = [
       { timestamp: 1_040_000, player: 'Alice Aa', x: 2, z: 47 },
       { timestamp: 1_075_000, player: 'Alice Aa', x: -3, z: 52 },
-    ]);
-    expect(m.kits).toHaveLength(4);
-    expect(m.kits?.map((k) => k.pickups.map((p) => p.t))).toEqual([
-      [],
-      [],
-      [40_000, 75_000],
-      [],
-    ]);
-    expect(m.kits?.[2]).toMatchObject({ x: 0, y: 50 });
+    ];
+    const { kits } = buildModel(replay, undefined, { pickups });
+    expect(times(kits ?? [])).toEqual([[], [], [40_000, 75_000], []]);
+    expect(get(kits, 2)).toMatchObject({ x: 0, y: 50 });
     expect(buildModel(replay).kits).toBeUndefined();
   });
 
   it('never adds a kit for a known arena, however far the pickups spread', () => {
-    const kits = buildKits(
+    const kits = kitsOf(
       [pick(40_000, 4, 46), pick(75_000, -5, 55), pick(110_000, 8, 50)],
-      1138,
+      RED_SANDS,
     );
-    expect(kits).toHaveLength(4);
-    expect(kits[2].pickups).toHaveLength(3);
+    expect(times(kits)).toEqual([[], [], [40_000, 75_000, 110_000], []]);
   });
 
   it('leaves out a pickup far from every kit', () => {
-    const kits = assignKits([[0, 0]], [pick(40_000, 40, 0)]);
-    expect(kits).toEqual([{ x: 0, y: 0, pickups: [] }]);
+    const kits = kitsOf([pick(40_000, 40, 0)], RED_SANDS);
+    expect(times(kits)).toEqual([[], [], [], []]);
   });
 
   it('sends a pickup to a neighbour in reach when the nearest is still away', () => {
-    const kits = assignKits(
-      [
-        [0, 0],
-        [20, 0],
-      ],
-      [pick(40_000, 8, 0), pick(45_000, 9, 0)],
-    );
-    expect(kits.map((k) => k.pickups.length)).toEqual([1, 1]);
+    // Between two kits of the Clockwork Castletown, 38y apart.
+    const kits = kitsOf([pick(40_000, -44, -12), pick(45_000, -44, -12)], 1116);
+    expect(times(kits).map((t) => t.length)).toEqual([1, 1, 0, 0]);
   });
 
   it('draws no kits for a custom match where nobody took one', () => {
     const custom: PvpStatsMatch = { ...match, matchType: 'Custom' };
-    expect(buildModel(replay, custom, []).kits).toEqual([]);
+    expect(buildModel(replay, custom, { pickups: [] }).kits).toEqual([]);
   });
 });
 
 describe('limit gauge', () => {
   it('puts the gauge on the replay clock, and leaves out who has none', () => {
-    const m = buildModel(replay, undefined, undefined, undefined, {
-      'Alice Aa': [1_010_000, 0, 1_013_000, 50, 1_016_000, 100, 1_018_000, 0],
+    const m = buildModel(replay, undefined, {
+      limitGauge: {
+        'Alice Aa': [1_010_000, 0, 1_013_000, 50, 1_016_000, 100, 1_018_000, 0],
+      },
     });
-    const at = (t: number) => limitGaugeAt(m, 0, t);
+    const at = (t: number) => limitGaugeAt(get(m.actors, 0), t);
     expect([9_000, 10_000, 14_000, 16_000, 19_000].map(at)).toEqual([
       undefined,
       0,
@@ -337,14 +336,22 @@ describe('limit gauge', () => {
       1,
       0,
     ]);
-    expect(limitGaugeAt(m, 1, 14_000)).toBeUndefined();
-    expect(limitGaugeAt(buildModel(replay), 0, 14_000)).toBeUndefined();
+    expect(limitGaugeAt(get(m.actors, 1), 14_000)).toBeUndefined();
+    expect(
+      limitGaugeAt(get(buildModel(replay).actors, 0), 14_000),
+    ).toBeUndefined();
   });
 });
 
+/** The first words of what can be shown under the mouse. */
+const tips = (m: ReplayModel, t: number, options: Partial<ViewOptions>) =>
+  itemsAt(m, t, { ...DEFAULT_OPTIONS, ...options }).flatMap(
+    ({ tip }) => tip?.split(':')[0] ?? [],
+  );
+
 describe('arena markers', () => {
   it('puts markers and heat waves from the plugin on the replay clock', () => {
-    const m = buildModel(replay, undefined, undefined, {
+    const m = buildModel(replay, undefined, {
       markers: [
         {
           kind: 'Bomb',
@@ -384,21 +391,22 @@ describe('arena markers', () => {
         },
         { kind: 'Cast', id: 0, start: 1_040_000, end: 1_044_700, x: 52, z: 8 },
       ],
-      events: [
+      arenaEvents: [
         { timestamp: 1_045_000, kind: 'HeatWave', players: [], value: 0 },
         { timestamp: 1_046_000, kind: 'Antlion', players: [], value: 0 },
       ],
     });
-    expect(m.markers?.map((x) => [x.kind, x.start, x.label])).toEqual([
-      ['Bomb', 20_000, undefined],
-      ['Tornado', 30_000, undefined],
-      ['Cast', 40_000, '100,000 Needles'],
+    const { markers, casts, heatWaves } = m.arena;
+    expect(markers.map((x) => [x.kind, x.start])).toEqual([
+      ['Bomb', 20_000],
+      ['Tornado', 30_000],
     ]);
-    expect(m.markers?.[1].path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
-    expect(m.heatWaves).toEqual([45_000]);
-    expect(m.creatures).toEqual([
-      { kind: 'Sabotender', x: 52, y: 8, start: 40_000, end: 44_700 },
+    expect(get(markers, 1).path).toEqual([30_000, 0, 17, 31_000, 2, 17]);
+    expect(heatWaves).toEqual([45_000]);
+    expect(casts).toMatchObject([
+      { by: 'Sabotender', name: '100,000 Needles', x: 52, y: 8, start: 40_000 },
     ]);
+    expect(showsCaster(get(casts, 0), 40_000)).toBe(true);
   });
 
   const at = { id: 0, x: -52, z: -8 };
@@ -418,45 +426,50 @@ describe('arena markers', () => {
       pit('Acutender', 1_099_000),
       pit('Sabotender', 1_050_000),
     ];
-    const old = buildModel(replay, undefined, undefined, {
+    const old = buildModel(replay, undefined, {
       markers: [...lingering, cast],
     });
-    expect(old.markers?.map((x) => x.label)).toEqual(['Therapeutic Needles']);
-    const known = buildModel(replay, undefined, undefined, {
+    expect(old.arena.casts.map((x) => x.name)).toEqual(['Therapeutic Needles']);
+    const known = buildModel(replay, undefined, {
       markers: [...lingering, { ...cast, id: 35752 }, { ...cast, id: 28725 }],
     });
-    expect(known.markers?.map((x) => [x.label, x.by, x.radius])).toEqual([
+    expect(known.arena.casts.map((x) => [x.name, x.by, x.radius])).toEqual([
       ['100,000 Needles', 'Sabotender', 22],
     ]);
   });
 
   it('shows the antlion only for Devour', () => {
-    const m = buildModel(replay, undefined, undefined, {
+    const m = buildModel(replay, undefined, {
       markers: [
         { ...at, kind: 'Cast', id: 35751, start: 1_100_000, end: 1_106_700 },
         { ...at, kind: 'Cast', id: 35754, start: 1_100_000, end: 1_104_700 },
       ],
     });
-    expect(m.creatures).toEqual([
-      { kind: 'Antlion', x: -52, y: -8, start: 104_700, end: 106_700 },
+    const shows = (t: number) =>
+      m.arena.casts.filter((c) => showsCaster(c, t)).map((c) => c.name);
+    expect([104_600, 104_700, 106_700, 106_800].map(shows)).toEqual([
+      [],
+      ['Devour'],
+      ['Devour'],
+      [],
     ]);
   });
 
   it('counts down a turbulence and drops an orb once it is taken', () => {
     const at0 = { id: 0, x: 0, z: 0, end: 1_125_000 };
-    const m = buildModel(replay, undefined, undefined, {
+    const m = buildModel(replay, undefined, {
       markers: [
         { ...at0, kind: 'Feather', start: 1_100_000 },
         { ...at0, kind: 'Feather', start: 1_100_200 },
         { ...at0, kind: 'SwiftOrb', start: 1_126_000, end: 1_133_100 },
       ],
     });
-    expect(m.winds).toEqual([100_000]);
-    expect(arenaTimerAt(m, 99_000)).toBeUndefined();
-    expect(arenaTimerAt(m, 108_500)?.text).toBe('Launch 12s');
-    expect(arenaTimerAt(m, 121_000)?.text).toBe('Tornadoes 35s');
-    expect(arenaTimerAt(m, 156_000)).toBeUndefined();
-    expect(m.markers?.[2].end).toBe(130_000);
+    expect(m.arena.turbulences).toEqual([100_000]);
+    expect(arenaTimerAt(m.arena, 99_000)).toBeUndefined();
+    expect(arenaTimerAt(m.arena, 108_500)?.text).toBe('Launch 12s');
+    expect(arenaTimerAt(m.arena, 121_000)?.text).toBe('Tornadoes 35s');
+    expect(arenaTimerAt(m.arena, 156_000)).toBeUndefined();
+    expect(get(m.arena.markers, 2).end).toBe(130_000);
   });
 
   it('finds the heat wave from its healing circles', () => {
@@ -466,46 +479,39 @@ describe('arena markers', () => {
       start: 1_000_000 + s * 1000,
       end: 1_003_000 + s * 1000,
     });
-    const m = buildModel(replay, undefined, undefined, {
+    const m = buildModel(replay, undefined, {
       markers: [circle(12), circle(10), circle(45), circle(120)],
     });
-    expect(m.heatWaves).toEqual([10_000, 120_000]);
-    expect(heatWaveAt(m, 49_999)).toBe(10_000);
-    expect(heatWaveAt(m, 50_000)).toBeUndefined();
+    expect(m.arena.heatWaves).toEqual([10_000, 120_000]);
+    expect(isHeatWave(m.arena, 49_999)).toBe(true);
+    expect(isHeatWave(m.arena, 50_000)).toBe(false);
   });
 
   it('knows who took a pile of gold', () => {
     const gold = { ...at, kind: 'Gold', start: 1_020_000, end: 1_033_100 };
-    const m = buildModel(replay, undefined, undefined, {
+    const m = buildModel(replay, undefined, {
       markers: [{ ...gold, player: 'Alice Aa' }, gold],
     });
-    expect(m.markers?.map((x) => [x.end, x.holder?.name])).toEqual([
+    expect(m.arena.markers.map((x) => [x.end, x.holder?.name])).toEqual([
       [30_000, 'Alice Aa'],
       [30_000, undefined],
     ]);
   });
 
   it('says what is under the mouse', () => {
-    const m = buildModel(
-      replay,
-      undefined,
-      [{ t: 1_045_000, name: 'Alice Aa', x: 5, y: 5 }] as never,
-      {
-        markers: [
-          { ...at, kind: 'Bomb', start: 1_020_000, end: 1_032_000 },
-          { ...at, kind: 'TrickFloor', start: 1_020_000, end: 1_050_000 },
-        ],
-      },
-    );
-    const texts = (t: number, arena = true, kits = true) =>
-      hoverSpots(m, t, { arena, kits }).map((s) => s.text.split(':')[0]);
-    expect(texts(21_000, true, false)).toEqual(['Bomb core', 'Trick floor']);
-    // Already flipped.
-    expect(texts(31_000, true, false)).toEqual(['Trick floor']);
-    expect(texts(21_000, false, false)).toEqual([]);
-    const mat = hoverSpots(m, 31_000, { arena: true, kits: false })[0];
-    expect(onSpot(mat, 4.9, -4.9, 0)).toBe(true);
-    expect(onSpot(mat, 5.1, 0, 0)).toBe(false);
+    const m = buildModel(replay, undefined, {
+      markers: [
+        { ...at, kind: 'Bomb', start: 1_020_000, end: 1_032_000 },
+        { ...at, kind: 'TrickFloor', start: 1_020_000, end: 1_050_000 },
+      ],
+    });
+    // The bomb is gone by the second one.
+    expect(tips(m, 21_000, {})).toEqual(['Bomb core', 'Trick floor']);
+    expect(tips(m, 31_000, {})).toEqual(['Trick floor']);
+    expect(tips(m, 21_000, { arena: false })).toEqual([]);
+    const mat = get(itemsAt(m, 31_000, DEFAULT_OPTIONS), -1);
+    expect(isOn(mat, 4.9, -4.9, 0)).toBe(true);
+    expect(isOn(mat, 5.1, 0, 0)).toBe(false);
   });
 
   it('faces the way it last moved', () => {
@@ -518,21 +524,21 @@ describe('arena markers', () => {
       y: 0,
       path: [0, 0, 0, 1000, 4, 0, 2000, 4, 0],
     };
-    expect(markerHeading(m, 0)).toBe(0);
-    expect(markerHeading(m, 500)).toBeCloseTo(Math.PI / 2);
-    expect(markerHeading(m, 5000)).toBeCloseTo(Math.PI / 2);
+    expect(headingAt(m, 0)).toBe(0);
+    expect(headingAt(m, 500)).toBeCloseTo(Math.PI / 2);
+    expect(headingAt(m, 5000)).toBeCloseTo(Math.PI / 2);
   });
 
   it('moves along a path, and jumps a teleport or a long wait', () => {
     const base = { kind: 'Yojimbo', id: 0, start: 0, end: 99_000, x: 2, y: 55 };
     const walk = { ...base, path: [0, 0, 0, 1000, 4, 0] };
-    expect(markerPosition(walk, 500)).toEqual([2, 0]);
-    expect(markerPosition(walk, 5000)).toEqual([4, 0]);
+    expect(pathAt(walk, 500)).toEqual({ x: 2, y: 0 });
+    expect(pathAt(walk, 5000)).toEqual({ x: 4, y: 0 });
     const jump = { ...base, path: [0, 2, 55, 1000, 7, 3] };
-    expect(markerPosition(jump, 500)).toEqual([2, 55]);
+    expect(pathAt(jump, 500)).toEqual({ x: 2, y: 55 });
     const wait = { ...base, path: [0, 2, 55, 60_000, 4, 55] };
-    expect(markerPosition(wait, 30_000)).toEqual([2, 55]);
-    expect(markerPosition({ ...base }, 500)).toEqual([2, 55]);
+    expect(pathAt(wait, 30_000)).toEqual({ x: 2, y: 55 });
+    expect(pathAt({ ...base }, 500)).toEqual({ x: 2, y: 55 });
   });
 
   it("tells the antlion's two casts apart by their length", () => {
@@ -542,30 +548,26 @@ describe('arena markers', () => {
   });
 });
 
-const shown = { statuses: true, arena: true };
-const secondsLeft = (
-  m: ReturnType<typeof buildModel>,
-  name: string,
-  t: number,
-) => playerIconsAt(m, 0, t, shown).find((i) => i.name === name)?.left;
+const shown = { statuses: true, arena: true, amps: false };
+const iconsAt = (m: ReplayModel, t: number, show = shown) =>
+  playerIconsAt(get(m.actors, 0), t, show);
+const secondsLeft = (m: ReplayModel, name: string, t: number) =>
+  iconsAt(m, t).find((i) => i.name === name)?.left;
 
 describe('Buff and crowd control icons', () => {
   const on = (t: number, id: number, d: number) =>
     ({ t, k: 's', s: 0, id, n: '', d, g: -1 }) as const;
   const off = (t: number, id: number) => ({ t, k: 'r', s: 0, id }) as const;
-  const load = (...events: object[]) =>
-    buildModel({ ...replay, events } as CCReplay);
-  const icons = (m: ReturnType<typeof buildModel>, t: number) =>
-    playerIconsAt(m, 0, t, shown).map((i) => [i.name, i.left]);
+  const load = (...events: object[]) => withEvents(events);
+  const icons = (m: ReplayModel, t: number) =>
+    iconsAt(m, t).map((i) => [i.name, i.left]);
 
   it('count down, and go away when removed', () => {
     const m = load(on(12_000, 1343, 2.96), off(13_900, 1343));
     expect(icons(m, 12_000)).toEqual([['Stun', 3]]);
     expect(icons(m, 13_899)).toEqual([['Stun', 2]]);
     expect(icons(m, 13_900)).toEqual([]);
-    expect(
-      playerIconsAt(m, 0, 12_000, { statuses: false, arena: true }),
-    ).toEqual([]);
+    expect(iconsAt(m, 12_000, { ...shown, statuses: false })).toEqual([]);
   });
 
   it('show what raises damage only when turned on', () => {
@@ -579,7 +581,7 @@ describe('Buff and crowd control icons', () => {
       off(27_000, 3105),
     );
     const amps = (t: number, statuses: boolean) =>
-      playerIconsAt(m, 0, t, { statuses, arena: true, amps: true }).map((i) => [
+      iconsAt(m, t, { statuses, arena: true, amps: true }).map((i) => [
         i.icon,
         i.left,
       ]);
@@ -607,7 +609,7 @@ describe('Buff and crowd control icons', () => {
     );
     expect(
       [11_999, 12_000, 41_900, 42_000, 49_999, 50_000, 60_000, 90_000].map(
-        (t) => guardCooldownAt(m, 0, t),
+        (t) => guardCooldownAt(m, get(m.actors, 0), t),
       ),
     ).toEqual([0, 30, 1, 30, 22, 0, 30, 0]);
   });
@@ -662,10 +664,11 @@ describe('Mini from the onmyoji', () => {
   it('lasts 15s, or until a knockout', () => {
     const gaze = (t: number) =>
       ({ t, k: 's', s: 0, id: 3518, n: 'Mini', d: 15, g: -1 }) as const;
-    const m = buildModel({
-      ...replay,
-      events: [gaze(12_000), gaze(30_000), { t: 34_000, k: 'd', s: 0, g: -1 }],
-    } as CCReplay);
+    const m = withEvents([
+      gaze(12_000),
+      gaze(30_000),
+      { t: 34_000, k: 'd', s: 0, g: -1 },
+    ]);
     const on = [11_999, 12_000, 26_999, 27_000, 30_000, 33_999, 34_000];
     expect(on.map((t) => secondsLeft(m, 'Mini', t))).toEqual([
       undefined,
@@ -683,10 +686,11 @@ describe('Blackfeather Boost', () => {
   it('lasts 30s, or until a knockout', () => {
     const boost = (t: number) =>
       ({ t, k: 's', s: 0, id: 2995, n: '', d: 30, g: -1 }) as const;
-    const m = buildModel({
-      ...replay,
-      events: [boost(5_000), boost(36_000), { t: 38_000, k: 'd', s: 0, g: -1 }],
-    } as CCReplay);
+    const m = withEvents([
+      boost(5_000),
+      boost(36_000),
+      { t: 38_000, k: 'd', s: 0, g: -1 },
+    ]);
     const on = [4_999, 5_000, 34_999, 35_000, 36_000, 37_999, 38_000];
     expect(on.map((t) => secondsLeft(m, 'Blackfeather Boost', t))).toEqual([
       undefined,
@@ -704,12 +708,7 @@ describe('Orb buffs', () => {
   const on = (t: number, id: number, d: number) =>
     ({ t, k: 's', s: 0, id, n: '', d, g: -1 }) as const;
   const icons = (events: object[], t: number) =>
-    playerIconsAt(
-      buildModel({ ...replay, events } as CCReplay),
-      0,
-      t,
-      shown,
-    ).map((i) => [i.name, i.icon, i.left]);
+    iconsAt(withEvents(events), t).map((i) => [i.name, i.icon, i.left]);
 
   it('shows Swift Sprint for 5s', () => {
     const events = [on(5_000, 4385, 5)];
@@ -743,15 +742,12 @@ describe('Standard-issue Elixir', () => {
   it('is on from the start of the cast until it is cancelled or done', () => {
     const cast = (t: number, id = 29055) =>
       ({ t, k: 'c', s: 0, id, n: '', g: 0, d: 4.5 }) as const;
-    const m = buildModel({
-      ...replay,
-      events: [
-        cast(12_000),
-        { t: 13_000, k: 'x', s: 0 },
-        cast(20_000),
-        cast(30_000, 1),
-      ],
-    } as CCReplay);
+    const m = withEvents([
+      cast(12_000),
+      { t: 13_000, k: 'x', s: 0 },
+      cast(20_000),
+      cast(30_000, 1),
+    ]);
     const on = [11_999, 12_000, 12_999, 13_000, 20_000, 24_499, 24_500, 31_000];
     expect(on.map((t) => secondsLeft(m, 'Standard-issue Elixir', t))).toEqual([
       undefined,
@@ -777,7 +773,7 @@ describe('limit break animations', () => {
     // The second hit of Sky Shatter has no animation.
     ...use(45_200, 29499),
   ];
-  const model = buildModel({ ...replay, events });
+  const model = withEvents(events);
 
   test('play once for each use', () => {
     expect(model.limitUses.map((u) => [u.model, u.start])).toEqual([
@@ -789,11 +785,10 @@ describe('limit break animations', () => {
 
   const at = (t: number, id: number, more: CCReplay['events'] = []) => {
     const hit = use(10_000, id).map((e) => ({ ...e, g: [[2, 0, 0]] }));
-    const m = buildModel({
-      ...replay,
-      events: [...(hit as CCReplay['events']), ...more],
-    });
-    return limitUsesAt(m, t, {}).map((u) => [u.use.model, u.use.target]);
+    const m = withEvents([...(hit as CCReplay['events']), ...more]);
+    return m.limitUses
+      .filter((u) => t >= u.start && t < u.end)
+      .map((u) => [u.model, u.target.index]);
   };
 
   test('play on the player or their target', () => {
@@ -809,26 +804,28 @@ describe('limit break animations', () => {
 
   test('Megaflare is where Demi-Bahamut was placed', () => {
     const spot = { t: 10_000, k: 'p', s: 1, id: 29673, x: 3, y: 4 } as const;
-    const m = buildModel({
-      ...replay,
-      events: [...use(10_000, 29673), spot],
-    });
-    const shown = limitUsesAt(m, 11_500, {});
-    expect(shown.map((u) => u.use.model)).toEqual(['bahamut', 'megaflare']);
-    expect(shown[1]).toMatchObject({ x: 3, y: 4, range: { radius: 15 } });
+    const m = withEvents([...use(10_000, 29673), spot]);
+    const shown = itemsAt(m, 11_500, DEFAULT_OPTIONS);
+    expect(shown).toMatchObject([
+      { kind: 'effect', model: 'bahamut' },
+      { kind: 'effect', model: 'megaflare', x: 3, y: 4 },
+      { kind: 'circle', radius: 15, x: 3, y: 4 },
+    ]);
   });
 
   test('are hidden with LBs off, and a knockout ends the dance', () => {
-    const at = (t: number, options = {}, m = model) =>
-      limitUsesAt(m, t, options).map((u) => [u.use.model, Boolean(u.range)]);
-    expect(at(11_000)).toEqual([['contradance', true]]);
-    expect(at(12_500)).toEqual([['contradance', false]]);
-    expect(at(13_600)).toEqual([]);
-    expect(at(11_000, { lbs: false })).toEqual([]);
-    const death = { t: 11_500, k: 'd', s: 0, g: 1 } as const;
-    const ended = buildModel({ ...replay, events: [...events, death] });
-    expect(at(11_400, {}, ended)).toEqual([['contradance', true]]);
-    expect(at(12_000, {}, ended)).toEqual([]);
+    const kinds = (t: number, m = model, options = DEFAULT_OPTIONS) =>
+      itemsAt(m, t, options).map((item) => item.kind);
+    expect(kinds(11_000)).toEqual(['effect', 'circle']);
+    expect(kinds(12_500)).toEqual(['effect']);
+    expect(kinds(13_600)).toEqual([]);
+    expect(kinds(11_000, model, { ...DEFAULT_OPTIONS, lbs: false })).toEqual(
+      [],
+    );
+    const death = { t: 11_500, k: 'd', s: 1, g: 0 };
+    const ended = withEvents([...events, death]);
+    expect(kinds(11_400, ended)).toEqual(['effect', 'circle']);
+    expect(kinds(12_000, ended)).toEqual([]);
   });
 });
 
@@ -838,8 +835,8 @@ describe('limit break circles', () => {
     [t - after, t].map((at) => ({ t: at, k: 'p', s: 1, id, x, y }) as const);
   const status = (t: number, s: number, id: number) =>
     ({ t, k: 's', s, id, n: '', g: s, d: 16 }) as const;
-  const circles = (events: CCReplay['events']) =>
-    buildModel({ ...replay, events }).limitCircles.map(
+  const circles = (events: CCReplayEvent[]) =>
+    withEvents(events).limitCircles.map(
       ({ name, radius, x, y, start, end }) => [name, radius, x, y, start, end],
     );
 
@@ -847,16 +844,22 @@ describe('limit break circles', () => {
     const by = (s: number, t: number) =>
       put(t, 29266, 5, 6).map((e) => ({ ...e, s }));
     const events = [...by(0, 20_000), ...by(1, 40_000)];
-    const { limitCircles } = buildModel({ ...replay, events }, match);
-    expect(limitCircles.map(limitModel)).toEqual(['mesotesfx', 'mesotesfx']);
+    const { limitCircles } = withEvents(events, match);
+    expect(limitCircles.map((c) => c.model)).toEqual([
+      'mesotesfx',
+      'mesotesfx',
+    ]);
   });
 
   test("Salted Earth has the model of the caster's team", () => {
     const by = (s: number, t: number) =>
       put(t, 29094, 5, 6).map((e) => ({ ...e, s }));
     const events = [...by(0, 20_000), ...by(1, 40_000)];
-    const { limitCircles } = buildModel({ ...replay, events }, match);
-    expect(limitCircles.map(limitModel)).toEqual(['saltbluefx', 'saltredfx']);
+    const { limitCircles } = withEvents(events, match);
+    expect(limitCircles.map((c) => c.model)).toEqual([
+      'saltbluefx',
+      'saltredfx',
+    ]);
   });
 
   test('moving Mesotes ends the first circle and keeps its time', () => {
@@ -875,14 +878,12 @@ describe('limit break circles', () => {
   });
 
   test('limit breaks and abilities can be hidden separately', () => {
-    const m = buildModel({
-      ...replay,
-      events: [...put(20_000, 39215, 48, 51), ...put(20_000, 29237, 48, 51)],
-    });
+    const m = withEvents([
+      ...put(20_000, 39215, 48, 51),
+      ...put(20_000, 29237, 48, 51),
+    ]);
     const texts = (lbs: boolean, abilities: boolean) =>
-      hoverSpots(m, 21_000, { arena: true, kits: false, lbs, abilities }).map(
-        (s) => s.text.split(':')[0],
-      );
+      tips(m, 21_000, { lbs, abilities });
     expect(texts(true, false)).toEqual(['Chocobastion']);
     expect(texts(false, true)).toEqual(['Seraph']);
     expect(texts(false, false)).toEqual([]);
@@ -976,9 +977,9 @@ describe('limit break circles', () => {
       circles([
         ...put(20_000, 29266, 5, 6),
         status(20_100, 1, 3118),
-        put(35_500, 29267, 9, 1)[0],
+        get(put(35_500, 29267, 9, 1), 0),
         lost,
-        put(35_500, 29267, 9, 1)[1],
+        get(put(35_500, 29267, 9, 1), 1),
       ]),
     ).toEqual([['Mesotes', 5, 5, 6, 20_000, 35_050]]);
     // Still up, even though the log is missing the first position.
@@ -1005,18 +1006,20 @@ describe('limit break circles', () => {
 test('a target mark is on one player at a time', () => {
   const mark = (t: number, s: number, id: number, on = true) =>
     ({ t, k: 'm', s, id, on }) as const;
-  const model = buildModel({
-    ...replay,
-    events: [
-      mark(1000, 0, 0),
-      mark(3000, 1, 0),
-      { t: 4000, k: 'd', s: 1, g: 0 },
-      mark(5000, 1, 5),
-      mark(6000, 1, 0, false),
-      mark(7000, 1, 40),
-    ],
-  });
-  const at = (t: number) => [0, 1].map((i) => signIconsAt(model, i, t));
+  const model = withEvents([
+    mark(1000, 0, 0),
+    mark(3000, 1, 0),
+    { t: 4000, k: 'd', s: 1, g: 0 },
+    mark(5000, 1, 5),
+    mark(6000, 1, 0, false),
+    mark(7000, 1, 40),
+  ]);
+  const at = (t: number) =>
+    [0, 1].map((i) =>
+      spansAt(get(model.actors, i).signs, t)
+        .map((s) => SIGN_ICONS[s.sign])
+        .sort(),
+    );
   expect([2000, 4500, 5500, 8000].map(at)).toEqual([
     [[61201], []],
     [[], [61201]],
@@ -1035,17 +1038,14 @@ test('shows the last action a player pressed', () => {
     g: [],
     u,
   });
-  const model = buildModel({
-    ...replay,
-    events: [
-      act(1000, 0, 29056, true),
-      act(2000, 0, 29400, true),
-      // Lands after the next one is pressed.
-      act(2100, 0, 29056),
-      act(3000, 0, 29706, true),
-      act(4000, 1, 29056, true),
-    ],
-  });
+  const model = withEvents([
+    act(1000, 0, 29056, true),
+    act(2000, 0, 29400, true),
+    // Lands after the next one is pressed.
+    act(2100, 0, 29056),
+    act(3000, 0, 29706, true),
+    act(4000, 1, 29056, true),
+  ]);
   // Pneuma's second hit has no icon of its own.
   const icons = new Map([
     [29056, 9112],
@@ -1053,7 +1053,7 @@ test('shows the last action a player pressed', () => {
     [29706, 405],
   ]);
   const at = (t: number, i = 0) =>
-    lastUseIcon(model, i, t, (id) => icons.get(id));
+    lastUseIcon(get(model.actors, i), t, (id) => icons.get(id));
   expect([500, 1000, 2500, 3500].map((t) => at(t))).toEqual([
     undefined,
     9112,

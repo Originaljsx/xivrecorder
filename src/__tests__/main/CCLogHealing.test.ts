@@ -1,3 +1,4 @@
+import { splitLine } from 'parsing/logLine';
 import HealTracker, { ELIXIR, RECUPERATE } from '../../main/CCLogHealing';
 
 const S = Date.parse('2026-12-12T06:00:00.000Z');
@@ -28,7 +29,7 @@ const action = (
   effects.forEach((e, i) => {
     f[8 + i] = e;
   });
-  return f;
+  return splitLine(f.join('|'));
 };
 const gain = (
   status: number,
@@ -36,19 +37,36 @@ const gain = (
   src: string[],
   tgt: string[],
   dur = '10.00',
-) => ['26', 'ts', hex(status), name, dur, src[0], src[1], tgt[0], tgt[1], '00'];
-const lose = (status: number, name: string, src: string[], tgt: string[]) => [
-  '30',
-  'ts',
-  hex(status),
-  name,
-  '0.00',
-  src[0],
-  src[1],
-  tgt[0],
-  tgt[1],
-  '00',
-];
+) =>
+  splitLine(
+    [
+      '26',
+      'ts',
+      hex(status),
+      name,
+      dur,
+      src[0],
+      src[1],
+      tgt[0],
+      tgt[1],
+      '00',
+    ].join('|'),
+  );
+const lose = (status: number, name: string, src: string[], tgt: string[]) =>
+  splitLine(
+    [
+      '30',
+      'ts',
+      hex(status),
+      name,
+      '0.00',
+      src[0],
+      src[1],
+      tgt[0],
+      tgt[1],
+      '00',
+    ].join('|'),
+  );
 /** Status 0 is the shared tick. */
 const tick = (tgt: string[], status: number, amount: number, src = tgt) => {
   const f = Array(20).fill('');
@@ -58,10 +76,10 @@ const tick = (tgt: string[], status: number, amount: number, src = tgt) => {
   f[5] = hex(status);
   f[6] = hex(amount);
   [f[17], f[18]] = src;
-  return f;
+  return splitLine(f.join('|'));
 };
-const START = ['33', 'ts', '8003', '40000001'];
-const END = ['33', 'ts', '8003', '40000002'];
+const START = splitLine(['33', 'ts', '8003', '40000001'].join('|'));
+const END = splitLine(['33', 'ts', '8003', '40000002'].join('|'));
 
 const tracker = () => {
   const t = new HealTracker(S);
@@ -91,8 +109,8 @@ describe('HealTracker', () => {
 
   it('gives a pet heal to its owner', () => {
     const t = tracker();
-    t.add(['03', 'ts', A[0], A[1], '0', '0', '0'], S);
-    t.add(['03', 'ts', PET[0], PET[1], '0', '0', A[0]], S);
+    t.add(splitLine(['03', 'ts', A[0], A[1], '0', '0', '0'].join('|')), S);
+    t.add(splitLine(['03', 'ts', PET[0], PET[1], '0', '0', A[0]].join('|')), S);
     t.add(action(PET, B, 200, 'Seraphic Veil', heal(8000)), S + 1000);
     expect(t.healed()[A[1]].by).toEqual({ 'Seraphic Veil': 8000 });
   });
@@ -157,7 +175,7 @@ describe('HealTracker', () => {
       f[34] = String(hp);
       f[35] = String(maxHp);
       f[44] = hex(seq).padStart(8, '0');
-      return f;
+      return splitLine(f.join('|'));
     };
     const result = (
       who: string[],
@@ -171,7 +189,7 @@ describe('HealTracker', () => {
       f[4] = hex(seq).padStart(8, '0');
       f[5] = String(hp);
       f[6] = String(maxHp);
-      return f;
+      return splitLine(f.join('|'));
     };
     const cure = (seq: number, hp: number) =>
       at(action(A, B, 100, 'Cure II', heal(12000)), seq, hp, 60000);
@@ -214,7 +232,7 @@ describe('HealTracker', () => {
       const hp = (f: string[], v: number) => {
         f[7] = String(v);
         f[8] = '60000';
-        return f;
+        return splitLine(f.join('|'));
       };
       t.add(hp(tick(B, 0, 4000), 59000), S + 2000);
       const dot = hp(tick(B, 0, 3000), 60000);

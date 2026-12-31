@@ -1,13 +1,5 @@
-import { CCLogDeath, PvpStatsKill } from '../../main/types';
-import {
-  addDeath,
-  alignLogDeaths,
-  avgMp,
-  guardLeft,
-  guardReadyRate,
-  newDeathAgg,
-  recuperateRate,
-} from '../../renderer/components/PvpStats/ccLogDeaths';
+import type { CCLogDeath, PvpStatsKill } from 'main/types';
+import { alignLogDeaths, deathStats, guardLeft } from 'renderer/stats/log';
 
 const kill = (victim: string, timestamp: number): PvpStatsKill => ({
   victim,
@@ -29,10 +21,7 @@ test('aligns log knockouts despite a clock offset', () => {
     { name: 'C', t: 1_020_000, mp: 100 },
   ];
   const m = alignLogDeaths(kills, log);
-  expect(m.get(kills[0])).toBe(log[0]);
-  expect(m.get(kills[1])).toBe(log[1]);
-  expect(m.get(kills[2])).toBe(log[2]);
-  expect(m.size).toBe(3);
+  expect([...m]).toEqual(kills.map((k, i) => [k, log[i]]));
 });
 
 test('leaves knockouts unmatched when the log has nothing close', () => {
@@ -42,12 +31,17 @@ test('leaves knockouts unmatched when the log has nothing close', () => {
 });
 
 test('aggregates MP, unused Recuperates and Guard readiness', () => {
-  const a = newDeathAgg();
-  addDeath(a, { name: 'A', t: 0, mp: 5000 });
-  addDeath(a, { name: 'A', t: 0, mp: 1000, guardAgo: 12 });
-  addDeath(a, { name: 'A', t: 0 });
-  expect(avgMp(a)).toBe(3000);
-  expect(recuperateRate(a)).toBe(0.5);
-  expect(guardReadyRate(a)).toBeCloseTo(2 / 3);
+  const stats = deathStats([
+    { name: 'A', t: 0, mp: 5000 },
+    { name: 'A', t: 0, mp: 1000, guardAgo: 12 },
+    { name: 'A', t: 0 },
+  ]);
+  expect(stats).toEqual({
+    deaths: 3,
+    mpDeaths: 2,
+    averageMp: 3000,
+    recuperate: 1,
+    guardReady: 2,
+  });
   expect(guardLeft({ name: 'A', t: 0, guardAgo: 12 })).toBe(18);
 });

@@ -1,3 +1,4 @@
+import { splitLine, type LogLine } from 'parsing/logLine';
 import UseTracker from '../../main/CCLogUses';
 
 const S = Date.parse('2026-12-12T06:00:00.000Z');
@@ -6,37 +7,17 @@ const B = ['10000002', 'Bob Bb'];
 const [PAEAN, AEGIS] = ['72D8', '73E6'];
 const [WARD, GRACE, BARRIER] = ['C47', '882', 'C98'];
 
-const start = ['33', 'ts', 'id', '40000001'];
-const end = ['33', 'ts', 'id', '40000002'];
-const use = (action: string, tgt: string[]) => [
-  '21',
-  'ts',
-  ...A,
-  action,
-  'x',
-  ...tgt,
-];
-const on = (status: string, seconds: number, tgt: string[]) => [
-  '26',
-  'ts',
-  status,
-  'x',
-  String(seconds),
-  ...A,
-  ...tgt,
-];
-const off = (status: string, tgt: string[]) => [
-  '30',
-  'ts',
-  status,
-  'x',
-  '0.00',
-  ...A,
-  ...tgt,
-];
+const start = splitLine(['33', 'ts', 'id', '40000001'].join('|'));
+const end = splitLine(['33', 'ts', 'id', '40000002'].join('|'));
+const use = (action: string, tgt: string[]) =>
+  splitLine(['21', 'ts', ...A, action, 'x', ...tgt].join('|'));
+const on = (status: string, seconds: number, tgt: string[]) =>
+  splitLine(['26', 'ts', status, 'x', String(seconds), ...A, ...tgt].join('|'));
+const off = (status: string, tgt: string[]) =>
+  splitLine(['30', 'ts', status, 'x', '0.00', ...A, ...tgt].join('|'));
 
 /** Times are in seconds. */
-const run = (...lines: [number, string[]][]) => {
+const run = (...lines: [number, LogLine][]) => {
   const tracker = new UseTracker(S);
   tracker.add(start, S);
   lines.forEach(([t, f]) => tracker.add(f, S + t * 1000));

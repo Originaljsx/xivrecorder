@@ -1,5 +1,5 @@
 import { spawn } from 'child_process';
-import ffmpegPath from './ffmpegPath';
+import { ffmpegPath } from './paths';
 
 /** Per second of video. */
 export const PEAKS_PER_SECOND = 50;
@@ -14,7 +14,7 @@ export const toPeaks = (pcm: Buffer): Uint8Array => {
   for (let i = 0; i < samples; i++) {
     const level = Math.min(255, Math.abs(pcm.readInt16LE(i * 2)) >> 7);
     const slot = Math.floor(i / SAMPLES_PER_PEAK);
-    if (level > peaks[slot]) peaks[slot] = level;
+    peaks[slot] = Math.max(peaks[slot] ?? 0, level);
   }
   return peaks;
 };

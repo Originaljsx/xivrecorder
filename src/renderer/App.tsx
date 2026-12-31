@@ -1,324 +1,138 @@
-import { MemoryRouter as Router, Routes, Route } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ErrorReport,
-  MicStatus,
-  Pages,
-  RecStatus,
-  SaveStatus,
-  AppState,
-  RendererVideo,
-  DiskStatus,
-  ActivityStatus,
-} from 'main/types';
-import Box from '@mui/material/Box';
-import { getLocalePhrase, Language } from 'localisation/translations';
-import Layout from './Layout';
-import RendererTitleBar from './RendererTitleBar';
-import './App.css';
-import { useSettings } from './useSettings';
-import { getCategoryFromConfig } from './rendererutils';
-import { TooltipProvider } from './components/Tooltip/Tooltip';
-import Toaster from './components/Toast/Toaster';
-import SideMenu from './SideMenu';
-import { useToast } from './components/Toast/useToast';
-import { Button } from './components/Button/Button';
-import { ErrorBoundary } from 'react-error-boundary';
+import { t } from 'localisation/translations';
 import { RefreshCcw } from 'lucide-react';
-import { VideoCategory } from 'types/VideoCategory';
-import { Phrase } from 'localisation/phrases';
-import { playAudio } from './sounds';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ErrorBoundary } from 'react-error-boundary';
+import icon from '../../assets/icon.png';
+import './App.css';
+import CategoryPage from './CategoryPage';
+import CCStatsPage from './stats/StatsPage';
+import { Button, TooltipProvider } from './components/ui';
+import { api, useEvent } from './ipc';
+import SceneEditor from './SceneEditor';
+import SettingsPage from './SettingsPage';
+import SideMenu from './SideMenu';
+import { playSound } from './sounds';
+import { getApp, setApp, useApp, useSettings } from './store';
+import { showToast, ToastClose, Toasts } from './toasts';
 
-const ipc = window.electron.ipcRenderer;
-const queryClient = new QueryClient();
-
-const XIVRecorder = () => {
-  const [config, setConfig] = useSettings();
-  const [error, setError] = useState<string>('');
-  const [micStatus, setMicStatus] = useState<MicStatus>(MicStatus.NONE);
-  const [errorReports, setErrorReports] = useState<ErrorReport[]>([]);
-  const updateNotified = useRef(false);
-  const { toast } = useToast();
-
-  const [recorderStatus, setRecorderStatus] = useState<RecStatus>(
-    RecStatus.WaitingForFFXIV,
-  );
-
-  const [activityStatus, setActivityStatus] = useState<ActivityStatus | null>(
-    null,
-  );
-
-  const [savingStatus, setSavingStatus] = useState<SaveStatus>(
-    SaveStatus.NotSaving,
-  );
-
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-
-  const [appState, setAppState] = useState<AppState>({
-    // Navigation.
-    page: Pages.None,
-    category: getCategoryFromConfig(config),
-    selectedVideos: [],
-    multiPlayerMode: false,
-    viewpointSelectionOpen: false,
-
-    // Any text applied in the filter bar gets translated into a filter here.
-    videoFilterTags: [],
-
-    // Date range filter.
-    dateRangeFilter: {
-      startDate: null,
-      endDate: null,
-    },
-
-    // We use this to conditionally hide the recording preview.
-    videoFullScreen: false,
-
-    // This allows us to retain the playing state of the video when switching viewpoints.
-    playing: false,
-
-    // The language the client is in.
-    language: config.language as Language,
-
-    // The disk storage status.
-    diskStatus: { usage: 0, limit: 0 },
-
-    drawerOpen: false,
-
-    // The preferred viewpoint for activities with multiple viewpoints.
-    // This is updated when a user switches viewpoint to in the viewpoint
-    // selector to remember their preference when changing rows in the table.
-    preferredViewpoint: '',
-  });
-
-  // The video state contains most of the frontend state.
-  const [videoState, setVideoState] = useState<RendererVideo[]>([]);
-
-  // The counters for display on the side menu. It's convient to keep these
-  // seperate to the video state so we can apply filtering without changing the
-  // counters.
-  const videoCounters = useMemo<Record<VideoCategory, number>>(() => {
-    const counts = {
-      [VideoCategory.CrystallineConflict]: 0,
-      [VideoCategory.Raids]: 0,
-      [VideoCategory.Manual]: 0,
-      [VideoCategory.Clips]: 0,
-    };
-
-    // Count each video once, but different points of view separately.
-    const seen: string[] = [];
-
-    videoState.forEach((rv) => {
-      if (seen.includes(rv.videoName)) return;
-      counts[rv.category]++;
-      seen.push(rv.videoName);
-    });
-
-    return counts;
-  }, [videoState]);
-
-  // Used to allow for hot switching of video players when moving between POVs.
-  const persistentProgress = useRef(0);
-
-  // Used to remember the player height when switching categories.
-  const playerHeight = useRef(500);
-
-  const updateRecStatus = (status: unknown, err: unknown) => {
-    setRecorderStatus(status as RecStatus);
-
-    if (status === RecStatus.InvalidConfig || status === RecStatus.FatalError) {
-      setError(err as string);
-    }
-  };
-
-  const updateActivityStatus = (status: unknown) => {
-    setActivityStatus(status as ActivityStatus);
-  };
-
-  const updateSaveStatus = (status: unknown) => {
-    setSavingStatus(status as SaveStatus);
-  };
-
-  const updateMicStatus = (status: unknown) => {
-    setMicStatus(status as MicStatus);
-  };
-
-  const updateErrorReports = (report: unknown) => {
-    setErrorReports((prevArray) => [...prevArray, report as ErrorReport]);
-  };
-
-  const updateDiskStatus = (status: unknown) => {
-    setAppState((prevState) => {
-      return {
-        ...prevState,
-        diskStatus: status as DiskStatus,
-      };
-    });
-  };
-
-  const onUpdateAvailable = () => {
-    setUpdateAvailable(true);
-
-    if (updateNotified.current) {
-      // We already told the user. Don't bother them again.
-      return;
-    }
-
-    const title = getLocalePhrase(
-      appState.language,
-      Phrase.UpdateAvailableTitle,
-    );
-
-    const description = getLocalePhrase(
-      appState.language,
-      Phrase.UpdateAvailableText,
-    );
-
-    const installButtonText = getLocalePhrase(
-      appState.language,
-      Phrase.UpdateAvailableInstallButtonText,
-    );
-
-    const remindButtonText = getLocalePhrase(
-      appState.language,
-      Phrase.UpdateAvailableRemindButtonText,
-    );
-
-    const updateToast = toast({
-      title,
-      description,
-      duration: 60000,
-      action: (
-        <div className="flex gap-2">
-          <Button
-            onClick={() => {
-              updateToast.dismiss();
-              ipc.sendMessage('doAppUpdate', []);
-            }}
-          >
-            {installButtonText}
-          </Button>
-          <Button variant="secondary" onClick={() => updateToast.dismiss()}>
-            {remindButtonText}
-          </Button>
-        </div>
-      ),
-    });
-
-    // Don't show this prompt again.
-    updateNotified.current = true;
-  };
-
-  const setDiskVideos = (videos: unknown) => {
-    setVideoState(videos as RendererVideo[]);
-
-    setAppState((prevState) => {
-      return {
-        ...prevState,
-        // Fixes issue 410 which caused the preview not to re-appear if
-        // refreshState triggered when full screen.
-        videoFullScreen: false,
-      };
-    });
-  };
-
-  useEffect(() => {
-    ipc.on('updateRecStatus', updateRecStatus);
-    ipc.on('updateActivityStatus', updateActivityStatus);
-    ipc.on('updateSaveStatus', updateSaveStatus);
-    ipc.on('updateMicStatus', updateMicStatus);
-    ipc.on('updateErrorReport', updateErrorReports);
-    ipc.on('updateDiskStatus', updateDiskStatus);
-    ipc.on('updateAvailable', onUpdateAvailable);
-    ipc.on('playAudio', playAudio);
-    ipc.on('setDiskVideos', setDiskVideos);
-
-    return () => {
-      ipc.removeAllListeners('updateRecStatus');
-      ipc.removeAllListeners('updateActivityStatus');
-      ipc.removeAllListeners('updateSaveStatus');
-      ipc.removeAllListeners('updateMicStatus');
-      ipc.removeAllListeners('updateErrorReport');
-      ipc.removeAllListeners('updateDiskStatus');
-      ipc.removeAllListeners('updateAvailable');
-      ipc.removeAllListeners('playAudio');
-      ipc.removeAllListeners('setDiskVideos');
-    };
-  }, []);
-
-  return (
-    <ErrorBoundary fallbackRender={renderErrorPage}>
-      <Box
-        id="main-box"
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          width: '100%',
-        }}
-      >
-        <Toaster />
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider>
-            <RendererTitleBar />
-            <div className="flex flex-row items-center h-full w-full font-sans">
-              <SideMenu
-                recorderStatus={recorderStatus}
-                videoCounters={videoCounters}
-                appState={appState}
-                setAppState={setAppState}
-                persistentProgress={persistentProgress}
-                error={error}
-                micStatus={micStatus}
-                errorReports={errorReports}
-                savingStatus={savingStatus}
-                config={config}
-                updateAvailable={updateAvailable}
-                recorderCategory={activityStatus?.category}
-                activityStatus={activityStatus}
-              />
-              <Layout
-                recorderStatus={recorderStatus}
-                videoState={videoState}
-                setVideoState={setVideoState}
-                appState={appState}
-                setAppState={setAppState}
-                persistentProgress={persistentProgress}
-                playerHeight={playerHeight}
-                config={config}
-                setConfig={setConfig}
-              />
-            </div>
-          </TooltipProvider>
-        </QueryClientProvider>
-      </Box>
-    </ErrorBoundary>
-  );
+const PAGES = {
+  videos: <CategoryPage />,
+  ccStats: <CCStatsPage />,
+  settings: <SettingsPage />,
+  scene: <SceneEditor />,
 };
 
-const renderErrorPage = () => {
+const offerUpdate = () => {
+  if (getApp().updateAvailable) return;
+  setApp({ updateAvailable: true });
+  showToast({
+    title: t('UpdateAvailableTitle'),
+    description: t('UpdateAvailableText'),
+    duration: 60_000,
+    action: (
+      <div className="flex gap-2">
+        <ToastClose asChild>
+          <Button onClick={() => void api.installUpdate()}>
+            {t('UpdateAvailableInstallButtonText')}
+          </Button>
+        </ToastClose>
+        <ToastClose asChild>
+          <Button variant="secondary">
+            {t('UpdateAvailableRemindButtonText')}
+          </Button>
+        </ToastClose>
+      </div>
+    ),
+  });
+};
+
+const useMainEvents = () => {
+  useEvent('status', (status) => setApp({ status }));
+  useEvent('micStatus', (micStatus) => setApp({ micStatus }));
+  useEvent('saving', (saving) => setApp({ saving }));
+  useEvent('diskStatus', (diskStatus) => setApp({ diskStatus }));
+  useEvent('videos', (videos) => setApp({ videos }));
+  useEvent('errorReport', (report) =>
+    setApp({ errorReports: [...getApp().errorReports, report] }),
+  );
+  useEvent('updateAvailable', offerUpdate);
+  useEvent('playAudio', playSound);
+};
+
+const TITLE_BUTTON =
+  'w-8 h-8 bg-transparent border-0 text-white text-base outline-none';
+
+const TitleBar = () => (
+  <div
+    id="title-bar"
+    className="w-full h-[32px] bg-background flex items-center justify-center px-2 pr-0 absolute top-0 left-0"
+  >
+    <img src={icon} className="w-5 h-5 mr-2" />
+    <div className="text-popover-foreground font-semibold text-sm font-sans">
+      XIV Recorder
+    </div>
+    <div id="title-bar-btns" className="ml-auto absolute right-0 top-0">
+      <button
+        className={`${TITLE_BUTTON} hover:bg-foreground`}
+        onClick={() => void api.minimize()}
+      >
+        🗕
+      </button>
+      <button
+        className={`${TITLE_BUTTON} hover:bg-foreground`}
+        onClick={() => void api.toggleMaximize()}
+      >
+        🗗
+      </button>
+      <button
+        className={`${TITLE_BUTTON} hover:bg-destructive`}
+        onClick={() => void api.quit()}
+      >
+        ✖
+      </button>
+    </div>
+  </div>
+);
+
+const ErrorPage = () => (
+  <div className="flex flex-col items-center justify-center h-screen bg-background">
+    <h1 className="text-2xl font-bold text-secondary-foreground">
+      It&apos;s a wipe, blame the <s>healer</s> programmer.
+    </h1>
+    <h2 className="text-md font-semibold text-foreground">
+      You hit a bug in the code. Please try refreshing.
+    </h2>
+    <Button className="m-2" onClick={() => window.location.reload()}>
+      <RefreshCcw />
+    </Button>
+  </div>
+);
+
+const Window = () => {
+  useMainEvents();
+  const { page } = useApp();
+  const { language } = useSettings();
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-background">
-      <h1 className="text-2xl font-bold text-secondary-foreground">
-        It&apos;s a wipe, blame the <s>healer</s> programmer.
-      </h1>
-      <h2 className="text-md font-semibold text-foreground">
-        You hit a bug in the code. Please try refreshing.
-      </h2>
-      <Button className="m-2" onClick={() => window.location.reload()}>
-        <RefreshCcw />
-      </Button>
+    <div className="flex flex-col w-full h-full">
+      <Toasts />
+      <TitleBar />
+      <div
+        // Draws everything again in the new language.
+        key={language}
+        className="flex flex-row items-center h-full w-full font-sans"
+      >
+        <SideMenu />
+        {PAGES[page]}
+      </div>
     </div>
   );
 };
 
-export default function App() {
-  return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<XIVRecorder />} />
-      </Routes>
-    </Router>
-  );
-}
+const App = () => (
+  <ErrorBoundary fallbackRender={ErrorPage}>
+    <TooltipProvider>
+      <Window />
+    </TooltipProvider>
+  </ErrorBoundary>
+);
+
+export default App;

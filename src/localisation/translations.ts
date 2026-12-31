@@ -1,35 +1,26 @@
-import { VideoCategory } from '../types/VideoCategory';
-import { Language, LocalizationDataType, Phrase } from './phrases';
-import EnglishTranslations from './english';
-import KoreanTranslations from './korean';
-import GermanTranslations from './german';
-import ChineseSimplifiedTranslations from './chineseSimplified';
+import chineseSimplified from './chineseSimplified';
+import english from './english';
+import german from './german';
+import korean from './korean';
+import { trust } from '../utils/trust';
 
-const data: LocalizationDataType = {
-  [Language.ENGLISH]: EnglishTranslations,
-  [Language.KOREAN]: KoreanTranslations,
-  [Language.GERMAN]: GermanTranslations,
-  [Language.CHINESE_SIMPLIFIED]: ChineseSimplifiedTranslations,
+export type Phrase = keyof typeof english;
+export type Translations = Record<Phrase, string>;
+
+const TRANSLATIONS = {
+  English: english,
+  한국어: korean,
+  German: german,
+  简体中文: chineseSimplified,
 };
 
-const getLocalePhrase = (lang: Language, phrase: Phrase) => data[lang][phrase];
+export type Language = keyof typeof TRANSLATIONS;
+export const languages = trust<Language[]>(Object.keys(TRANSLATIONS));
 
-const getLocaleCategoryLabel = (
-  lang: Language,
-  videoCategory: VideoCategory,
-) => {
-  switch (videoCategory) {
-    case VideoCategory.CrystallineConflict:
-      return 'Crystalline Conflict';
-    case VideoCategory.Raids:
-      return 'Raids';
-    case VideoCategory.Manual:
-      return getLocalePhrase(lang, Phrase.VideoCategoryManualLabel);
-    case VideoCategory.Clips:
-      return getLocalePhrase(lang, Phrase.VideoCategoryClipsLabel);
-    default:
-      throw new Error('Unrecognized category');
-  }
+let translations: Translations = english;
+
+export const setLanguage = (language: Language) => {
+  translations = TRANSLATIONS[language];
 };
 
-export { getLocalePhrase, getLocaleCategoryLabel, Language };
+export const t = (phrase: Phrase) => translations[phrase];

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "noUncheckedIndexedAccess": false
+  },
+  "include": [".", "../types", "../renderer/ipc.ts"],
+  "exclude": []
+}

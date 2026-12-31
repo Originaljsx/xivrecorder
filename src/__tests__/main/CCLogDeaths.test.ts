@@ -9,13 +9,10 @@ fs.mkdirSync(logDir);
 jest.mock('electron', () => ({
   app: { getPath: jest.fn(() => tmp) },
 }));
-jest.mock('../../config/ConfigService', () => ({
-  __esModule: true,
-  default: { getInstance: () => ({ get: () => logDir }) },
-}));
+jest.mock('../../config/settings', () => ({ getSetting: () => logDir }));
 
 // eslint-disable-next-line import/first
-import CCLogDeaths from '../../main/CCLogDeaths';
+import { getLogStats } from '../../main/CCLogDeaths';
 
 const S = Date.parse('2026-12-12T06:00:00.000Z');
 
@@ -87,10 +84,8 @@ beforeAll(() => {
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 test('reads MP and Guard state at each knockout', async () => {
-  const r = await CCLogDeaths.getInstance().get([
-    { id: 'm1', start: S, end: S + 300_000 },
-  ]);
-  expect(r.m1).toEqual([
+  const r = await getLogStats([{ id: 'm1', start: S, end: S + 300_000 }]);
+  expect(r.m1?.deaths).toEqual([
     // Killed at +21s. MP is from the last hit while alive, Guard was 11s ago.
     { name: 'Alice Aa', t: S + 21_000, mp: 6500, guardAgo: 11 },
     // Guard was 51s ago, so it's ready again.
@@ -99,7 +94,7 @@ test('reads MP and Guard state at each knockout', async () => {
 });
 
 test('returns null when no log covers the match, and caches results', async () => {
-  const r = await CCLogDeaths.getInstance().get([
+  const r = await getLogStats([
     {
       id: 'old',
       start: S - 86_400_000 * 30,
@@ -108,7 +103,7 @@ test('returns null when no log covers the match, and caches results', async () =
     { id: 'm1', start: S, end: S + 300_000 },
   ]);
   expect(r.old).toBeNull();
-  expect(r.m1).toHaveLength(2);
+  expect(r.m1?.deaths).toHaveLength(2);
   const cache = JSON.parse(
     fs.readFileSync(path.join(tmp, 'cc-log-deaths.json'), 'utf-8'),
   );

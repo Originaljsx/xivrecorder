@@ -1,1197 +1,416 @@
+import { t } from 'localisation/translations';
 import {
-  AppState,
-  DeathMarkers,
-  LimitBreakMarkers,
-  RendererVideo,
-  SliderMark,
-  VideoMarker,
-  VideoPlayerSettings,
-} from 'main/types';
+  BarChart3,
+  Clapperboard,
+  Flag,
+  FolderOpen,
+  LoaderCircle,
+  Maximize,
+  Pause,
+  Pencil,
+  Play,
+  Volume,
+  Volume1,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import type { RendererVideo } from 'main/types';
 import {
   forwardRef,
-  MutableRefObject,
-  useCallback,
   useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
-import { Backdrop, Box, CircularProgress, Slider } from '@mui/material';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import PauseIcon from '@mui/icons-material/Pause';
-import VolumeUpIcon from '@mui/icons-material/VolumeUp';
-import VolumeDownIcon from '@mui/icons-material/VolumeDown';
-import VolumeOffIcon from '@mui/icons-material/VolumeOff';
-import VolumeMuteIcon from '@mui/icons-material/VolumeMute';
-import FullscreenIcon from '@mui/icons-material/Fullscreen';
-import MovieIcon from '@mui/icons-material/Movie';
-import { OnProgressProps } from 'react-player/base';
-import ReactPlayer from 'react-player';
-import screenfull from 'screenfull';
-import { ConfigurationSchema } from 'config/configSchema';
-import { getLocalePhrase } from 'localisation/translations';
 import DeathIcon from '../../assets/icon/death.png';
 import KillIcon from '../../assets/icon/swords.png';
-import { ExcalidrawElement } from '@excalidraw/excalidraw/dist/types/excalidraw/element/types';
-import {
-  convertNumToDeathMarkers,
-  convertNumToLimitBreakMarkers,
-  getAllDeathMarkers,
-  getKillMarkers,
-  getLimitBreakMarkers,
-  getMatchEventMarkers,
-  getOwnDeathMarkers,
-  isClip,
-  secToMmSs,
-} from './rendererutils';
-import { Button } from './components/Button/Button';
-import { Tooltip } from './components/Tooltip/Tooltip';
-import { DrawingOverlay } from './components/DrawingOverlay/DrawingOverlay';
-import { BarChart3, Flag, FolderOpen, Pencil, Zap } from 'lucide-react';
-import Separator from './components/Separator/Separator';
-import { Phrase } from 'localisation/phrases';
 import ClipEditor, { CLIP_EDITOR_HEIGHT } from './ClipEditor';
-import { Range, clipTime } from './clipMath';
-import { toast } from './components/Toast/useToast';
+import { clipTime, type Range } from './clipMath';
+import { Button, Slider, Tooltip } from './components/ui';
+import DrawingOverlay from './DrawingOverlay';
+import { api, useEvent } from './ipc';
+import { player, setApp, useApp, useSettings } from './store';
+import { showToast } from './toasts';
+import { isTyping } from './utils';
+import { markersOf, mmSs, startOf, type Marker, type Side } from './videos';
+import { VideoCategory } from 'types/VideoCategory';
 
-interface IProps {
-  videos: RendererVideo[];
-  categoryState: RendererVideo[];
-  persistentProgress: MutableRefObject<number>;
-  config: ConfigurationSchema;
-  appState: AppState;
-  setAppState: React.Dispatch<React.SetStateAction<AppState>>;
-  onOpenMatchDetail?: () => void;
-}
+const SPEEDS = [0.25, 0.5, 1, 2];
+const CONTROLS_HEIGHT = 40;
+/** The frame rate of the recording isn't known. */
+const FRAME = 1 / 30;
 
-const ipc = window.electron.ipcRenderer;
-const playbackRates = [0.25, 0.5, 1, 2];
-const style = { backgroundColor: 'black' };
-const progressInterval = 100;
-
-const getPlayableUrl = (source: string) =>
-  source.startsWith('https://') ? source : `vod://xivr/${source}`;
-
-const sliderBaseSx = {
-  '& .MuiSlider-thumb': {
-    color: 'white',
-    width: '10px',
-    height: '10px',
-    '&:hover': {
-      color: '#bb4220',
-      boxShadow: 'none',
-    },
-  },
-  '& .MuiSlider-track': {
-    color: '#bb4220',
-    height: '4px',
-  },
-  '& .MuiSlider-rail': {
-    color: '#bb4220',
-    height: '4px',
-  },
-  '& .MuiSlider-active': {
-    color: '#bb4220',
-  },
+const SIDE_COLORS: Record<Side, string> = {
+  own: '#facc15',
+  friendly: '#38bdf8',
+  enemy: '#fb7185',
+  neutral: '#c084fc',
 };
 
-export interface VideoPlayerRef {
-  // Exposes external seeking of the video player.
-  seekAllPlayersTo: (seconds: number) => void;
-  seekToMatchEpoch: (epochMs: number) => void;
-  getMatchEpoch: () => number | undefined;
-}
-
-export const VideoPlayer = forwardRef<VideoPlayerRef, IProps>((props, ref) => {
-  const {
-    videos,
-    persistentProgress,
-    config,
-    appState,
-    setAppState,
-    onOpenMatchDetail,
-  } = props;
-
-  const { playing, multiPlayerMode, language } = appState;
-
-  if (videos.length < 1 || videos.length > 4) {
-    // Protect against stupid programmer errors.
-    throw new Error('VideoPlayer should only be passed up to 4 videos');
-  }
-
-  // Reference to each player. Required to control the ReactPlayer component.
-  // Probably breaking some hook rules here and being saved by the key in the
-  // parent remounting this when videos changes. Maybe should just use 4
-  // hardcoded refs rather than this array.
-  const players: MutableRefObject<ReactPlayer | null>[] = videos.map(() =>
-    useRef(null),
-  );
-
-  // Exposes the seekTo method so that we can seek from outside the component.
-  useImperativeHandle(ref, () => ({
-    seekAllPlayersTo(seconds: number) {
-      // Seek all players
-      players.forEach((player) => player.current?.seekTo(seconds, 'seconds'));
-      persistentProgress.current = seconds;
-      setProgress(seconds);
-    },
-    seekToMatchEpoch(epochMs: number) {
-      const video = videos[0];
-      if (!video) return;
-      const videoStart = video.date || video.start || 0;
-      if (!videoStart) return;
-      const actualDuration =
-        duration || players[0]?.current?.getDuration() || video.duration || 0;
-      const metaDuration = video.duration || actualDuration;
-      const bufferOffset = Math.max(0, actualDuration - metaDuration);
-      const targetSec = Math.max(
-        0,
-        Math.min(
-          actualDuration || Number.POSITIVE_INFINITY,
-          (epochMs - videoStart) / 1000 + bufferOffset,
-        ),
+const markerIcon = (marker: Marker) => {
+  switch (marker.kind) {
+    case 'death':
+      return (
+        <img src={DeathIcon} className="p-px w-[13px] h-[13px] max-w-none" />
       );
-      players.forEach((player) => player.current?.seekTo(targetSec, 'seconds'));
-      persistentProgress.current = targetSec;
-      setProgress(targetSec);
-    },
-    getMatchEpoch() {
-      const video = videos[0];
-      const videoStart = video ? video.date || video.start || 0 : 0;
-      if (!video || !videoStart) return undefined;
-      const actualDuration =
-        duration || players[0]?.current?.getDuration() || video.duration || 0;
-      const metaDuration = video.duration || actualDuration;
-      const bufferOffset = Math.max(0, actualDuration - metaDuration);
-      const at =
-        players[0]?.current?.getCurrentTime() ?? persistentProgress.current;
-      return videoStart + (at - bufferOffset) * 1000;
-    },
-  }));
-
-  const numReady = useRef<number>(0);
-  const progressSlider = useRef<HTMLSpanElement>(null);
-
-  // Progress is in seconds. Strictly it is the position of the
-  // slider, which is usally the same as the video except for
-  // when the user is dragging.
-  const [progress, setProgress] = useState<number>(0);
-
-  // While the user is dragging the thumb of the slider, we don't
-  // want to update the video position. This is used to conditionally
-  // avoid this.
-  const [isDragging, setIsDragging] = useState(false);
-
-  const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [duration, setDuration] = useState<number>(0);
-
-  const [clipMode, setClipMode] = useState<boolean>(false);
-  const clipModeRef = useRef(clipMode);
-  clipModeRef.current = clipMode;
-
-  // This exists to force a re-render on resizing of the window, so that
-  // the coloring of the progress slider remains correct across a resize.
-  const [, setWidth] = useState<number>(0);
-
-  // We show a progress spinner until the video is ready to play.
-  const [spinner, setSpinner] = useState<boolean>(true);
-
-  // On the initial seek we will attempt to resume playback from the
-  // persistentProgress prop. The ideas is that when switching between
-  // different POVs of the same activity we want to play from the same
-  // point.
-  const timestamp = `#t=${persistentProgress.current}`;
-
-  const diskVideo: RendererVideo | undefined = videos[0];
-  const clippable = !multiPlayerMode && diskVideo !== undefined;
-
-  // Deliberatly don't update the source when the timestamp changes. That's
-  // just the initial playhead position. We only care to change sources when
-  // the videos we are meant to be playing changes.
-  const srcs = videos.map((rv) => useRef<string>(rv.videoSource + timestamp));
-
-  // Read and store the video player state of 'volume' and 'muted' so that we may
-  // restore it when selecting a different video. This config gets stored as a
-  // variable in the main process that we update and retrieve, but is not written
-  // to config so is lost on app restart.
-  const videoPlayerSettings = ipc.sendSync('videoPlayerSettings', [
-    'get',
-  ]) as VideoPlayerSettings;
-
-  const [volume, setVolume] = useState<number>(videoPlayerSettings.volume);
-  const [muted, setMuted] = useState<boolean>(videoPlayerSettings.muted);
-
-  const [isDrawingEnabled, setIsDrawingEnabled] = useState(false);
-  const [, setDrawingElements] = useState<readonly ExcalidrawElement[]>([]);
-
-  /**
-   * Set if the video is playing or not.
-   */
-  const setPlaying = useCallback(
-    (v: boolean) => {
-      setAppState((prevState) => {
-        return {
-          ...prevState,
-          playing: v,
-        };
-      });
-    },
-    [setAppState],
-  );
-
-  /**
-   * Return a death marker appropriate for the MUI slider component.
-   */
-  const getDeathMark = (marker: VideoMarker): SliderMark => {
-    return {
-      value: marker.time,
-      label: (
-        <Tooltip content={marker.text}>
-          <Box
-            component="img"
-            src={DeathIcon}
-            sx={{
-              p: '1px',
-              height: '13px',
-              width: '13px',
-              objectFit: 'fill',
-            }}
-          />
-        </Tooltip>
-      ),
-    };
-  };
-
-  /**
-   * Return a kill marker appropriate for the MUI slider component.
-   */
-  const getKillMark = (marker: VideoMarker): SliderMark => {
-    return {
-      value: marker.time,
-      label: (
-        <Tooltip content={marker.text}>
-          <Box
-            component="img"
-            src={KillIcon}
-            sx={{
-              p: '1px',
-              height: '13px',
-              width: '13px',
-              objectFit: 'fill',
-            }}
-          />
-        </Tooltip>
-      ),
-    };
-  };
-
-  const getLimitBreakMark = (marker: VideoMarker): SliderMark => {
-    const iconColor =
-      marker.team === 'own'
-        ? '#facc15' // local player
-        : marker.team === 'friendly'
-          ? '#38bdf8' // friendly
-          : '#fb7185'; // enemy
-
-    return {
-      value: marker.time,
-      label: (
-        <Tooltip content={marker.text}>
-          <span
-            className="inline-flex items-center justify-center"
-            style={{ opacity: marker.ghosted ? 0.55 : 1 }}
-          >
-            <Zap size={12} color={iconColor} fill={iconColor} />
-          </span>
-        </Tooltip>
-      ),
-    };
-  };
-
-  const getMatchEventMark = (marker: VideoMarker): SliderMark => {
-    const iconColor =
-      marker.team === 'friendly'
-        ? '#38bdf8'
-        : marker.team === 'enemy'
-          ? '#fb7185'
-          : '#c084fc';
-
-    return {
-      value: marker.time,
-      label: (
-        <Tooltip content={marker.text}>
-          <span className="inline-flex items-center justify-center">
-            <Flag size={11} color={iconColor} fill={iconColor} />
-          </span>
-        </Tooltip>
-      ),
-    };
-  };
-
-  /**
-   * Get the video timeline markers appropriate for the current video and
-   * configuration.
-   */
-  const getMarks = () => {
-    const marks: SliderMark[] = [];
-
-    if (duration === 0 || isClip(videos[0])) {
-      return marks;
+    case 'kill':
+      return (
+        <img src={KillIcon} className="p-px w-[13px] h-[13px] max-w-none" />
+      );
+    case 'limitBreak': {
+      const color = SIDE_COLORS[marker.side];
+      const opacity = marker.ghosted ? 0.55 : 1;
+      return <Zap size={12} color={color} fill={color} opacity={opacity} />;
     }
-
-    // The video file includes pre-match buffer time (e.g. ~60s waiting
-    // period before gates open). Marker times from rendererutils are
-    // relative to match commence, so shift them by the buffer offset.
-    const metaDuration = videos[0].duration || duration;
-    const bufferOffset = duration - metaDuration;
-
-    const applyOffset = (marker: VideoMarker): VideoMarker => ({
-      ...marker,
-      time: Math.max(0, Math.min(duration, marker.time + bufferOffset)),
-    });
-
-    const deathMarkerConfig = convertNumToDeathMarkers(config.deathMarkers);
-
-    if (deathMarkerConfig === DeathMarkers.ALL) {
-      getAllDeathMarkers(videos[0], language)
-        .map(applyOffset)
-        .map(getDeathMark)
-        .forEach((m) => marks.push(m));
-    } else if (deathMarkerConfig === DeathMarkers.OWN) {
-      getOwnDeathMarkers(videos[0], language)
-        .map(applyOffset)
-        .map(getDeathMark)
-        .forEach((m) => marks.push(m));
+    case 'event': {
+      const color = SIDE_COLORS[marker.side];
+      return <Flag size={11} color={color} fill={color} />;
     }
-
-    // Always show kill markers when death markers are enabled.
-    if (deathMarkerConfig !== DeathMarkers.NONE) {
-      getKillMarkers(videos[0], language)
-        .map(applyOffset)
-        .map(getKillMark)
-        .forEach((m) => marks.push(m));
-    }
-
-    if (config.linkPvpStats && videos[0].pvpStats?.timeline) {
-      const lbConfig = convertNumToLimitBreakMarkers(config.limitBreakMarkers);
-      if (lbConfig !== LimitBreakMarkers.NONE) {
-        getLimitBreakMarkers(videos[0], lbConfig)
-          .map(applyOffset)
-          .map(getLimitBreakMark)
-          .forEach((m) => marks.push(m));
-      }
-
-      if (config.matchEventMarkers ?? true) {
-        getMatchEventMarkers(videos[0])
-          .map(applyOffset)
-          .map(getMatchEventMark)
-          .forEach((m) => marks.push(m));
-      }
-    }
-
-    return marks;
-  };
-
-  /**
-   * Return all the active video markers given the current video and config.
-   */
-  const getActiveMarkers = () => {
-    const activeMarkers: VideoMarker[] = [];
-    return activeMarkers;
-  };
-
-  /**
-   * Build a linear gradient CSS property from a list of video makers.
-   * Returned string is something of the form:
-   *   "linear-gradient(90deg, rgba(1, 1, 1, 1) 0px, rgba(1, 1, 1, 1) 10px, ... max)".
-   */
-  const markersToLinearGradient = (
-    markers: VideoMarker[],
-    fillerColor: string,
-  ) => {
-    if (!progressSlider.current || duration === 0 || isClip(videos[0])) {
-      // Initial render shows a flash of the default color without this,
-      // and this branch also protects us loading anything on the clips
-      // category where the markers are bogus as they are just lifted
-      // from the parent.
-      return `linear-gradient(90deg, ${fillerColor} 0%, ${fillerColor} 100%)`;
-    }
-
-    let ptr = 0;
-    const gradients = [];
-    const sliderWidth = progressSlider.current.getBoundingClientRect().width;
-    const pxToSecRatio = sliderWidth / duration;
-
-    markers
-      .sort((a, b) => a.time - b.time) // Chronological sort
-      .forEach((marker) => {
-        if (ptr !== marker.time) {
-          // If we've not moved the pointer to this point yet, then add a
-          // filler block to the gradient.
-          const start = Math.round(ptr * pxToSecRatio);
-          const end = Math.round(marker.time * pxToSecRatio);
-          gradients.push(`${fillerColor} ${start}px`);
-          gradients.push(`${fillerColor} ${end}px`);
-        }
-
-        // The pointer must have caught up now, so add the current marker.
-        const start = Math.round(marker.time * pxToSecRatio);
-        const end = Math.round((marker.time + marker.duration) * pxToSecRatio);
-        gradients.push(`${marker.color} ${start}px`);
-        gradients.push(`${marker.color} ${end}px`);
-
-        // Move the pointer on.
-        ptr = marker.time + marker.duration;
-      });
-
-    // If we didn't reach the end, add filler to there. We don't want the
-    // last gradient to continue to the end.
-    if (ptr !== duration) {
-      const start = Math.round(ptr * pxToSecRatio);
-      gradients.push(`${fillerColor} ${start}px`);
-      gradients.push(`${fillerColor} ${sliderWidth}px`);
-    }
-
-    // Build the string from the list of colors and locations.
-    const gradient = `linear-gradient(90deg, ${gradients.join(', ')})`;
-    return gradient;
-  };
-
-  /**
-   * Get a linear gradient style for the video rail for the encounter (M+ only)
-   * and round (Solo Shuffle only) markers.
-   */
-  const getRailGradient = () => {
-    const fillerColor = '#5A2F27';
-    const activeMarkers = getActiveMarkers();
-    return markersToLinearGradient(activeMarkers, fillerColor);
-  };
-
-  /**
-   * Get a linear gradient for the video track for the encounter (M+ only)
-   * and round (Solo Shuffle only) markers.
-   */
-  const getTrackGradient = () => {
-    const fillerColor = '#BB4420';
-    const activeMarkers = getActiveMarkers();
-
-    // Lower the opacity of everything in the linear gradient otherwise it
-    // looks out of place on the slider track. This doesn't need to happen
-    // on the slider rail as it has blanket low opacity. Makes a replacement
-    // like: "rgba(0, 0, 0, 1) -> rgba(0, 0, 0, 0.4)"
-    return markersToLinearGradient(activeMarkers, fillerColor).replace(
-      /, 1\)/g,
-      ', 0.4)',
-    );
-  };
-
-  /**
-   * Conveince method to get an appropriate sx prop for the regular
-   * progress slider.
-   */
-  const getProgressSliderSx = () => {
-    return {
-      ...sliderBaseSx,
-      m: 2,
-      width: '100%',
-      '& .MuiSlider-markLabel': {
-        top: '20px',
-      },
-      '& .MuiSlider-mark': {
-        backgroundColor: 'white',
-        width: '2px',
-        height: '4px',
-      },
-      '& .MuiSlider-rail': {
-        background: getRailGradient(),
-        height: '4px',
-      },
-      '& .MuiSlider-track': {
-        background: getTrackGradient(),
-        border: 'none',
-        height: '4px',
-      },
-    };
-  };
-
-  /**
-   * Toggle if the video is currently playing or not. You would think this
-   * would be straight forward and you could just do setPlaying(!playing). You
-   * would be wrong. Seems a limitation on the react-player library we are using.
-   *
-   * Instead we access the internal player's state and determine if it's playing
-   * or not and set the state depending on that. That logic is stolen from here:
-   * https://stackoverflow.com/questions/6877403/how-to-tell-if-a-video-element-is-currently-playing.
-   */
-  const togglePlaying = () => {
-    const [primary] = players;
-
-    if (!primary.current) {
-      return;
-    }
-
-    const internalPlayer = primary.current.getInternalPlayer();
-    const { paused, currentTime, ended } = internalPlayer;
-
-    if (currentTime > 0 && !paused && !ended) {
-      setPlaying(false);
-    } else {
-      setPlaying(true);
-    }
-  };
-
-  // By default the window hijacks media keys even when
-  // the window isn't focused or it is minimized
-  // so we override the action handlers
-  useEffect(() => {
-    ipc.on('window-focus-status', (arg: unknown) => {
-      const focused = arg as boolean;
-      if (focused) {
-        // unset action handlers when focused, making them work like initially
-        navigator.mediaSession.setActionHandler('play', null);
-        navigator.mediaSession.setActionHandler('pause', null);
-      } else {
-        navigator.mediaSession.setActionHandler('play', () => {});
-        navigator.mediaSession.setActionHandler('pause', () => {});
-      }
-      // note that this kind of solution doesn't work for the stop key for some reason.
-      // it seems to behave differently and it clears the entire session
-    });
-    return () => {
-      ipc.removeAllListeners('window-focus-status');
-    };
-  }, []);
-
-  /**
-   * Handle the user clicking on the rate button by going to the next rate
-   * option.
-   */
-  const handleRateChange = () => {
-    const index = playbackRates.indexOf(playbackRate);
-
-    if (index === playbackRates.length - 1) {
-      setPlaybackRate(playbackRates[0]);
-    } else {
-      setPlaybackRate(playbackRates[index + 1]);
-    }
-  };
-
-  /**
-   * Handle an onProgress event fired from the player by updating the
-   * progresss bar position.
-   */
-  const onProgress = (event: OnProgressProps) => {
-    persistentProgress.current = event.playedSeconds;
-
-    if (!isDragging) {
-      setProgress(event.playedSeconds);
-    }
-  };
-
-  /**
-   * Handle a click from the user on the progress slider by seeking to that
-   * position.
-   */
-  const handleProgressSliderChange = (
-    _event: Event,
-    value: number | number[],
-  ) => {
-    if (typeof value === 'number') {
-      setProgress(value);
-    }
-  };
-
-  const handleChangeCommitted = (
-    _event: React.SyntheticEvent | Event,
-    value: number | number[],
-  ) => {
-    setIsDragging(false);
-
-    if (typeof value === 'number') {
-      players.forEach((player) => player.current?.seekTo(value, 'seconds'));
-    }
-  };
-
-  /**
-   * Handle a mouse down event for the slider.
-   */
-  const onSliderMouseDown = () => {
-    setIsDragging(true);
-
-    if (multiPlayerMode) {
-      // Force a pause in multi player mode to avoid any risk of video
-      // desync or weird slider behaviour.
-      numReady.current = 0;
-      setSpinner(true);
-      setPlaying(false);
-    }
-  };
-
-  /**
-   * Enter / exit fullscreen mode.
-   */
-  const toggleFullscreen = () => {
-    const playerElement = document.getElementById('player-and-controls');
-
-    if (playerElement) {
-      screenfull.toggle(playerElement);
-    }
-  };
-
-  /**
-   * Handle the onReady event. This is fired by each player when it is ready
-   * to play, shortly after initial mount and also on completion of a seek.
-   */
-  const onReady = () => {
-    numReady.current++;
-
-    if (numReady.current < videos.length) {
-      // Don't react until all the players have emitted a ready event.
-      return;
-    }
-
-    setSpinner(false);
-
-    if (duration === 0) {
-      // We don't have a duration on the slider yet but the players
-      // are ready so each must know. Apply it to the component state.
-      const durations = players
-        .map((p) => p.current)
-        .filter((r): r is ReactPlayer => r !== null)
-        .map((r) => r.getDuration());
-
-      // Take the max duration of all videos, if we're in multiplayer
-      // mode some might have an overrun longer than others so we want
-      // the slider to represent the longest.
-      const max = Math.max(...durations);
-      setDuration(max);
-    }
-  };
-
-  /**
-   * A video player error. Maybe should pass this through to the actual
-   * log file for debug sake? Occasionally see R2 give a 503 when loading
-   * videos. Don't know why, and goes away on retry. Maybe can make that
-   * retry happen automatically?
-   */
-  const onError = (e: unknown) => {
-    console.error('Video Player Error', e);
-  };
-
-  /**
-   * Returns the progress slider for the video controls.
-   */
-  const renderProgressSlider = () => {
-    return (
-      <Slider
-        ref={progressSlider}
-        sx={getProgressSliderSx()}
-        value={progress}
-        valueLabelFormat={secToMmSs}
-        valueLabelDisplay="auto"
-        onChange={handleProgressSliderChange}
-        onChangeCommitted={handleChangeCommitted}
-        onMouseDown={onSliderMouseDown}
-        onKeyDown={(e) => {
-          // Don't have keys interact with the slider directly. This lets
-          // arrow keys seek as if the video player is in focus.
-          e.preventDefault();
-        }}
-        max={duration}
-        marks={getMarks()}
-        step={0.01}
-      />
-    );
-  };
-
-  /**
-   * Returns the video player itself, passing through all necessary callbacks
-   * and props for it to function and be controlled.
-   */
-  const renderPlayer = (src: MutableRefObject<string>, index: number) => {
-    const primary = index === 0;
-    const player = players[index];
-
-    if (!player) {
-      // Protect against stupid programmer errors.
-      throw new Error('No player reference');
-    }
-
-    return (
-      <ReactPlayer
-        id="react-player"
-        ref={player}
-        height="100%"
-        width="100%"
-        key={src.current}
-        url={getPlayableUrl(src.current)}
-        style={style}
-        playing={playing}
-        volume={volume}
-        muted={primary ? muted : true}
-        playbackRate={playbackRate}
-        progressInterval={progressInterval}
-        onProgress={primary ? onProgress : undefined}
-        onClick={togglePlaying}
-        onDoubleClick={toggleFullscreen}
-        onPlay={primary ? () => setPlaying(true) : undefined}
-        onPause={primary ? () => setPlaying(false) : undefined}
-        onReady={onReady}
-        onError={onError}
-      />
-    );
-  };
-
-  /**
-   * Returns the play/pause button for the video controls.
-   */
-  const renderPlayPause = () => {
-    return (
-      <Button variant="ghost" size="xs" onClick={togglePlaying}>
-        {playing && <PauseIcon sx={{ color: 'white', fontSize: '22px' }} />}
-        {!playing && (
-          <PlayArrowIcon sx={{ color: 'white', fontSize: '22px' }} />
-        )}
-      </Button>
-    );
-  };
-
-  /**
-   * Toggles if the volume is muted.
-   */
-  const toggleMuted = () => {
-    setMuted(!muted);
-  };
-
-  /**
-   * Return an appropriate volume icon for the muted and volume state.
-   */
-  const getAppropriateVolumeIcon = () => {
-    if (muted) {
-      return <VolumeOffIcon sx={{ color: 'white', fontSize: '22px' }} />;
-    }
-
-    if (volume === 0) {
-      return <VolumeMuteIcon sx={{ color: 'white', fontSize: '22px' }} />;
-    }
-
-    if (volume < 0.5) {
-      return <VolumeDownIcon sx={{ color: 'white', fontSize: '22px' }} />;
-    }
-
-    return <VolumeUpIcon sx={{ color: 'white', fontSize: '22px' }} />;
-  };
-
-  /**
-   * Returns the volume button for the video controls.
-   */
-  const renderVolumeButton = () => {
-    return (
-      <Button variant="ghost" size="xs" onClick={toggleMuted}>
-        {getAppropriateVolumeIcon()}
-      </Button>
-    );
-  };
-
-  /**
-   * Returns the progress text indicator for the video controls.
-   */
-  const renderProgressText = () => {
-    const max = duration;
-
-    return (
-      <div className="mx-1 flex">
-        <span className="whitespace-nowrap text-foreground-lighter text-[11px] font-semibold font-mono">
-          {secToMmSs(progress)} / {secToMmSs(max)}
-        </span>
-      </div>
-    );
-  };
-
-  /**
-   * Returns the playback rate button for the video controls.
-   */
-  const renderPlaybackRateButton = () => {
-    const playbackRateText = `${playbackRate}x`;
-
-    return (
-      <Tooltip content={getLocalePhrase(language, Phrase.PlaybackSpeedTooltip)}>
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={handleRateChange}
-          className="whitespace-nowrap text-foreground-lighter text-[11px] font-semibold font-mono"
-        >
-          {playbackRateText}
-        </Button>
-      </Tooltip>
-    );
-  };
-
-  /**
-   * Open the folder containing the video.
-   */
-  const openLocation = (event: React.SyntheticEvent) => {
-    event.stopPropagation();
-    if (!diskVideo) return;
-
-    window.electron.ipcRenderer.sendMessage('videoButton', [
-      'open',
-      diskVideo.videoSource,
-      false,
-    ]);
-  };
-
-  /**
-   * Render the open folder button.
-   */
-  const renderOpenFolderButton = () => {
-    return (
-      <Tooltip
-        content={getLocalePhrase(language, Phrase.OpenFolderButtonTooltip)}
-      >
-        <div>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={openLocation}
-            disabled={diskVideo === undefined}
-          >
-            <FolderOpen size={20} color="white" />
-          </Button>
-        </div>
-      </Tooltip>
-    );
-  };
-
-  /**
-   * Returns the playback rate button for the video controls.
-   */
-  const renderClipButton = () => {
-    const color = clippable ? 'white' : 'rgba(239, 239, 240, 0.25)';
-    const tooltip = clippable
-      ? getLocalePhrase(language, Phrase.ClipTooltip)
-      : getLocalePhrase(language, Phrase.ClipUnavailableTooltip);
-
-    return (
-      <Tooltip content={tooltip}>
-        <div>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => setClipMode(true)}
-            disabled={!clippable || duration === 0}
-          >
-            <MovieIcon sx={{ color, fontSize: '22px' }} />
-          </Button>
-        </div>
-      </Tooltip>
-    );
-  };
-
-  /**
-   * Make a request to the main process to clip a video.
-   */
-  const doClip = ({ start, stop }: Range) => {
-    if (!diskVideo) return;
-    ipc.sendMessage('clip', [diskVideo.videoSource, start, stop - start]);
-    setClipMode(false);
-    toast({
-      title: 'Saving clip',
-      description: `${clipTime(stop - start)} long. It will show up under Clips.`,
-    });
-  };
-
-  /**
-   * The video element of the (only) player, for the clip editor.
-   */
-  const getVideoElement = useCallback(
-    () =>
-      (players[0].current?.getInternalPlayer() as HTMLVideoElement | null) ??
-      null,
-    [],
-  );
-
-  /**
-   * Render the clip editor, which replaces the controls.
-   */
-  const renderClipEditor = () => (
-    <ClipEditor
-      getVideo={getVideoElement}
-      src={getPlayableUrl(diskVideo.videoSource)}
-      path={diskVideo.videoSource}
-      duration={duration}
-      fps={config.obsFPS || 60}
-      initial={getVideoElement()?.currentTime ?? progress}
-      marks={getMarks()}
-      playing={playing}
-      setPlaying={setPlaying}
-      onSave={doClip}
-      onCancel={() => setClipMode(false)}
-      controls={
-        <>
-          {renderPlayPause()}
-          {renderVolumeButton()}
-          {renderVolumeSlider()}
-        </>
-      }
-    />
-  );
-
-  /**
-   * Returns the fullscreen button for the video controls.
-   */
-  const renderFullscreenButton = () => {
-    return (
-      <Tooltip content={getLocalePhrase(language, Phrase.FullScreenTooltip)}>
-        <Button variant="ghost" size="xs" onClick={toggleFullscreen}>
-          <FullscreenIcon sx={{ color: 'white' }} />
-        </Button>
-      </Tooltip>
-    );
-  };
-
-  /**
-   * Handle a change event from the volume slider.
-   */
-  const handleVolumeChange = (_event: Event, value: number | number[]) => {
-    if (typeof value === 'number') {
-      setMuted(false);
-      setVolume(value / 100);
-    }
-  };
-
-  /**
-   * Returns the volume slider.
-   */
-  const renderVolumeSlider = () => {
-    return (
-      <Slider
-        sx={{ m: 1, width: '75px', ...sliderBaseSx }}
-        value={muted ? 0 : volume * 100}
-        onChange={handleVolumeChange}
-        valueLabelFormat={Math.round}
-        valueLabelDisplay="auto"
-        onKeyDown={(e) => {
-          e.preventDefault();
-        }}
-      />
-    );
-  };
-
-  /**
-   * Returns the drawing button for the video controls.
-   */
-  const renderDrawingButton = () => (
-    <Tooltip content={getLocalePhrase(language, Phrase.ToggleDrawingMode)}>
+  }
+};
+
+export type Mark = { at: number; icon: ReactNode };
+
+type IconButtonProps = {
+  tooltip: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+};
+
+const IconButton = ({ tooltip, children, ...props }: IconButtonProps) => (
+  <Tooltip content={tooltip}>
+    <div>
       <Button
         variant="ghost"
         size="xs"
-        onClick={() => setIsDrawingEnabled(!isDrawingEnabled)}
+        className="whitespace-nowrap text-foreground-lighter text-[11px] font-semibold font-mono"
+        {...props}
       >
-        <Pencil size={20} color={isDrawingEnabled ? '#bb4420' : 'white'} />
+        {children}
       </Button>
-    </Tooltip>
-  );
-
-  const renderMatchDetailButton = () => {
-    if (!onOpenMatchDetail || !videos[0]?.pvpStats) return null;
-    return (
-      <Tooltip content="Match Scoreboard & CCStats Detail">
-        <Button variant="ghost" size="xs" onClick={onOpenMatchDetail}>
-          <BarChart3 size={19} color="#38bdf8" />
-        </Button>
-      </Tooltip>
-    );
-  };
-
-  /**
-   * Returns the entire video control component.
-   */
-  const renderControls = () => {
-    return (
-      <div className="w-full h-10 flex flex-row justify-center items-center bg-background-dark-gradient-to border border-background-dark-gradient-to px-1 py-2 rounded-br-sm">
-        {renderPlayPause()}
-        {renderVolumeButton()}
-        {renderVolumeSlider()}
-        {renderProgressSlider()}
-        {renderProgressText()}
-        {!multiPlayerMode && (
-          <Separator className="mx-2" orientation="vertical" />
-        )}
-        {!multiPlayerMode && renderMatchDetailButton()}
-        {!multiPlayerMode && renderOpenFolderButton()}
-        <Separator className="mx-2" orientation="vertical" />
-        {renderDrawingButton()}
-        {!isClip(videos[0]) && renderClipButton()}
-        {!multiPlayerMode && (
-          <Separator className="mx-2" orientation="vertical" />
-        )}
-        {renderPlaybackRateButton()}
-        {renderFullscreenButton()}
-      </div>
-    );
-  };
-
-  /**
-   * Handle a key down event. It would be nice to pass a "onKeyDown" react
-   * callback to the player / controls box, but the player seems to swallow
-   * such events, so instead we do this.
-   */
-  const handleKeyDown = (e: KeyboardEvent) => {
-    const target = e.target as HTMLElement | null;
-    if (
-      target &&
-      (target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable)
-    ) {
-      return;
-    }
-
-    const [primary] = players;
-
-    if (!primary.current) {
-      return;
-    }
-
-    // Smaller steps for finding the edge of a clip.
-    const step = clipModeRef.current ? 1 : 5;
-
-    if (e.key === 'k' || e.key === ' ') {
-      togglePlaying();
-      e.preventDefault();
-    }
-
-    if (e.key === 'j' || e.key === 'ArrowLeft') {
-      const current = primary.current.getCurrentTime();
-
-      players.forEach((player) =>
-        player.current?.seekTo(current - step, 'seconds'),
-      );
-    }
-
-    if (e.key === 'l' || e.key === 'ArrowRight') {
-      const current = primary.current.getCurrentTime();
-
-      players.forEach((player) =>
-        player.current?.seekTo(current + step, 'seconds'),
-      );
-    }
-
-    if (e.key === '.') {
-      const current = primary.current.getCurrentTime();
-      const frame = 1 / 30; // Assume 30fps, not the end of the world if we skip 2 frames.
-
-      players.forEach((player) =>
-        player.current?.seekTo(current + frame, 'seconds'),
-      );
-    }
-
-    if (e.key === ',') {
-      const current = primary.current.getCurrentTime();
-      const frame = 1 / 30; // Assume 30fps, not the end of the world if we skip 2 frames.
-
-      players.forEach((player) =>
-        player.current?.seekTo(current - frame, 'seconds'),
-      );
-    }
-  };
-
-  // Listener for keydown events when the player is open.
-  useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // This hook updates some state to force a re-render on window resize,
-  // otherwise resizing the window (and hence the progress bar) causes
-  // all the makers to be offset until next render.
-  useLayoutEffect(() => {
-    const updateWidth = () => {
-      setWidth(window.innerWidth);
-    };
-
-    window.addEventListener('resize', updateWidth);
-    return () => window.removeEventListener('resize', updateWidth);
-  }, []);
-
-  // Inform the main process of a volume or muted state change.
-  useEffect(() => {
-    const soundSettings: VideoPlayerSettings = { volume, muted };
-    ipc.sendMessage('videoPlayerSettings', ['set', soundSettings]);
-  }, [volume, muted]);
-
-  // Used to pause when the app is minimized to the system tray.
-  useEffect(() => {
-    ipc.on('pausePlayer', () => setPlaying(false));
-
-    return () => {
-      ipc.removeAllListeners('pausePlayer');
-    };
-  }, [setPlaying]);
-
-  let playerDivClass = 'w-full h-full ';
-
-  if (srcs.length === 2) {
-    playerDivClass += 'grid grid-cols-2 grid-rows-1';
-  } else if (srcs.length === 3) {
-    playerDivClass += 'grid grid-cols-2 grid-rows-2';
-  } else if (srcs.length === 4) {
-    playerDivClass += 'grid grid-cols-2 grid-rows-2';
-  }
-
-  const renderDrawingOverlay = () => {
-    return (
-      <div className="absolute top-0 left-0 w-full h-full">
-        <DrawingOverlay
-          isDrawingEnabled={isDrawingEnabled}
-          onDrawingChange={setDrawingElements}
-          appState={appState}
-        />
-      </div>
-    );
-  };
-
-  const renderLoadingSpinner = () => {
-    return (
-      <Backdrop
-        sx={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 1,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        }}
-        open={spinner}
-      >
-        <CircularProgress color="inherit" />
-      </Backdrop>
-    );
-  };
-
-  return (
-    <div id="player-and-controls" className="w-full h-full">
-      <div
-        style={{
-          height: `calc(100% - ${clipMode ? CLIP_EDITOR_HEIGHT : 40}px)`,
-        }}
-      >
-        <div className="w-full h-full relative">
-          <div className={playerDivClass}>{srcs.map(renderPlayer)}</div>
-          {isDrawingEnabled && renderDrawingOverlay()}
-          {renderLoadingSpinner()}
-        </div>
-      </div>
-
-      {clipMode ? renderClipEditor() : renderControls()}
     </div>
-  );
-});
+  </Tooltip>
+);
+
+const Divider = () => (
+  <div className="mx-2 h-full w-px shrink-0 bg-foreground opacity-50" />
+);
+
+const volumeIcon = (muted: boolean, volume: number) => {
+  if (muted) return VolumeX;
+  if (volume === 0) return Volume;
+  return volume < 0.5 ? Volume1 : Volume2;
+};
+
+export type VideoPlayerRef = {
+  /** Epoch ms. */
+  seekTo: (epoch: number) => void;
+  getTime: () => number | undefined;
+};
+
+type Props = {
+  /** Up to 4, side by side. */
+  videos: [RendererVideo, ...RendererVideo[]];
+  onOpenMatch: () => void;
+};
+
+const VideoPlayer = forwardRef<VideoPlayerRef, Props>(
+  ({ videos, onOpenMatch }, ref) => {
+    const { playing, multiPlayer } = useApp();
+    const settings = useSettings();
+    const elements = useRef<HTMLVideoElement[]>([]);
+    const box = useRef<HTMLDivElement>(null);
+    const [seconds, setSeconds] = useState(player.seconds);
+    const [dragging, setDragging] = useState(false);
+    const [length, setLength] = useState(0);
+    const [speed, setSpeed] = useState(1);
+    const [volume, setVolume] = useState(player.volume);
+    const [muted, setMuted] = useState(player.muted);
+    const [loading, setLoading] = useState(true);
+    const [clipping, setClipping] = useState(false);
+    const [drawing, setDrawing] = useState(false);
+    // Continues where the last viewpoint was.
+    const [startAt] = useState(player.seconds);
+
+    const [video] = videos;
+    const start = startOf(video);
+    const isClip = video.category === VideoCategory.Clips;
+    /** The file can start before the match does. */
+    const lead = Math.max(0, length - (video.duration || length));
+    const toSeconds = (epoch: number) =>
+      Math.min(length, Math.max(0, (epoch - start) / 1000 + lead));
+
+    const setPlaying = (value: boolean) => setApp({ playing: value });
+
+    const seek = (to: number) => {
+      elements.current.forEach((element) => (element.currentTime = to));
+      player.seconds = to;
+      setSeconds(to);
+    };
+
+    const step = (by: number) =>
+      seek((elements.current[0]?.currentTime ?? 0) + by);
+
+    const togglePlaying = () =>
+      setPlaying(elements.current[0]?.paused ?? false);
+
+    const toggleFullscreen = () =>
+      void (document.fullscreenElement
+        ? document.exitFullscreen()
+        : box.current?.requestFullscreen());
+
+    useImperativeHandle(ref, () => ({
+      seekTo: (epoch) => start && seek(toSeconds(epoch)),
+      getTime: () => {
+        const at = elements.current[0]?.currentTime ?? player.seconds;
+        return start ? start + (at - lead) * 1000 : undefined;
+      },
+    }));
+
+    useEffect(() => {
+      for (const element of elements.current) {
+        element.volume = volume;
+        element.playbackRate = speed;
+      }
+      Object.assign(player, { volume, muted });
+    }, [volume, muted, speed]);
+
+    useEffect(() => {
+      if (loading) return undefined;
+      if (!playing) {
+        elements.current.forEach((element) => element.pause());
+        return undefined;
+      }
+      // Fails if it's paused again right away.
+      elements.current.forEach(
+        (element) => void element.play().catch(() => {}),
+      );
+      const timer = setInterval(() => {
+        player.seconds = elements.current[0]?.currentTime ?? 0;
+        if (!dragging) setSeconds(player.seconds);
+      }, 100);
+      return () => clearInterval(timer);
+    }, [playing, loading, dragging]);
+
+    useEffect(() => {
+      const jump = clipping ? 1 : 5;
+      const shortcuts: Partial<Record<string, () => void>> = {
+        k: togglePlaying,
+        ' ': togglePlaying,
+        j: () => step(-jump),
+        ArrowLeft: () => step(-jump),
+        l: () => step(jump),
+        ArrowRight: () => step(jump),
+        ',': () => step(-FRAME),
+        '.': () => step(FRAME),
+      };
+      const onKeyDown = (event: KeyboardEvent) => {
+        const shortcut = shortcuts[event.key];
+        if (!shortcut || isTyping(event)) return;
+        shortcut();
+        if (event.key === ' ') event.preventDefault();
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    });
+
+    useEvent('pausePlayer', () => setPlaying(false));
+
+    // Media keys work without focus otherwise.
+    useEvent('focus', (focused) => {
+      const handler = focused ? null : () => {};
+      navigator.mediaSession.setActionHandler('play', handler);
+      navigator.mediaSession.setActionHandler('pause', handler);
+    });
+
+    const onReady = () => {
+      if (elements.current.some((e) => e.readyState < 3 || e.seeking)) return;
+      setLoading(false);
+      setLength(Math.max(...elements.current.map((e) => e.duration)));
+    };
+
+    const onDrag = (to: number) => {
+      setDragging(true);
+      setSeconds(to);
+      // They could get out of sync.
+      if (multiPlayer) setPlaying(false);
+    };
+
+    const onDrop = (to: number) => {
+      setDragging(false);
+      if (multiPlayer) setLoading(true);
+      seek(to);
+    };
+
+    const saveClip = ({ start: from, stop }: Range) => {
+      void api.createClip(video.videoSource, from, stop - from);
+      setClipping(false);
+      showToast({
+        title: 'Saving clip',
+        description: `${clipTime(stop - from)} long. It will show up under Clips.`,
+      });
+    };
+
+    const marks: Mark[] = length
+      ? markersOf(video, settings).map((marker) => ({
+          at: toSeconds(marker.at),
+          icon: (
+            <Tooltip content={marker.text}>
+              <span className="inline-flex">{markerIcon(marker)}</span>
+            </Tooltip>
+          ),
+        }))
+      : [];
+
+    const VolumeIcon = volumeIcon(muted, volume);
+    const PlayIcon = playing ? Pause : Play;
+
+    const mainControls = (
+      <>
+        <Button variant="ghost" size="xs" onClick={togglePlaying}>
+          <PlayIcon size={20} color="white" fill="white" />
+        </Button>
+        <Button variant="ghost" size="xs" onClick={() => setMuted(!muted)}>
+          <VolumeIcon size={20} color="white" />
+        </Button>
+        <Slider
+          className="m-2 w-[75px] shrink-0"
+          value={muted ? 0 : volume * 100}
+          max={100}
+          onChange={(value) => {
+            setMuted(false);
+            setVolume(value / 100);
+          }}
+        />
+      </>
+    );
+
+    const controls = (
+      <div className="w-full h-10 flex flex-row justify-center items-center bg-background-dark-gradient-to border border-background-dark-gradient-to px-1 py-2 rounded-br-sm">
+        {mainControls}
+        <Slider
+          className="m-4"
+          value={seconds}
+          max={length}
+          step={0.01}
+          marks={marks}
+          format={mmSs}
+          onChange={onDrag}
+          onCommit={onDrop}
+        />
+        <span className="mx-1 whitespace-nowrap text-foreground-lighter text-[11px] font-semibold font-mono">
+          {mmSs(seconds)} / {mmSs(length)}
+        </span>
+        {!multiPlayer && (
+          <>
+            <Divider />
+            {video.pvpStats && (
+              <IconButton
+                tooltip="Match Scoreboard & CCStats Detail"
+                onClick={onOpenMatch}
+              >
+                <BarChart3 size={19} color="#38bdf8" />
+              </IconButton>
+            )}
+            <IconButton
+              tooltip={t('OpenFolderButtonTooltip')}
+              onClick={() => void api.openVideoFolder(video.videoSource)}
+            >
+              <FolderOpen size={20} color="white" />
+            </IconButton>
+          </>
+        )}
+        <Divider />
+        <IconButton
+          tooltip={t('ToggleDrawingMode')}
+          onClick={() => setDrawing(!drawing)}
+        >
+          <Pencil size={20} color={drawing ? '#bb4420' : 'white'} />
+        </IconButton>
+        {!isClip && (
+          <IconButton
+            tooltip={t(multiPlayer ? 'ClipUnavailableTooltip' : 'ClipTooltip')}
+            onClick={() => setClipping(true)}
+            disabled={multiPlayer || length === 0}
+          >
+            <Clapperboard size={20} color="white" />
+          </IconButton>
+        )}
+        {!multiPlayer && <Divider />}
+        <IconButton
+          tooltip={t('PlaybackSpeedTooltip')}
+          onClick={() =>
+            setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1)
+          }
+        >
+          {speed}x
+        </IconButton>
+        <IconButton tooltip={t('FullScreenTooltip')} onClick={toggleFullscreen}>
+          <Maximize size={18} color="white" />
+        </IconButton>
+      </div>
+    );
+
+    const footer = clipping ? CLIP_EDITOR_HEIGHT : CONTROLS_HEIGHT;
+
+    return (
+      <div ref={box} className="w-full h-full">
+        <div
+          className="w-full relative"
+          style={{ height: `calc(100% - ${footer}px)` }}
+        >
+          <div
+            className={`w-full h-full ${multiPlayer ? 'grid grid-cols-2 auto-rows-fr' : ''}`}
+          >
+            {videos.map((v, index) => (
+              <video
+                key={v.videoName}
+                ref={(element) => {
+                  if (element) elements.current[index] = element;
+                }}
+                className="w-full h-full min-h-0 bg-black"
+                src={`vod://xivr/${v.videoSource}#t=${startAt}`}
+                preload="auto"
+                muted={muted || index > 0}
+                onClick={togglePlaying}
+                onDoubleClick={toggleFullscreen}
+                onCanPlay={onReady}
+                onSeeked={onReady}
+                onPlay={() => index === 0 && setPlaying(true)}
+                onPause={() => index === 0 && setPlaying(false)}
+              />
+            ))}
+          </div>
+          {drawing && <DrawingOverlay />}
+          {loading && (
+            <div className="absolute inset-0 z-[1] flex items-center justify-center bg-black/50">
+              <LoaderCircle size={40} className="animate-spin" />
+            </div>
+          )}
+        </div>
+        {clipping ? (
+          <ClipEditor
+            getVideo={() => elements.current[0] ?? null}
+            path={video.videoSource}
+            duration={length}
+            initial={elements.current[0]?.currentTime ?? seconds}
+            marks={marks}
+            playing={playing}
+            setPlaying={setPlaying}
+            onSave={saveClip}
+            onCancel={() => setClipping(false)}
+            controls={mainControls}
+          />
+        ) : (
+          controls
+        )}
+      </div>
+    );
+  },
+);
 VideoPlayer.displayName = 'VideoPlayer';
 
 export default VideoPlayer;

@@ -1,3 +1,4 @@
+import { splitLine } from 'parsing/logLine';
 import ShieldTracker from '../../main/CCLogShields';
 
 const S = Date.parse('2026-12-12T06:00:00.000Z');
@@ -29,23 +30,26 @@ const action = (
   });
   f[25] = '60000';
   f[44] = seq;
-  return f;
+  return splitLine(f.join('|'));
 };
 const applies = (status: string) => ['100E', `0${status}0000`];
 const HIT = ['750003', '0'];
 /** Result line, with the shield at `pct`. */
-const result = (who: string[], seq: string, pct: number) => [
-  '37',
-  'ts',
-  who[0],
-  who[1],
-  seq,
-  '60000',
-  '60000',
-  '10000',
-  '10000',
-  String(pct),
-];
+const result = (who: string[], seq: string, pct: number) =>
+  splitLine(
+    [
+      '37',
+      'ts',
+      who[0],
+      who[1],
+      seq,
+      '60000',
+      '60000',
+      '10000',
+      '10000',
+      String(pct),
+    ].join('|'),
+  );
 const statuses = (who: string[], pct: number) => [
   '38',
   'ts',
@@ -58,36 +62,42 @@ const statuses = (who: string[], pct: number) => [
   '10000',
   String(pct),
 ];
-const gain = (status: string, name: string, src: string[], tgt: string[]) => [
-  '26',
-  'ts',
-  status,
-  name,
-  '10.00',
-  src[0],
-  src[1],
-  tgt[0],
-  tgt[1],
-  '00',
-];
-const lose = (status: string, name: string, src: string[], tgt: string[]) => [
-  '30',
-  'ts',
-  status,
-  name,
-  '0.00',
-  src[0],
-  src[1],
-  tgt[0],
-  tgt[1],
-  '00',
-];
-const START = ['33', 'ts', '8003', '40000001'];
-const END = ['33', 'ts', '8003', '40000002'];
+const gain = (status: string, name: string, src: string[], tgt: string[]) =>
+  splitLine(
+    [
+      '26',
+      'ts',
+      status,
+      name,
+      '10.00',
+      src[0],
+      src[1],
+      tgt[0],
+      tgt[1],
+      '00',
+    ].join('|'),
+  );
+const lose = (status: string, name: string, src: string[], tgt: string[]) =>
+  splitLine(
+    [
+      '30',
+      'ts',
+      status,
+      name,
+      '0.00',
+      src[0],
+      src[1],
+      tgt[0],
+      tgt[1],
+      '00',
+    ].join('|'),
+  );
+const START = splitLine(['33', 'ts', '8003', '40000001'].join('|'));
+const END = splitLine(['33', 'ts', '8003', '40000002'].join('|'));
 
-const run = (lines: [number, string[]][]) => {
+const run = (lines: [number, readonly string[]][]) => {
   const t = new ShieldTracker(S);
-  lines.forEach(([ms, f]) => t.add(f, S + ms));
+  lines.forEach(([ms, f]) => t.add(splitLine(f.join('|')), S + ms));
   return t.result();
 };
 
@@ -291,7 +301,7 @@ test('a Tempera Coat swapped for Tempera Grassa was not absorbed', () => {
   const grassa = (effects: string[]) => {
     const f = action(A, A, 'Tempera Grassa', '03', effects);
     f[4] = '992C';
-    return f;
+    return splitLine(f.join('|'));
   };
   const r = run([
     [0, START],
@@ -338,7 +348,9 @@ test('a shield that ran out just before a hit was not absorbed', () => {
 
 test('credits what a damage over time tick lost to a shield', () => {
   const tick = Array(20).fill('0');
-  [tick[0], tick[2], tick[3], tick[4]] = ['24', ...B, 'DoT'];
+  [tick[0], tick[2], tick[3], tick[4]] = splitLine(
+    ['24', ...B, 'DoT'].join('|'),
+  );
   [tick[17], tick[18]] = C;
   const r = run([
     [0, START],

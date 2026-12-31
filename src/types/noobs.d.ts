@@ -1,38 +1,76 @@
 declare module 'noobs' {
-  const noobs: {
-    [key: string]: any;
-  };
+  export type ObsData = Record<string, string | number | boolean>;
 
-  export default noobs;
+  export type ObsListItem = { name: string; value: string };
 
-  export type ObsData = Record<string, any>;
-  export type SceneItemPosition = Record<string, any>;
-  export type Signal = Record<string, any>;
-  export type SourceDimensions = Record<string, any>;
-
-  export interface ObsProperty {
+  export type ObsProperty = {
     name: string;
     type: string;
     items?: ObsListItem[];
-    [key: string]: any;
-  }
+  };
 
-  export interface ObsListItem {
-    name: string;
-    value: string;
-    [key: string]: any;
-  }
+  export type SceneItemPosition = {
+    x: number;
+    y: number;
+    scaleX: number;
+    scaleY: number;
+    cropLeft: number;
+    cropRight: number;
+    cropTop: number;
+    cropBottom: number;
+  };
 
-  export const enum ERecordingState {
-    None = 0,
-    Recording = 1,
-    Paused = 2,
-  }
+  export type PreviewInfo = {
+    canvasWidth: number;
+    canvasHeight: number;
+    previewWidth: number;
+    previewHeight: number;
+  };
 
-  export const enum ESourceType {
-    Input = 0,
-    Filter = 1,
-    Transition = 2,
-    Scene = 3,
-  }
+  export type Signal = { type: string; id: string; value?: number };
+
+  const noobs: {
+    Init(noobsPath: string, logPath: string, cb: (s: Signal) => void): void;
+    Shutdown(): void;
+    SetBuffering(on: boolean, seconds: number, megabytes: number): void;
+    ResetVideoContext(fps: number, width: number, height: number): void;
+    SetRecordingCfg(dir: string, container: string): void;
+    SetVideoEncoder(encoder: string, settings: ObsData): void;
+    ListVideoEncoders(): string[];
+
+    StartBuffer(): void;
+    StartRecording(offsetSeconds: number): void;
+    StopRecording(): void;
+    ForceStopRecording(): void;
+    GetLastRecording(): string;
+
+    CreateSource(name: string, type: string): string;
+    DeleteSource(name: string): void;
+    AddSourceToScene(name: string): void;
+    RemoveSourceFromScene(name: string): void;
+    GetSourceSettings(name: string): ObsData;
+    SetSourceSettings(name: string, settings: ObsData): void;
+    GetSourceProperties(name: string): ObsProperty[];
+    GetSourcePos(
+      name: string,
+    ): SceneItemPosition & { width: number; height: number };
+    SetSourcePos(name: string, position: SceneItemPosition): void;
+
+    SetSourceVolume(name: string, volume: number): void;
+    SetSourceAudioTracks(name: string, tracks: number): void;
+    SetForceMono(on: boolean): void;
+    SetAudioSuppression(on: boolean): void;
+    SetMuteAudioInputs(on: boolean): void;
+    SetVolmeterEnabled(on: boolean): void;
+
+    InitPreview(window: Buffer): void;
+    SetDrawSourceOutline(on: boolean): void;
+    ConfigurePreview(x: number, y: number, w: number, h: number): void;
+    ShowPreview(): void;
+    HidePreview(): void;
+    DisablePreview(): void;
+    GetPreviewInfo(): PreviewInfo;
+  };
+
+  export default noobs;
 }

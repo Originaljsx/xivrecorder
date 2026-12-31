@@ -1,0 +1,4 @@
+/* Covers the top of the video. DrawingOverlay.tsx has its own toolbar. */
+.drawing-overlay .excalidraw .layer-ui__wrapper {
+  display: none !important;
+}

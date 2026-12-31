@@ -1,36 +1,21 @@
 declare module 'uiohook-napi' {
-  export const EventType: {
-    EVENT_KEY_PRESSED: number;
-    EVENT_KEY_RELEASED: number;
-    EVENT_MOUSE_CLICKED: number;
-    EVENT_MOUSE_PRESSED: number;
-    EVENT_MOUSE_RELEASED: number;
-  };
-
-  export interface UiohookKeyboardEvent {
-    type: number;
-    keycode: number;
+  export type UiohookEvent = {
     altKey: boolean;
     ctrlKey: boolean;
     metaKey: boolean;
     shiftKey: boolean;
-  }
+  } & (
+    | { keycode: number; button?: undefined }
+    | { button: number; keycode?: undefined }
+  );
 
-  export interface UiohookMouseEvent {
-    type: number;
-    button: number;
-    altKey: boolean;
-    ctrlKey: boolean;
-    metaKey: boolean;
-    shiftKey: boolean;
-  }
+  type InputEvent = 'keydown' | 'keyup' | 'mousedown' | 'mouseup';
 
   export const uIOhook: {
-    start: () => void;
-    stop: () => void;
-    on: (event: string, callback: (event: any) => void) => void;
-    off: (event: string, callback: (event: any) => void) => void;
-    once: (event: string, callback: (event: any) => void) => void;
-    removeAllListeners: (event?: string) => void;
+    start(): void;
+    stop(): void;
+    on(event: InputEvent, callback: (event: UiohookEvent) => void): void;
+    off(event: InputEvent, callback: (event: UiohookEvent) => void): void;
+    once(event: InputEvent, callback: (event: UiohookEvent) => void): void;
   };
 }

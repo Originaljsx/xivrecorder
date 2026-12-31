@@ -1,573 +1,306 @@
+import 'source-map-support/register';
+import electronDebug from 'electron-debug';
+import os from 'os';
 import path from 'path';
 import {
   app,
   BrowserWindow,
-  shell,
-  ipcMain,
   dialog,
-  Tray,
+  ipcMain,
   Menu,
-  clipboard,
   protocol,
+  screen,
+  shell,
+  Tray,
 } from 'electron';
-import os from 'os';
 import { uIOhook } from 'uiohook-napi';
-import assert from 'assert';
-import { getLocalePhrase, Language } from 'localisation/translations';
 import {
-  resolveHtmlPath,
-  openSystemExplorer,
-  getAvailableDisplays,
-  getAssetPath,
-  handleSafeVodRequest,
-  runFirstTimeSetupActionsObs,
-  runFirstTimeSetupActionsNoObs,
-} from './util';
-import { OurDisplayType, SoundAlerts, VideoPlayerSettings } from './types';
-import ConfigService from '../config/ConfigService';
-import Manager from './Manager';
-import { setupApplicationLogging } from './logging';
-import AppUpdater from './AppUpdater';
+  getSetting,
+  getSettings,
+  setSetting,
+  type Settings,
+} from '../config/settings';
+import { setLanguage, t } from '../localisation/translations';
+import { VideoCategory } from '../types/VideoCategory';
+import { getLogStats } from './CCLogDeaths';
+import { getReplay } from './CCReplay';
 import { getWaveform } from './ClipWaveform';
-import MenuBuilder from './menu';
-import { Phrase } from 'localisation/phrases';
-import DiskClient from 'storage/DiskClient';
-import Poller from 'utils/Poller';
-import Recorder from './Recorder';
-import AsyncQueue from 'utils/AsyncQueue';
-import PvpStatsLink from './PvpStatsLink';
-import CCLogDeaths, { CCLogRequest } from './CCLogDeaths';
-import CCReplays, { CCReplayRequest } from './CCReplay';
-import ArenaModels from './ArenaModels';
+import { projectUrl } from './constants';
+import { openInExplorer, readMetadata } from './files';
+import { stopGameWatch } from './game';
+import { getNextKeyPress, hotkeyMatches, isChoosingHotkey } from './hotkeys';
+import { logDir, setupLogging } from './logging';
+import { getArenaModel, getReplayModel } from './models';
+import { getAssetPath } from './paths';
+import { pvpStatsApi } from './pvpStats';
+import { changeSetting, startup } from './reconfigure';
+import { initObs, recorderApi, shutdownObs, stop } from './recorder';
+import { forceEndActivity, toggleManualRecording } from './recording';
+import { setDefaultEncoder, setDefaultPaths } from './setup';
+import { refreshStatus, state } from './status';
+import { installUpdate, watchForUpdates } from './updates';
+import { queueVideo } from './videoQueue';
+import { refreshVideos, videosApi } from './videos';
+import { handleVodRequest, vodScheme } from './vod';
+import { getWindow, send, setWindow } from './window';
+import { trust } from '../utils/trust';
 
-const logDir = setupApplicationLogging();
-const appVersion = app.getVersion();
-const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const tzOffset = new Date().getTimezoneOffset() * -1; // Offset is wrong direction so flip it.
-const tzOffsetStr = `UTC${tzOffset >= 0 ? '+' : ''}${tzOffset / 60}`;
+setupLogging();
+const version = `XIV Recorder v${app.getVersion()}`;
+console.info('[Main] Starting', version, os.platform(), os.release());
 
-console.info('[Main] App starting, version:', appVersion);
-console.info('[Main] Node version', process.versions.node);
-console.info('[Main] ICU version', process.versions.icu);
-console.info('[Main] On OS:', os.platform(), os.release());
-console.info('[Main] In timezone:', tz, tzOffsetStr);
-
-let window: BrowserWindow | null = null;
-let tray: Tray | null = null;
-const manager = new Manager();
-
-/**
- * Create a settings store to handle the config.
- * This defaults to a path like:
- *   - (prod) "%APPDATA%\XIVRecorder\config-v3.json"
- *   - (dev)  "%APPDATA%\Electron\config-v3.json"
- */
-const cfg = ConfigService.getInstance();
-
-// Don't bother to signal any changes to the frontend here, they Window isn't
-// shown yet so they can't have opened the settings.
-const firstTimeSetup = cfg.get<boolean>('firstTimeSetup');
-
-if (firstTimeSetup) {
-  // Things we want to do before we initialize OBS.
-  console.info('[Main] Run first time setup actions');
-  runFirstTimeSetupActionsNoObs();
-  cfg.set('firstTimeSetup', false); // This gets done again when we default the encoder.
-}
-
-// It's a common problem that hardware acceleration causes rendering issues.
-// Unclear why this happens and surely not an application bug but we can
-// make it easy for users to disable it if they want to.
-// This is applied on launch and while the config can be changed the setting
-// is immutable for the remainder of the processes lifetime.
-const hardwareAccelerationAtStartup = cfg.get<boolean>('hardwareAcceleration');
-
-if (!hardwareAccelerationAtStartup) {
-  console.info('[Main] Disabling hardware acceleration');
-  app.disableHardwareAcceleration();
-}
-
-ipcMain.handle('getHardwareAcceleration', () => {
-  return hardwareAccelerationAtStartup;
-});
-
-// Register the vod:// protocol as privileged. Required to securely play
-// videos from disk.
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'vod',
-    privileges: {
-      bypassCSP: true,
-      standard: true,
-      stream: true,
-      supportFetchAPI: true,
-    },
-  },
-]);
-
-/**
- * Default the video player settings on app start.
- */
-const videoPlayerSettings: VideoPlayerSettings = {
-  muted: false,
-  volume: 1,
-};
-
-if (process.env.NODE_ENV === 'production') {
-  const sourceMapSupport = require('source-map-support');
-  sourceMapSupport.install();
-}
-
-const isDebug =
+const debug =
   process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true';
+if (debug) electronDebug();
 
-if (isDebug) {
-  require('electron-debug').default();
-}
+setLanguage(getSetting('language'));
+const firstTimeSetup = getSetting('firstTimeSetup');
+if (firstTimeSetup) setDefaultPaths();
 
-const installExtensions = async () => {
-  const installer = require('electron-devtools-installer');
-  const forceDownload = !!process.env.UPGRADE_EXTENSIONS;
-  const extensions = ['REACT_DEVELOPER_TOOLS'];
+/** It breaks the display on some PCs. Can only be turned off at the start. */
+const hardwareAcceleration = getSetting('hardwareAcceleration');
+if (!hardwareAcceleration) app.disableHardwareAcceleration();
 
-  return installer
-    .default(
-      extensions.map((name) => installer[name]),
-      forceDownload,
-    )
-    .catch(console.log);
+protocol.registerSchemesAsPrivileged([vodScheme]);
+
+const hide = () => {
+  send('pausePlayer');
+  getWindow()?.hide();
 };
 
-/**
- * Setup tray icon, menu and event listeners.
- */
-const setupTray = () => {
-  tray = new Tray(getAssetPath('./icon/small-icon.png'));
+/** Empty if nothing was chosen. */
+const choosePath = async (options: Electron.OpenDialogOptions) => {
+  const window = getWindow();
+  if (!window) return '';
+  const { filePaths } = await dialog.showOpenDialog(window, options);
+  return filePaths[0] ?? '';
+};
 
-  // This wont update without an app restart but whatever.
-  const language = cfg.get<string>('language') as Language;
+const POSITIONS = ['Left', 'Middle', 'Right'];
 
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: getLocalePhrase(language, Phrase.SystemTrayOpen),
-      click() {
-        console.info('[Main] User clicked open on tray icon');
-        if (window) window.show();
-      },
+/** From left to right. The index is OBS' one. */
+const getDisplays = () => {
+  const primary = screen.getPrimaryDisplay().id;
+  const all = screen.getAllDisplays();
+  return all
+    .map(({ id, bounds, size, scaleFactor }, index) => ({
+      index,
+      primary: id === primary,
+      x: bounds.x,
+      width: Math.floor(size.width * scaleFactor),
+      height: Math.floor(size.height * scaleFactor),
+    }))
+    .sort((a, b) => a.x - b.x)
+    .map((display, i) => {
+      const last = i === all.length - 1 && i > 0;
+      const position = POSITIONS[last ? 2 : Math.min(i, 1)];
+      return {
+        ...display,
+        position: position === 'Middle' ? `Middle #${i}` : position,
+      };
+    });
+};
+
+const createClip = async (source: string, offset: number, duration: number) => {
+  const now = new Date();
+  const metadata = await readMetadata(source);
+  const date = now.toLocaleString('sv-SE').replaceAll(':', '-');
+  await queueVideo({
+    source,
+    suffix: `Clipped at ${date}`,
+    offset: Math.max(0, offset),
+    duration,
+    clip: true,
+    metadata: {
+      ...metadata,
+      duration,
+      parentCategory: metadata.category,
+      category: VideoCategory.Clips,
+      protected: true,
+      clippedAt: now.getTime(),
     },
-    {
-      label: getLocalePhrase(language, Phrase.SystemTrayQuit),
-      click() {
-        console.info('[Main] User clicked close on tray icon');
-
-        if (window) {
-          window.close();
-        }
-      },
-    },
-  ]);
-
-  tray.setToolTip('XIV Recorder');
-  tray.setContextMenu(contextMenu);
-
-  tray.on('double-click', () => {
-    console.info('[Main] User double clicked tray icon');
-
-    if (window) {
-      window.show();
-    }
   });
 };
 
-/**
- * Creates the main window.
- */
-const createWindow = async () => {
-  if (isDebug) {
-    await installExtensions();
-  }
+/** What the window can call, see renderer/ipc.ts. */
+const api = {
+  ...recorderApi,
+  ...videosApi,
+  ...pvpStatsApi,
+  getArenaModel,
+  getReplayModel,
+  getLogStats,
+  getReplay,
+  getWaveform,
+  getNextKeyPress,
+  getDisplays,
+  createClip,
+  toggleManualRecording,
+  installUpdate,
+  getVersion: () => version,
+  getHardwareAcceleration: () => hardwareAcceleration,
+  forceStopRecording: async () => {
+    if (state.activity) await forceEndActivity();
+    else await stop().catch(() => {});
+  },
+  setSettings: (changes: Partial<Settings>) => {
+    for (const key of trust<(keyof Settings)[]>(Object.keys(changes))) {
+      changeSetting(key, trust(changes[key]));
+    }
+  },
+  chooseFolder: () => choosePath({ properties: ['openDirectory'] }),
+  chooseImage: () =>
+    choosePath({
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['gif', 'png'] }],
+    }),
+  openLogs: () => openInExplorer(logDir),
+  openProjectPage: () => shell.openExternal(projectUrl),
+  minimize: () => {
+    if (getSetting('minimizeToTray')) hide();
+    else getWindow()?.minimize();
+  },
+  toggleMaximize: () => {
+    const window = getWindow();
+    if (window?.isMaximized()) window.unmaximize();
+    else window?.maximize();
+  },
+  quit: () => {
+    if (getSetting('minimizeOnQuit')) hide();
+    else getWindow()?.close();
+  },
+};
 
-  window = new BrowserWindow({
+export type Api = typeof api;
+
+for (const [name, handler] of Object.entries(api)) {
+  ipcMain.handle(name, (_event, ...args: unknown[]) =>
+    trust<(...a: unknown[]) => unknown>(handler)(...args),
+  );
+}
+ipcMain.on('getSettings', (event) => {
+  event.returnValue = getSettings();
+});
+
+let tray: Tray | undefined;
+
+const createTray = () => {
+  const show = () => getWindow()?.show();
+  tray = new Tray(getAssetPath('icon/small-icon.png'));
+  tray.setToolTip('XIV Recorder');
+  tray.on('double-click', show);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: t('SystemTrayOpen'), click: show },
+      { label: t('SystemTrayQuit'), click: () => getWindow()?.close() },
+    ]),
+  );
+};
+
+/** Hidden, for the shortcuts. */
+const createMenu = () =>
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'View',
+        visible: false,
+        submenu: [
+          { role: 'reload', accelerator: 'CommandOrControl+R' },
+          { role: 'toggleDevTools', accelerator: 'CommandOrControl+Shift+I' },
+          { role: 'zoomIn', accelerator: 'CommandOrControl+Plus' },
+          { role: 'zoomIn', accelerator: 'CommandOrControl+=' },
+          { role: 'zoomOut', accelerator: 'CommandOrControl+-' },
+          { role: 'resetZoom', accelerator: 'CommandOrControl+0' },
+        ],
+      },
+    ]),
+  );
+
+/** Windows repeats keydown while a key is held. */
+let heldKey: number | undefined;
+
+const listenForHotkey = () => {
+  uIOhook.on('keydown', (event) => {
+    if (isChoosingHotkey() || event.keycode === heldKey) return;
+    if (!hotkeyMatches(event, 'manualRecord')) return;
+    heldKey = event.keycode;
+    void toggleManualRecording();
+  });
+  uIOhook.on('keyup', (event) => {
+    if (event.keycode === heldKey) heldKey = undefined;
+  });
+  uIOhook.start();
+};
+
+const createWindow = async () => {
+  const window = new BrowserWindow({
     show: false,
     height: 1020 * 0.9,
     width: 1980 * 0.8,
-    icon: getAssetPath('./icon/small-icon.png'),
+    icon: getAssetPath('icon/small-icon.png'),
     frame: false,
-    title: `XIV Recorder v${appVersion}`,
+    title: version,
     webPreferences: {
-      sandbox: true, // Good security practice.
-      preload: app.isPackaged
-        ? path.join(__dirname, 'preload.js')
-        : path.join(__dirname, '../../.erb/dll/preload.js'),
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.js'),
     },
   });
-
-  // We need to do this AFTER creating the window as it's used by the preview.
-  Recorder.getInstance().initializeObs();
-  await manager.startup();
-
+  setWindow(window);
+  initObs();
+  await startup();
   if (firstTimeSetup) {
-    console.info('[Main] Run first time setup actions');
-    runFirstTimeSetupActionsObs();
-    cfg.set('firstTimeSetup', false);
+    setDefaultEncoder();
+    setSetting('firstTimeSetup', false);
   }
 
-  // This gets hit on a user triggering refresh with CTRL-R.
-  window.on('ready-to-show', async () => {
-    console.log('[Main] Ready to show');
-
-    const status = app.getGPUFeatureStatus();
-    const info = await app.getGPUInfo('complete');
-    console.info('[Main] GPU info', { status, info });
-
-    if (!window) {
-      throw new Error('window is not defined');
-    }
-
-    // This shows the correct version on a release build, not during development.
-    window.webContents.send(
-      'updateVersionDisplay',
-      `XIV Recorder v${appVersion}`,
-    );
-
-    const startMinimized = cfg.get<boolean>('startMinimized');
-    if (!startMinimized) window.show();
-
-    // Important to refresh status and videos after a user triggered
-    // refresh, otherwise the frontend will be in its default state
-    // which may not reflect reality.
-    const disk = DiskClient.getInstance();
-
-    await Promise.all([
-      manager.refreshStatus(),
-      disk.refreshStatus(),
-      disk.refreshVideos(),
-    ]);
+  // Also after a reload with Ctrl+R.
+  window.on('ready-to-show', () => {
+    if (!getSetting('startMinimized')) window.show();
+    refreshStatus();
+    void refreshVideos();
   });
-
-  window.on('focus', () => {
-    window?.webContents.send('window-focus-status', true);
-  });
-
-  window.on('blur', () => {
-    window?.webContents.send('window-focus-status', false);
-  });
-
-  window.on('closed', () => {
-    window = null;
-  });
-
-  await window.loadURL(resolveHtmlPath('index.html'));
-  setupTray();
-
-  // Open urls in the user's browser
-  window.webContents.setWindowOpenHandler((edata) => {
-    shell.openExternal(edata.url);
+  window.on('focus', () => send('focus', true));
+  window.on('blur', () => send('focus', false));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url);
     return { action: 'deny' };
   });
+  const url =
+    process.env.NODE_ENV === 'development'
+      ? 'http://localhost:1212/index.html'
+      : `file://${path.resolve(__dirname, '../renderer/index.html')}`;
+  await window.loadURL(url);
 
-  uIOhook.start();
-
-  // Runs the auto-updater, which checks GitHub for new releases
-  // and will prompt the user if any are available.
-  new AppUpdater(window);
+  createTray();
+  listenForHotkey();
+  watchForUpdates();
 };
 
-/**
- * window event listeners.
- */
-ipcMain.on('window', (_event, args) => {
-  if (window === null) return;
+app.on('window-all-closed', () => app.quit());
 
-  if (args[0] === 'minimize') {
-    console.info('[Main] User clicked minimize');
-
-    if (cfg.get<boolean>('minimizeToTray')) {
-      console.info('[Main] Minimize main window to tray');
-      window.webContents.send('pausePlayer');
-      window.hide();
-    } else {
-      console.info('[Main] Minimize main window to taskbar');
-      window.minimize();
-    }
-  }
-
-  if (args[0] === 'resize') {
-    console.info('[Main] User clicked resize');
-
-    if (window.isMaximized()) {
-      window.unmaximize();
-    } else {
-      window.maximize();
-    }
-  }
-
-  if (args[0] === 'quit') {
-    console.info('[Main] User clicked quit button');
-
-    if (cfg.get<boolean>('minimizeOnQuit')) {
-      console.info('[Main] Hiding main window');
-      window.webContents.send('pausePlayer');
-      window.hide();
-    } else {
-      console.info('[Main] Closing main window');
-      window.close();
-    }
-  }
+app.on('before-quit', () => {
+  tray?.destroy();
+  stopGameWatch();
+  uIOhook.stop();
+  shutdownObs();
 });
 
-/**
- * Opens a system explorer window to select a path.
- */
-ipcMain.handle('selectPath', async () => {
-  if (!window) {
-    return '';
-  }
-
-  const result = await dialog.showOpenDialog(window, {
-    properties: ['openDirectory'],
-  });
-
-  if (result.canceled) {
-    console.info('[Main] User cancelled path selection');
-    return '';
-  }
-
-  return result.filePaths[0];
+app.on('second-instance', () => {
+  const window = getWindow();
+  if (window?.isMinimized()) window.restore();
+  window?.show();
+  window?.focus();
 });
 
-/**
- * Opens a system explorer window to select a path.
- */
-ipcMain.handle('selectFile', async () => {
-  if (!window) {
-    return '';
-  }
-
-  const result = await dialog.showOpenDialog(window);
-
-  if (result.canceled) {
-    console.info('[Main] User cancelled file selection');
-    return '';
-  }
-
-  return result.filePaths[0];
-});
-
-/**
- * Opens a system explorer window to select a path.
- */
-ipcMain.handle('selectImage', async () => {
-  if (!window) {
-    return '';
-  }
-
-  const result = await dialog.showOpenDialog(window, {
-    properties: ['openFile'],
-    filters: [{ name: 'Images', extensions: ['gif', 'png'] }],
-  });
-
-  if (result.canceled) {
-    console.info('[Main] User cancelled file selection');
-    return '';
-  }
-
-  return result.filePaths[0];
-});
-
-/**
- * Listener to open the folder containing the XIV Recorder logs.
- */
-ipcMain.on('logPath', (_event, args) => {
-  if (args[0] === 'open') {
-    openSystemExplorer(logDir);
-  }
-});
-
-/**
- * Listener to write to clipboard.
- */
-ipcMain.on('writeClipboard', (_event, args) => {
-  clipboard.writeText(args[0] as string);
-});
-
-// Enforces serial execution of calls to reconfigureBase. Also has a limit
-// of 1 queued task and will drop any extra tasks, which is appropriate for
-// deduplicating reconfigure work.
-const reconfigureBaseQueue = new AsyncQueue(1);
-
-/**
- * A reconfig is triggered when a base setting changes.
- */
-ipcMain.on('reconfigureBase', () => {
-  console.info('[Main] Queue a reconfigure');
-  reconfigureBaseQueue.add(() => manager.reconfigureBase());
-});
-
-/**
- * Opens a URL in the default browser.
- */
-ipcMain.on('openURL', (event, args) => {
-  event.preventDefault();
-  require('electron').shell.openExternal(args[0]);
-});
-
-/**
- * Get all displays.
- */
-ipcMain.handle('getAllDisplays', (): OurDisplayType[] => {
-  return getAvailableDisplays();
-});
-
-/** PvpStats */
-ipcMain.handle('getWaveform', (_event, videoPath: string) =>
-  getWaveform(videoPath),
-);
-
-ipcMain.handle('pvpstats:getStatus', () => {
-  return PvpStatsLink.getInstance().getStatus();
-});
-
-ipcMain.handle('pvpstats:getMatches', async (_event, forceRefresh = false) => {
-  return PvpStatsLink.getInstance().fetchAllMatches(Boolean(forceRefresh));
-});
-
-ipcMain.handle('pvpstats:getTimeline', async (_event, timelineId: string) => {
-  return PvpStatsLink.getInstance().fetchTimeline(timelineId);
-});
-
-ipcMain.handle(
-  'pvpstats:getLogDeaths',
-  async (_event, reqs: CCLogRequest[]) => {
-    return CCLogDeaths.getInstance().get(Array.isArray(reqs) ? reqs : []);
-  },
-);
-
-ipcMain.handle(
-  'pvpstats:getLogShields',
-  async (_event, reqs: CCLogRequest[]) => {
-    return CCLogDeaths.getInstance().getShields(
-      Array.isArray(reqs) ? reqs : [],
-    );
-  },
-);
-
-ipcMain.handle(
-  'pvpstats:getLogActions',
-  async (_event, reqs: CCLogRequest[]) => {
-    return CCLogDeaths.getInstance().getActions(
-      Array.isArray(reqs) ? reqs : [],
-    );
-  },
-);
-
-ipcMain.handle('pvpstats:getReplay', async (_event, req: CCReplayRequest) => {
-  if (!req || typeof req.id !== 'string') return null;
-  return CCReplays.getInstance().get(req);
-});
-
-ipcMain.handle('pvpstats:getArenaModel', async (_event, zone: number) => {
-  return ArenaModels.getInstance().get(Number(zone));
-});
-
-ipcMain.handle('pvpstats:getReplayModel', async (_event, name: string) => {
-  return ArenaModels.getInstance().getModel(String(name));
-});
-
-ipcMain.handle('pvpstats:backfill', async () => {
-  return PvpStatsLink.getInstance().linkAllUnlinked();
-});
-
-/**
- * Set/get global video player settings.
- */
-ipcMain.on('videoPlayerSettings', (event, args) => {
-  const action = args[0];
-
-  if (action === 'get') {
-    event.returnValue = videoPlayerSettings;
+const start = async () => {
+  await app.whenReady();
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
     return;
   }
-
-  if (action === 'set') {
-    const settings = args[1] as VideoPlayerSettings;
-    videoPlayerSettings.muted = settings.muted;
-    videoPlayerSettings.volume = settings.volume;
-  }
-});
-
-/**
- * Shutdown the app if all windows closed.
- */
-app.on('window-all-closed', async () => {
-  console.info('[Main] User closed app');
-  app.quit();
-});
-
-/**
- * Before quit events, also called invoked the automatic quit on upgrade.
- */
-app.on('before-quit', () => {
-  console.info('[Main] Running before-quit actions');
-
-  if (tray) {
-    console.info('[Main] Destroy tray icon');
-    tray.destroy();
-    tray = null;
-  }
-
-  Poller.getInstance().stop();
-  uIOhook.stop();
-  Recorder.getInstance().shutdownOBS();
-});
-
-/**
- * App start-up.
- */
-app
-  .whenReady()
-  .then(() => {
-    console.info('[Main] App ready');
-    const singleInstanceLock = app.requestSingleInstanceLock();
-
-    if (!singleInstanceLock) {
-      console.warn('[Main] Blocked attempt to launch a second instance');
-      app.quit();
-      return;
-    }
-
-    app.on('second-instance', () => {
-      console.info('[Main] Second instance attempted, will restore app');
-      if (!window) return;
-      if (window.isMinimized()) window.restore();
-      window.show();
-      window.focus();
-    });
-
-    new MenuBuilder().buildMenu();
-
-    // Required by the video player to safely play files from disk.
-    protocol.handle('vod', handleSafeVodRequest);
-
-    createWindow();
-  })
-  .catch(console.error);
-
-const send = (channel: string, ...args: unknown[]) => {
-  if (!window || window.isDestroyed()) return; // Can happen on shutdown.
-  window.webContents.send(channel, ...args);
+  createMenu();
+  protocol.handle('vod', handleVodRequest);
+  await createWindow();
 };
 
-const playSoundAlert = (alert: SoundAlerts) => {
-  if (!window || window.isDestroyed()) return; // Can happen on shutdown.
-  console.info('[Main] Playing sound alert', alert);
-  send('playAudio', alert);
-};
-
-const getNativeWindowHandle = () => {
-  assert(window);
-  assert(!window.isDestroyed()); // Can't tolerate this here. But this shouldn't be possible.
-  return window.getNativeWindowHandle();
-};
-
-export { send, getNativeWindowHandle, playSoundAlert };
+start().catch(console.error);

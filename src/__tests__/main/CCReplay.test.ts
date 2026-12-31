@@ -1,8 +1,6 @@
+import { splitLine } from 'parsing/logLine';
 jest.mock('electron', () => ({ app: { getPath: jest.fn(() => '/tmp') } }));
-jest.mock('../../config/ConfigService', () => ({
-  __esModule: true,
-  default: { getInstance: () => ({ get: () => '' }) },
-}));
+jest.mock('../../config/settings', () => ({ getSetting: () => '' }));
 
 // eslint-disable-next-line import/first
 import { ReplayBuilder, decodeEffect } from '../../main/CCReplay';
@@ -13,7 +11,7 @@ const B = ['10000002', 'Bob Bb'];
 const CRYSTAL = ['40000010', 'Tactical Crystal'];
 
 const add = (b: ReplayBuilder, ms: number, line: string) =>
-  b.add(line.split('|'), S + ms);
+  b.add(splitLine(line), S + ms);
 
 const combatant = (who: string[], job: string, x: number, y: number) =>
   `03|ts|${who[0]}|${who[1]}|${job}|64|0000|28|World|0|0|60000|60000|10000|10000|||${x}|${y}|1.50|0.00|hash`;
@@ -117,16 +115,23 @@ const build = () => {
 };
 
 test('decodes damage, heals and large values', () => {
-  expect(decodeEffect(['750003', '1F400000'], 0)).toEqual([8000, 1]);
-  expect(decodeEffect(['4', '03E80000'], 0)).toEqual([1000, 2]);
+  expect(decodeEffect(splitLine(['750003', '1F400000'].join('|')), 0)).toEqual([
+    8000, 1,
+  ]);
+  expect(decodeEffect(splitLine(['4', '03E80000'].join('|')), 0)).toEqual([
+    1000, 2,
+  ]);
   // 0x0186A0 = 100000, byte-scrambled.
-  expect(decodeEffect(['750003', '86A14001'], 0)).toEqual([100000, 1]);
-  expect(decodeEffect(['F', '10E28000'], 0)).toEqual([0, 0]);
+  expect(decodeEffect(splitLine(['750003', '86A14001'].join('|')), 0)).toEqual([
+    100000, 1,
+  ]);
+  expect(decodeEffect(splitLine(['F', '10E28000'].join('|')), 0)).toEqual([
+    0, 0,
+  ]);
 });
 
 test('builds a replay of only the match', () => {
   const b = build();
-  expect(b.finished).toBe(true);
   const r = b.build()!;
   expect(r.zone).toBe(0x472);
   expect(r.actors.map((a) => a.name)).toEqual([

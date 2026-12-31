@@ -1,13 +1,4 @@
-import {
-  LimitBreakMarkers,
-  PvpStatsMatch,
-  RendererVideo,
-} from '../../main/types';
-import { VideoCategory } from '../../types/VideoCategory';
-import {
-  getLimitBreakMarkers,
-  getMatchEventMarkers,
-} from '../../renderer/rendererutils';
+import type { PvpStatsMatch, RendererVideo } from 'main/types';
 import {
   DEFAULT_FILTERS,
   computeCredit,
@@ -16,12 +7,10 @@ import {
   computeRecords,
   computeSummary,
   filterMatches,
-} from '../../renderer/components/PvpStats/ccStats';
-import {
-  rankString,
-  timeSpan,
-  totalCredit,
-} from '../../renderer/components/PvpStats/ccData';
+} from 'renderer/stats/compute';
+import { rankString, timeSpan, totalCredit } from 'renderer/stats/match';
+import { LIMIT_BREAK_MARKERS, markersOf } from 'renderer/videos';
+import { VideoCategory } from 'types/VideoCategory';
 
 const matchStart = Date.parse('2026-11-30T02:47:47.104Z');
 
@@ -170,38 +159,48 @@ const sampleVideo: RendererVideo = {
   uniqueId: 'u1',
 };
 
-describe('PvpStats timeline markers', () => {
-  it('filters Limit Break markers by None / Own / Team / All', () => {
-    expect(
-      getLimitBreakMarkers(sampleVideo, LimitBreakMarkers.NONE),
-    ).toHaveLength(0);
+const SETTINGS = {
+  deathMarkers: 0,
+  limitBreakMarkers: 0,
+  matchEventMarkers: false,
+  linkPvpStats: true,
+};
 
-    const own = getLimitBreakMarkers(sampleVideo, LimitBreakMarkers.OWN);
-    expect(own).toHaveLength(1);
-    expect(own[0].team).toBe('own');
-    expect(own[0].text).toContain('Mesotes');
-    expect(own[0].time).toBeCloseTo(120, 1);
-
-    const team = getLimitBreakMarkers(sampleVideo, LimitBreakMarkers.TEAM);
-    expect(team).toHaveLength(2);
-    expect(team.find((m) => m.ghosted)?.text).toContain('[ghosted]');
-
-    const all = getLimitBreakMarkers(sampleVideo, LimitBreakMarkers.ALL);
-    expect(all).toHaveLength(3);
-    expect(all[0].team).toBe('enemy');
-    expect(all[0].text).toContain('World-swallower');
+test('shows None / Own / Team / All limit breaks below the video', () => {
+  const [none, own, team, all] = LIMIT_BREAK_MARKERS.map((_, index) =>
+    markersOf(sampleVideo, { ...SETTINGS, limitBreakMarkers: index }),
+  );
+  expect(none).toEqual([]);
+  expect(own).toEqual([
+    {
+      kind: 'limitBreak',
+      at: matchStart + 120_000,
+      side: 'own',
+      ghosted: false,
+      text: 'Ego Monster (SGE): Mesotes → Fye Alanyk',
+    },
+  ]);
+  expect(team?.map((m) => m.text)).toEqual([
+    'Sparrow Hawk (DRG): Sky High [ghosted]',
+    'Ego Monster (SGE): Mesotes → Fye Alanyk',
+  ]);
+  expect(all).toHaveLength(3);
+  expect(all?.[0]).toMatchObject({
+    side: 'enemy',
+    text: 'Fye Alanyk (VPR): World-swallower → Sparrow Hawk',
   });
+});
 
-  it('produces checkpoint, overtime, and map event markers', () => {
-    const events = getMatchEventMarkers(sampleVideo);
-    expect(events.map((e) => e.text)).toEqual([
-      'Special map event occurred',
-      'Umbra breached checkpoint',
-      'Overtime started',
-    ]);
-    expect(events[1].time).toBeCloseTo(60, 1);
-    expect(events[2].time).toBeCloseTo(300, 1);
+test('shows checkpoints, overtime and map events below the video', () => {
+  const events = markersOf(sampleVideo, {
+    ...SETTINGS,
+    matchEventMarkers: true,
   });
+  expect(events.map((e) => [e.text, e.at - matchStart])).toEqual([
+    ['Special map event occurred', 150_000],
+    ['Umbra breached checkpoint', 60_000],
+    ['Overtime started', 300_000],
+  ]);
 });
 
 describe('CCStats aggregation', () => {
@@ -222,13 +221,13 @@ describe('CCStats aggregation', () => {
   it('computes summary like the PvpStats Summary tab', () => {
     const s = computeSummary(matches);
     expect(s.all).toEqual({ matches: 2, wins: 1, losses: 1 });
-    expect(s.localJobs[0][0]).toBe('SGE');
-    expect(s.arenas[0][0]).toBe('Palaistra');
-    expect(s.teammates[0].name).toBe('Sparrow Hawk');
-    expect(s.opponents[0].name).toBe('Fye Alanyk');
+    expect(s.localJobs[0]?.name).toBe('SGE');
+    expect(s.arenas[0]?.name).toBe('Palaistra');
+    expect(s.teammates[0]?.name).toBe('Sparrow Hawk');
+    expect(s.opponents[0]?.name).toBe('Fye Alanyk');
     expect(s.local.perMatch.kills).toBeCloseTo(3);
     // KDA = (K + A) / max(D, 1) over both matches
-    expect(s.localDerived.kda).toBeCloseTo(30);
+    expect(s.local.derived.kda).toBeCloseTo(30);
   });
 
   it('filters matches by result, player, and recording', () => {
@@ -236,9 +235,7 @@ describe('CCStats aggregation', () => {
       filterMatches(
         matches,
         { ...DEFAULT_FILTERS, recordedOnly: true },
-        {
-          recordedIds: new Set(['match-1']),
-        },
+        { isRecorded: (m) => m.id === 'match-1' },
       ),
     ).toHaveLength(1);
     expect(
@@ -269,34 +266,36 @@ describe('CCStats aggregation', () => {
   it('computes job stats, player stats, records, and credit', () => {
     const jobs = computeJobStats(matches, {
       local: true,
-      teammates: false,
-      opponents: false,
+      teammate: false,
+      opponent: false,
     });
-    const sge = jobs.find((j) => j.job === 'SGE')!;
-    expect(sge.all).toEqual({ matches: 2, wins: 1, losses: 1 });
+    const sge = jobs.find((j) => j.job.abbr === 'SGE');
+    expect(sge?.all).toEqual({ matches: 2, wins: 1, losses: 1 });
 
     const players = computePlayerStats(matches, {
       local: false,
-      teammates: true,
-      opponents: true,
+      teammate: true,
+      opponent: true,
     });
-    const fye = players.find((p) => p.name === 'Fye Alanyk')!;
+    const fye = players.find((p) => p.name === 'Fye Alanyk');
     // Fye's own results (Umbra) vs. our results against Fye
-    expect(fye.all).toEqual({ matches: 2, wins: 1, losses: 1 });
-    expect(fye.opponent).toEqual({ matches: 2, wins: 1, losses: 1 });
-    expect(fye.favoredJob).toBe('VPR');
+    expect(fye?.all).toEqual({ matches: 2, wins: 1, losses: 1 });
+    expect(fye?.opponent).toEqual({ matches: 2, wins: 1, losses: 1 });
+    expect(fye?.favoredJob).toBe('VPR');
 
     const records = computeRecords(matches);
-    const flat = records.flatMap((g) => g.items);
-    expect(flat).toContainEqual(['Most damage dealt', '1096197']);
-    expect(flat).toContainEqual(['Shortest match', '3:30']);
-    expect(flat).toContainEqual(['Longest win streak', '1']);
+    const texts = new Map(
+      records.flatMap((g) => g.items).map((r) => [r.label, r.text]),
+    );
+    expect(texts.get('Most damage dealt')).toBe('1096197');
+    expect(texts.get('Shortest match')).toBe('3:30');
+    expect(texts.get('Longest win streak')).toBe('1');
 
     const credit = computeCredit(matches);
-    expect(credit).toHaveLength(2);
-    expect(credit[0].before).toBe(2149);
-    expect(credit[0].after).toBe(2048);
-    expect(credit[1].after).toBe(2148);
+    expect(credit.map((c) => [c.before, c.after])).toEqual([
+      [2149, 2048],
+      [2048, 2148],
+    ]);
   });
 
   it('formats ranks and times like PvpStats', () => {

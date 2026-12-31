@@ -1,27 +1,19 @@
 /** @jest-environment jsdom */
-import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { CCReplay, PvpStatsMatch } from '../../main/types';
-import CCReplayTab from '../../renderer/components/PvpStats/replay/CCReplayTab';
+import type { CCReplay, PvpStatsMatch } from 'main/types';
+import ReplayTab from 'renderer/replay/ReplayTab';
 
-jest.mock('../../renderer/components/PvpStats/imgui.css', () => ({}), {
-  virtual: true,
-});
-jest.mock(
-  '../../renderer/components/PvpStats/replay/Replay2D',
-  () => () => null,
-);
-jest.mock(
-  '../../renderer/components/PvpStats/replay/Replay3D',
-  () => () => null,
-);
-jest.mock('../../renderer/components/PvpStats/replay/arenaMap', () => ({
-  useArenaMap: () => null,
+jest.mock('renderer/stats/imgui.css', () => ({}));
+jest.mock('renderer/replay/Replay2D', () => () => null);
+jest.mock('renderer/replay/Replay3D', () => () => null);
+jest.mock('renderer/replay/CrystalGauge', () => () => null);
+jest.mock('renderer/replay/floorPlan', () => ({
+  useFloorPlan: () => undefined,
+  planFromTerrain: () => undefined,
 }));
-jest.mock('../../renderer/components/PvpStats/replay/arenaScenery', () => ({
-  useArenaScenery: () => null,
-  useArenaPicture: () => null,
-  useThings: () => new Map(),
+jest.mock('renderer/replay/models', () => ({
+  useArenaModel: () => ({ value: undefined, isLoading: false }),
+  useModels: () => {},
 }));
 
 const replay = {
@@ -70,9 +62,20 @@ const match = {
 
 test('shows the icons in the player list', async () => {
   Object.assign(window, {
-    electron: { ipcRenderer: { getPvpStatsReplay: async () => replay } },
+    electron: {
+      getSettings: () => ({}),
+      on: () => () => {},
+      invoke: async (name: string) => (name === 'getReplay' ? replay : {}),
+    },
   });
-  render(<CCReplayTab match={match} />);
+  render(
+    <ReplayTab
+      match={match}
+      timeline={undefined}
+      onShowVideo={() => {}}
+      paused
+    />,
+  );
   const icon = (await screen.findByAltText('Guard')) as HTMLImageElement;
   expect(icon.src).toContain('ui/icon/');
   const cooldown = screen.getByAltText('Guard cooldown');

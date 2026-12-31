@@ -1,555 +1,343 @@
-import * as React from 'react';
-import { AppState, RendererVideo } from 'main/types';
+import { t } from 'localisation/translations';
 import {
-  Dispatch,
-  MutableRefObject,
-  SetStateAction,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  GripHorizontal,
-  LockKeyhole,
-  Trash,
-  LockOpen,
   ArrowLeftFromLine,
   ArrowRightToLine,
+  GripHorizontal,
+  LayoutGrid,
+  LockKeyhole,
+  LockOpen,
+  Trash,
+  TvMinimal,
 } from 'lucide-react';
-import { getLocalePhrase } from 'localisation/translations';
-import { VideoCategory } from '../types/VideoCategory';
-import SearchBar from './SearchBar';
-import VideoMarkerToggles from './VideoMarkerToggles';
-import { useSettings } from './useSettings';
-import { getVideoCategoryFilter, povNameSort } from './rendererutils';
-import Separator from './components/Separator/Separator';
-import { Button } from './components/Button/Button';
-import VideoSelectionTable from './components/Tables/VideoSelectionTable';
-import DeleteDialog from './DeleteDialog';
-import MultiPovPlaybackToggles from './MultiPovPlaybackToggles';
-import VideoFilter from './VideoFilter';
-import { Resizable, ResizeCallback } from 're-resizable';
-import { Direction } from 're-resizable/lib/resizer';
-import VideoPlayer, { VideoPlayerRef } from './VideoPlayer';
-import Label from './components/Label/Label';
-import ViewpointSelection from './components/Viewpoints/ViewpointSelection';
-import MatchStats from './MatchStats';
-import { CCMatchDetailWindow } from './components/PvpStats/CCMatchDetail';
-import useTable from './components/Tables/TableData';
-import { Tooltip } from './components/Tooltip/Tooltip';
-import DateRangePicker from './DateRangePicker';
-import VideoCorrelator from './VideoCorrelator';
-import { Phrase } from 'localisation/phrases';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { VideoCategory } from 'types/VideoCategory';
+import MatchWindow from './stats/MatchWindow';
+import { Button, Label, Separator, Toggles, Tooltip } from './components/ui';
+import { api } from './ipc';
+import MatchStats from './stats/MatchStats';
+import { DateRangePicker, SearchBar } from './SearchBar';
+import {
+  player,
+  protectVideos,
+  saveSettings,
+  setApp,
+  useApp,
+  useSettings,
+} from './store';
+import { trackPointer } from './utils';
+import { DeleteDialog } from './VideoDialogs';
+import VideoPlayer, { type VideoPlayerRef } from './VideoPlayer';
+import {
+  DEATH_MARKERS,
+  groupVideos,
+  LIMIT_BREAK_MARKERS,
+  matchesFilters,
+  viewpoints,
+} from './videos';
+import VideoTable from './VideoTable';
+import ViewpointSelection from './ViewpointSelection';
 
-interface IProps {
-  category: VideoCategory;
-  videoState: RendererVideo[];
-  setVideoState: Dispatch<SetStateAction<RendererVideo[]>>;
-  appState: AppState;
-  setAppState: Dispatch<SetStateAction<AppState>>;
-  persistentProgress: MutableRefObject<number>;
-  playerHeight: MutableRefObject<number>;
-}
+const NoVideos = ({ clips }: { clips: boolean }) => (
+  <div className="flex flex-col items-center justify-center h-full w-full bg-background-higher pt-[32px]">
+    <div className="flex items-center justify-center flex-col w-1/2 h-1/2 text-center font-sans text-foreground gap-y-6">
+      <h1 className="text-xl font-bold">
+        {t(clips ? 'NoClipsSaved' : 'NoVideosSaved')}
+      </h1>
+      <Separator className="my-2" />
+      <h2 className="text-lg">
+        {t(clips ? 'ClipsDisplayedHere' : 'FirstTimeHere')}
+      </h2>
+      {!clips && (
+        <Button onClick={() => void api.openProjectPage()}>
+          {t('SetupInstructions')}
+        </Button>
+      )}
+    </div>
+  </div>
+);
 
-/**
- * A page representing a video category.
- */
-const CategoryPage = (props: IProps) => {
-  const {
-    category,
-    videoState,
-    setVideoState,
-    appState,
-    setAppState,
-    persistentProgress,
-    playerHeight,
-  } = props;
+type IndexTogglesProps<T extends string> = {
+  label: string;
+  names: readonly T[];
+  text?: (name: T) => string;
+  /** Index in `names`. */
+  value: number;
+  onChange: (value: number) => void;
+};
 
-  const {
-    selectedVideos,
-    videoFilterTags,
-    language,
-    dateRangeFilter,
-    drawerOpen,
-  } = appState;
+const IndexToggles = <T extends string>({
+  label,
+  names,
+  text = String,
+  value,
+  onChange,
+}: IndexTogglesProps<T>) => (
+  <div>
+    <Label>{label}</Label>
+    <Toggles
+      value={String(value)}
+      options={names
+        .map((name, index) => ({ value: String(index), label: text(name) }))
+        .reverse()}
+      onChange={(chosen) => onChange(Number(chosen))}
+    />
+  </div>
+);
 
-  const [config, setConfig] = useSettings();
-
-  // The category state, recalculated only when required.
-  const categoryState = useMemo<RendererVideo[]>(() => {
-    const categoryFilter = getVideoCategoryFilter(category);
-    return videoState.filter(categoryFilter);
-  }, [videoState, category]);
-
-  // Group multiple viewpoints of the same activity together.
-  const correlatedState = useMemo<RendererVideo[]>(() => {
-    return VideoCorrelator.correlate(categoryState);
-  }, [categoryState]);
-
-  // Now apply filtering based on search tags and date range.
-  const filteredState = useMemo<RendererVideo[]>(() => {
-    const queryFilter = (rv: RendererVideo) =>
-      new VideoFilter(rv, videoFilterTags, dateRangeFilter, language).filter();
-    return correlatedState.filter(queryFilter);
-  }, [correlatedState, dateRangeFilter, videoFilterTags, language]);
-
-  // The data backing the video selection table.
-  const [matchDetailOpen, setMatchDetailOpen] = useState(false);
-  const openMatchStats = useCallback(() => setMatchDetailOpen(true), []);
-  const table = useTable(
-    filteredState,
-    appState,
-    setVideoState,
-    openMatchStats,
-  );
-
-  const haveVideos = categoryState.length > 0;
-  const isClips = category === VideoCategory.Clips;
-
-  // Handle to reset the video player height.
-  const resizableRef = useRef<Resizable>(null);
-  const videoPlayerRef = useRef<VideoPlayerRef>(null);
-
-  useEffect(() => {
-    const handleWindowResize = () => {
-      if (!resizableRef.current) {
-        // Could on only happen if we're resizing in the
-        // middle of the initial mount.
-        return;
-      }
-
-      // 96px = 32 (top bar) + 40 (video controls) + 24 (grip)
-      if (playerHeight.current + 96 > window.innerHeight) {
-        // The video is bigger than the window. Reset it
-        // to the original size. Could probably check that
-        // 500 is smaller than the window but who resizes
-        // their window to be smaller than 500px?
-        resizableRef.current.updateSize({ height: 500 });
-        playerHeight.current = 500;
-      }
-    };
-
-    window.addEventListener('resize', handleWindowResize);
-
-    return () => {
-      window.removeEventListener('resize', handleWindowResize);
-    };
-  }, [playerHeight]);
-
-  /**
-   * Handle a resize event.
-   */
-  const onResize: ResizeCallback = (
-    event: MouseEvent | TouchEvent,
-    direction: Direction,
-    element: HTMLElement,
-  ) => {
-    const height = element.clientHeight;
-    playerHeight.current = height;
-  };
-
-  const renderDrawerOpen = (appVersion: string | undefined) => {
-    // Only the first row in the selection is relevant for the drawer display.
-    const selectedRows = table.getSelectedRowModel().rows;
-    const selectedRow = selectedRows[0];
-
-    const activeParentVideo = selectedRow
-      ? selectedRow.original
-      : (selectedVideos[0] ?? filteredState[0]);
-
-    return (
-      <div className="max-w-[500px] min-w-[500px] h-full bg-background-higher flex flex-col mx-2 gap-y-2">
-        <div className="flex items-start">
-          <Button
-            onClick={() =>
-              setAppState((prev) => ({ ...prev, drawerOpen: false }))
-            }
-            variant="ghost"
-            className="mt-2"
-            size="xs"
-          >
-            <ArrowRightToLine size={18} />
-          </Button>
-          {appVersion && (
-            <div className="flex items-center justify-start w-full h-[40px] pt-2 mx-2 text-sm font-bold text-foreground">
-              {getLocalePhrase(language, Phrase.RecordedAt)} v{appVersion}
-            </div>
-          )}
-        </div>
-        <div className="flex items-center justify-center w-full">
-          <ViewpointSelection
-            video={activeParentVideo}
-            appState={appState}
-            setAppState={setAppState}
-            persistentProgress={persistentProgress}
-          />
-        </div>
-        {activeParentVideo.category === VideoCategory.CrystallineConflict && (
-          <div className="w-full overflow-y-auto">
-            <MatchStats
-              video={activeParentVideo}
-              onOpenFullModal={
-                activeParentVideo.pvpStats
-                  ? () => setMatchDetailOpen(true)
-                  : undefined
-              }
-              onSeekToEpoch={(epochMs) =>
-                videoPlayerRef.current?.seekToMatchEpoch(epochMs)
+const MarkerToggles = ({ category }: { category: VideoCategory }) => {
+  const settings = useSettings();
+  return (
+    <div className="flex items-center gap-x-2">
+      <IndexToggles
+        label={t('ShowDeathsLabel')}
+        names={DEATH_MARKERS}
+        text={t}
+        value={settings.deathMarkers}
+        onChange={(deathMarkers) => saveSettings({ deathMarkers })}
+      />
+      {category === VideoCategory.CrystallineConflict &&
+        settings.linkPvpStats && (
+          <>
+            <IndexToggles
+              label="Limit Breaks"
+              names={LIMIT_BREAK_MARKERS}
+              value={settings.limitBreakMarkers}
+              onChange={(limitBreakMarkers) =>
+                saveSettings({ limitBreakMarkers })
               }
             />
-          </div>
+            <IndexToggles
+              label="Events"
+              names={['Off', 'On']}
+              value={Number(settings.matchEventMarkers)}
+              onChange={(on) => saveSettings({ matchEventMarkers: on === 1 })}
+            />
+          </>
         )}
-      </div>
-    );
-  };
+    </div>
+  );
+};
 
-  const renderDrawerClosed = () => {
-    return (
-      <div className="h-full relative">
+const DEFAULT_HEIGHT = 500;
+/** Title bar, controls and grip. */
+const AROUND_PLAYER = 96;
+
+const usePlayerHeight = () => {
+  const [height, setHeight] = useState(player.height);
+  player.height = height;
+  useEffect(() => {
+    const onResize = () => {
+      if (player.height + AROUND_PLAYER > window.innerHeight) {
+        setHeight(DEFAULT_HEIGHT);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return [height, setHeight] as const;
+};
+
+const CategoryPage = () => {
+  const app = useApp();
+  const { category, selected, multiPlayer, drawerOpen, tags, dates } = app;
+  const videoPlayer = useRef<VideoPlayerRef>(null);
+  const [height, setHeight] = usePlayerHeight();
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [statsOpen, setStatsOpen] = useState(false);
+
+  const groups = useMemo(
+    () => groupVideos(app.videos.filter((v) => v.category === category)),
+    [app.videos, category],
+  );
+  const shown = useMemo(() => {
+    const { startDate: from, endDate: to } = dates ?? {};
+    const values = tags.map((tag) => tag.value);
+    return groups.filter((group) => {
+      const date = group.start || group.mtime;
+      if (from && to && (date < +from || date > +to)) return false;
+      return matchesFilters(group, values);
+    });
+  }, [groups, tags, dates]);
+
+  const chosenRows = shown.filter((group) => chosen.includes(group.uniqueId));
+  const names = new Set(selected.map((v) => v.videoName));
+  const current =
+    chosenRows[0] ??
+    groups.find((group) =>
+      viewpoints(group).some((v) => names.has(v.videoName)),
+    ) ??
+    shown[0] ??
+    groups[0];
+  if (!current) return <NoVideos clips={category === VideoCategory.Clips} />;
+
+  const povs = viewpoints(current);
+  const [first = current] = povs;
+  const [playing = first, ...others] = selected;
+  const match = playing.pvpStats;
+
+  const rows = chosenRows.length ? chosenRows : [current];
+  const affected = rows.flatMap(viewpoints);
+  const starred = affected.every((v) => v.isProtected);
+  const LockIcon = starred ? LockOpen : LockKeyhole;
+
+  const seekTo = (epoch: number) => videoPlayer.current?.seekTo(epoch);
+
+  const drawer = drawerOpen ? (
+    <div className="max-w-[500px] min-w-[500px] h-full bg-background-higher flex flex-col mx-2 gap-y-2">
+      <div className="flex items-start">
         <Button
-          onClick={() => setAppState((prev) => ({ ...prev, drawerOpen: true }))}
+          onClick={() => setApp({ drawerOpen: false })}
           variant="ghost"
-          className="absolute top-0 right-0 m-2"
+          className="mt-2"
           size="xs"
         >
-          <ArrowLeftFromLine size={18} />
+          <ArrowRightToLine size={18} />
         </Button>
+        {others.length === 0 && playing.appVersion && (
+          <div className="flex items-center justify-start w-full h-[40px] pt-2 mx-2 text-sm font-bold text-foreground">
+            {t('RecordedAt')} v{playing.appVersion}
+          </div>
+        )}
       </div>
-    );
-  };
+      <div className="flex items-center justify-center w-full">
+        <ViewpointSelection video={current} playing={playing} />
+      </div>
+      {category === VideoCategory.CrystallineConflict && (
+        <div className="w-full overflow-y-auto">
+          <MatchStats video={current} onOpen={() => setStatsOpen(true)} />
+        </div>
+      )}
+    </div>
+  ) : (
+    <div className="h-full relative">
+      <Button
+        onClick={() => setApp({ drawerOpen: true })}
+        variant="ghost"
+        className="absolute top-0 right-0 m-2"
+        size="xs"
+      >
+        <ArrowLeftFromLine size={18} />
+      </Button>
+    </div>
+  );
 
-  /**
-   * Render the video player. Safe to assume we have videos at this point
-   * as we don't call this if haveVideos isn't true.
-   *
-   * If there is no selected videos (because we've just launched, or just
-   * changed category) then just play the first video in the table.
-   */
-  const getVideoPlayer = () => {
-    const toShow = filteredState[0] ? filteredState[0] : categoryState[0];
-    const povs = [toShow, ...toShow.multiPov].sort(povNameSort);
-
-    const videosToPlay =
-      selectedVideos.length > 0 ? selectedVideos : povs.slice(0, 1);
-
-    const selectedVideoAppVersion =
-      videosToPlay.length > 1 ? undefined : videosToPlay[0].appVersion;
-
-    const activeVideoForModal = videosToPlay[0];
-
-    return (
-      <>
-        <Resizable
-          ref={resizableRef}
-          defaultSize={{
-            height: `${playerHeight.current}px`,
-            width: '100%',
-          }}
-          enable={{ bottom: true }}
-          bounds="parent"
-          onResize={onResize}
-          minHeight={drawerOpen ? 500 : undefined}
-          handleStyles={{
-            bottom: {
-              width: '50%',
-              left: '25%',
-              height: '10px',
-              bottom: '-10px',
-              position: 'absolute',
-              display: 'flex',
-              justifyContent: 'center',
-            },
-          }}
-          handleComponent={{
-            bottom: <GripHorizontal />,
+  return (
+    <div className="flex flex-col h-full w-full bg-background-higher pt-[32px]">
+      <div
+        className="relative w-full shrink-0"
+        style={{ height, minHeight: drawerOpen ? DEFAULT_HEIGHT : undefined }}
+      >
+        <div className="flex h-full w-full">
+          <VideoPlayer
+            ref={videoPlayer}
+            key={[playing, ...others].map((v) => v.videoName).join()}
+            videos={[playing, ...others]}
+            onOpenMatch={() => setStatsOpen(true)}
+          />
+          {drawer}
+        </div>
+        <div
+          className="absolute left-1/4 -bottom-2.5 h-2.5 w-1/2 flex justify-center cursor-row-resize select-none"
+          onPointerDown={(event) => {
+            const bottom = height - event.clientY;
+            trackPointer((move) =>
+              setHeight(Math.max(100, bottom + move.clientY)),
+            );
           }}
         >
-          <div className="flex h-full w-full">
-            <VideoPlayer
-              ref={videoPlayerRef}
-              key={videosToPlay.map((rv) => rv.videoName).join(', ')}
-              videos={videosToPlay}
-              categoryState={categoryState}
-              persistentProgress={persistentProgress}
-              config={config}
-              appState={appState}
-              setAppState={setAppState}
-              onOpenMatchDetail={
-                activeVideoForModal?.pvpStats
-                  ? () => setMatchDetailOpen(true)
-                  : undefined
-              }
-            />
+          <GripHorizontal />
+        </div>
+      </div>
 
-            {drawerOpen && renderDrawerOpen(selectedVideoAppVersion)}
-            {!drawerOpen && renderDrawerClosed()}
-          </div>
-        </Resizable>
+      {statsOpen && match && (
+        <MatchWindow
+          key={match.id}
+          match={match}
+          onClose={() => setStatsOpen(false)}
+          onSeek={seekTo}
+          getVideoTime={() => videoPlayer.current?.getTime()}
+        />
+      )}
 
-        {matchDetailOpen && activeVideoForModal?.pvpStats && (
-          <CCMatchDetailWindow
-            key={activeVideoForModal.pvpStats.id}
-            match={activeVideoForModal.pvpStats}
-            onClose={() => setMatchDetailOpen(false)}
-            onSeekToEpoch={(epochMs) =>
-              videoPlayerRef.current?.seekToMatchEpoch(epochMs)
+      <div className="w-full flex justify-evenly items-center gap-x-2 px-4 py-2">
+        <div>
+          <Label>{t('PlayerModeLabel')}</Label>
+          <Toggles
+            value={multiPlayer ? 'many' : 'one'}
+            options={[
+              { value: 'one', label: <TvMinimal size={18} /> },
+              {
+                value: 'many',
+                label: <LayoutGrid size={18} />,
+                disabled: povs.length < 2,
+              },
+            ]}
+            onChange={(mode) =>
+              setApp({
+                multiPlayer: mode === 'many',
+                selected: mode === 'many' ? povs.slice(0, 2) : [playing],
+              })
             }
-            getVideoEpoch={() => videoPlayerRef.current?.getMatchEpoch()}
           />
+        </div>
+        {category !== VideoCategory.Clips && (
+          <MarkerToggles category={category} />
         )}
-      </>
-    );
-  };
-
-  const getAllSelectedViewpoints = () => {
-    const { rows } = table.getSelectedRowModel();
-
-    if (rows.length > 0) {
-      const parents = rows.map((r) => r.original);
-      const children = parents.flatMap((v) => v.multiPov);
-      return parents.concat(children);
-    }
-
-    const first = filteredState[0] ? filteredState[0] : categoryState[0];
-    return [first, ...first.multiPov];
-  };
-
-  const getVideoSelection = () => {
-    const selectedRows = table.getSelectedRowModel().rows;
-    const selectedViewpoints = getAllSelectedViewpoints();
-
-    // We don't want multi player mode to be accessible if there isn't
-    // multiple viewpoints, so check for that.
-    //
-    // Handle the case where no row is selected yet but we do have atleast
-    // an entry in the video selection table so default to the first to
-    // decide if we can do multi player mode or not.
-    const dedup = (rv: RendererVideo, idx: number, arr: RendererVideo[]) =>
-      arr.findIndex((i) => i.videoName === rv.videoName) === idx;
-
-    const selectedRow = selectedRows[0];
-
-    const multiPlayerOpts = (
-      selectedRow
-        ? [selectedRow.original, ...selectedRow.original.multiPov]
-        : filteredState[0]
-          ? [filteredState[0], ...filteredState[0].multiPov]
-          : [categoryState[0], ...categoryState[0].multiPov]
-    )
-      .sort(povNameSort)
-      .filter(dedup);
-
-    const names = multiPlayerOpts.map((rv) => rv.videoName);
-    const unique = [...new Set(names)];
-    const allowMultiPlayer = unique.length > 1;
-
-    const protectVideo = (
-      _event: React.SyntheticEvent,
-      protect: boolean,
-      videos: RendererVideo[],
-    ) => {
-      window.electron.ipcRenderer.sendMessage('videoButton', [
-        'protect',
-        protect,
-        videos,
-      ]);
-
-      setVideoState((prev) => {
-        const state = [...prev];
-
-        state.forEach((rv) => {
-          const match = videos.find((v) => v.videoName === rv.videoName);
-
-          if (match) {
-            rv.isProtected = protect;
-          }
-        });
-
-        return state;
-      });
-    };
-
-    const renderProtectButton = () => {
-      const toProtect = selectedViewpoints;
-
-      // If any videos in our selection are not protected, then the button's
-      // action is to protect.
-      const lock = !toProtect.every((v) => v.isProtected);
-
-      const disabled = toProtect.length < 1;
-      const icon = lock ? <LockKeyhole size={18} /> : <LockOpen size={18} />;
-
-      const tooltip = lock
-        ? getLocalePhrase(language, Phrase.StarSelected)
-        : getLocalePhrase(language, Phrase.UnstarSelected);
-
-      return (
-        <Tooltip content={tooltip}>
-          <div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={disabled}
-              onClick={(e) => protectVideo(e, lock, toProtect)}
-              className="border border-background"
-            >
-              {icon}
-            </Button>
+        <div className="flex flex-grow gap-x-2">
+          <div className="flex-grow">
+            <SearchBar videos={shown} />
           </div>
-        </Tooltip>
-      );
-    };
-
-    const renderDeleteButton = () => {
-      const toDelete = selectedViewpoints;
-
-      const disabled = toDelete.length < 1;
-      const tooltip = getLocalePhrase(language, Phrase.BulkDeleteButtonTooltip);
-
-      return (
-        <Tooltip content={tooltip}>
           <div>
-            <DeleteDialog
-              key={toDelete.map((v) => v.videoName).join(',')} // Forces a remount on selection change.
-              inScope={toDelete}
-              appState={appState}
-              setVideoState={setVideoState}
-              selectedRowCount={selectedRows.length}
-            >
+            <Label>{t('DateFilter')}</Label>
+            <DateRangePicker />
+          </div>
+        </div>
+        <div>
+          <Label>
+            {t('Selection')}
+            {chosenRows.length > 1 && ` (${chosenRows.length})`}
+          </Label>
+          <div className="flex gap-x-1 mr-2 py-[1px]">
+            <Tooltip content={t(starred ? 'UnstarSelected' : 'StarSelected')}>
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={disabled}
                 className="border border-background"
+                onClick={() => protectVideos(affected, !starred)}
               >
-                <Trash size={18} />
+                <LockIcon size={18} />
               </Button>
-            </DeleteDialog>
-          </div>
-        </Tooltip>
-      );
-    };
-
-    const renderSelectionLabel = () => {
-      const { language } = appState;
-      let text = getLocalePhrase(language, Phrase.Selection);
-
-      if (selectedRows.length > 1) {
-        text += ` (${selectedRows.length})`;
-      }
-
-      return <Label>{text}</Label>;
-    };
-
-    return (
-      <>
-        <div className="w-full flex justify-evenly items-center gap-x-2 px-4 py-2">
-          <MultiPovPlaybackToggles
-            appState={appState}
-            setAppState={setAppState}
-            allowMultiPlayer={allowMultiPlayer}
-            opts={multiPlayerOpts}
-          />
-          {!isClips && (
-            <VideoMarkerToggles
-              category={category}
-              config={config}
-              setConfig={setConfig}
-              appState={appState}
-            />
-          )}
-
-          <div className="flex flex-grow gap-x-2">
-            <div className="flex-grow">
-              <SearchBar
-                key={category}
-                appState={appState}
-                setAppState={setAppState}
-                filteredState={filteredState}
-              />
-            </div>
-            <div>
-              <Label>{getLocalePhrase(language, Phrase.DateFilter)}</Label>
-              <DateRangePicker appState={appState} setAppState={setAppState} />
-            </div>
-          </div>
-
-          <div>
-            {renderSelectionLabel()}
-            <div className="flex gap-x-1 mr-2 py-[1px]">
-              {renderProtectButton()}
-              {renderDeleteButton()}
-            </div>
+            </Tooltip>
+            <Tooltip content={t('BulkDeleteButtonTooltip')}>
+              <div>
+                <DeleteDialog
+                  key={affected.map((v) => v.videoName).join()}
+                  videos={affected}
+                  rows={rows.length}
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="border border-background"
+                  >
+                    <Trash size={18} />
+                  </Button>
+                </DeleteDialog>
+              </div>
+            </Tooltip>
           </div>
         </div>
-        <div className="w-full h-full overflow-hidden">
-          <VideoSelectionTable
-            table={table}
-            appState={appState}
-            setAppState={setAppState}
-            persistentProgress={persistentProgress}
-          />
-        </div>
-      </>
-    );
-  };
-
-  const openSetupInstructions = () => {
-    window.electron.ipcRenderer.sendMessage('openURL', [
-      'https://github.com/Originaljsx/xivrecorder#readme',
-    ]);
-  };
-
-  const renderFirstTimeUserPrompt = () => {
-    return (
-      <div className="flex items-center justify-center flex-col w-1/2 h-1/2 text-center font-sans text-foreground gap-y-6">
-        <h1 className="text-xl font-bold">
-          {getLocalePhrase(language, Phrase.NoVideosSaved)}
-        </h1>
-        <Separator className="my-2" />
-        <h2 className="text-foreground font-sans text-lg">
-          {getLocalePhrase(language, Phrase.FirstTimeHere)}
-        </h2>
-        <Button onClick={openSetupInstructions}>
-          {getLocalePhrase(language, Phrase.SetupInstructions)}
-        </Button>
       </div>
-    );
-  };
-
-  const renderFirstTimeClipPrompt = () => {
-    return (
-      <div className="flex items-center justify-center flex-col w-1/2 h-1/2 text-center font-sans text-foreground gap-y-6">
-        <h1 className="text-xl font-bold">
-          {getLocalePhrase(language, Phrase.NoClipsSaved)}
-        </h1>
-        <Separator className="my-2" />
-        <h2 className="text-foreground font-sans text-lg">
-          {getLocalePhrase(language, Phrase.ClipsDisplayedHere)}
-        </h2>
+      <div className="w-full h-full overflow-hidden">
+        <VideoTable
+          category={category}
+          videos={shown}
+          chosen={chosen}
+          setChosen={setChosen}
+          current={current}
+          openStats={() => setStatsOpen(true)}
+        />
       </div>
-    );
-  };
-
-  const renderVideoPage = () => {
-    return (
-      <div className="flex flex-col h-full w-full bg-background-higher pt-[32px]">
-        {getVideoPlayer()}
-        {getVideoSelection()}
-      </div>
-    );
-  };
-
-  if (haveVideos) {
-    return renderVideoPage();
-  }
-
-  return (
-    <div className="flex flex-col items-center justify-center h-full w-full bg-background-higher pt-[32px]">
-      {isClips && renderFirstTimeClipPrompt()}
-      {!isClips && renderFirstTimeUserPrompt()}
     </div>
   );
 };

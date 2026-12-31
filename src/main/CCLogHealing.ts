@@ -24,6 +24,21 @@
  * HoTs snapshot the reductions when applied.
  */
 
+import type { LogLine } from 'parsing/logLine';
+import {
+  Amounts,
+  HEAL,
+  MatchTracker,
+  addTo,
+  effectsOf,
+  expiry,
+  getOrAdd,
+  isPlayer,
+  rounded,
+  statusOf,
+  sumOf,
+} from './ccLog';
+
 export const RECUPERATE = 0x740f;
 export const ELIXIR = 0x717f;
 /** Every job has these. */
@@ -40,12 +55,6 @@ const HEALING_DOWN = new Set([
   4111, // Clawed Muse
 ]);
 const HEALING_DOWN_AMOUNT = 0.15;
-
-/** HP lost to healing reductions. */
-export const healingReduced = (amount: number, reductions: number) =>
-  reductions <= 0
-    ? 0
-    : amount * ((1 / (1 - HEALING_DOWN_AMOUNT)) ** reductions - 1);
 
 /** Heals affected by the reductions above. */
 const REDUCIBLE = new Set([
@@ -83,7 +92,7 @@ const OWN_TICKS = new Set([
 ]);
 
 /** Usual heal per tick. Only matters when a player has more than one. */
-export const HOT_TICKS: Readonly<Record<number, number>> = {
+const HOT_TICKS: Readonly<Record<number, number>> = {
   2038: 4000, // Temperance
   3099: 3000, // Diurnal Benefic
   2862: 6000, // Crest of Time Returned
@@ -94,44 +103,27 @@ export const HOT_TICKS: Readonly<Record<number, number>> = {
   3753: 7500, // Oasal Balm
 };
 
-/** Statuses that tick but never show up as gained in the log. */
-const STATUS_NAMES: Readonly<Record<number, string>> = {
-  2604: 'Kardia',
-};
-
-const START = '40000001';
-const END = '40000002';
+/** Ticks, but never shows up as gained in the log. */
+const KARDIA = 2604;
 /** Ticks can land just after the status is gone. */
 const GRACE_MS = 1500;
 
-const isPlayer = (id: string | undefined) =>
-  Boolean(id && id.length === 8 && id.startsWith('10'));
-
-const amountOf = (value: string): number => {
-  const v = value.padStart(8, '0');
-  if (v[4] === '4') {
-    const a = parseInt(v.slice(0, 2), 16);
-    const b = parseInt(v.slice(2, 4), 16);
-    const d = parseInt(v.slice(6, 8), 16);
-    return (d << 16) | (a << 8) | ((b - d) & 0xff);
-  }
-  return parseInt(v.slice(0, 4), 16);
-};
-
-export type HealingStat = {
+type HealingStat = {
   total: number;
   /** Action or status name -> HP restored. */
-  by: Record<string, number>;
+  by: Amounts;
   /** Part of `total` from Recuperate and Standard-issue Elixir. */
   recuperate: number;
   recuperateNames: string[];
   /** Same without overheal. */
-  effectiveBy: Record<string, number>;
+  effectiveBy: Amounts;
   /** Status name -> healing on others prevented by this player. */
-  reducedBy: Record<string, number>;
+  reducedBy: Amounts;
 };
 
-type Reduction = { src: string; status: number; until: number };
+type Tallies = Pick<HealingStat, 'by' | 'effectiveBy' | 'reducedBy'>;
+
+type StatusOn = { src: string; status: number; until: number };
 
 /** One target of an action, waiting for its result line. */
 type Pending = {
@@ -140,20 +132,21 @@ type Pending = {
   heals: { id: string; label: string; amount: number }[];
 };
 
-type StatusOn = { src: string; until: number };
+/** `missing` HP is how much of `amount` can count. */
+const shareOf = (missing: number, amount: number) =>
+  Math.min(1, Math.max(0, missing) / amount);
 
-export default class HealTracker {
-  private names = new Map<string, string>();
+export default class HealTracker extends MatchTracker {
+  /** `player|status` */
+  private statuses = new Map<string, StatusOn>();
 
-  private owners = new Map<string, string>();
+  private down = new Map<string, Map<number, StatusOn>>();
 
-  private statuses = new Map<string, Map<number, StatusOn>>();
+  /** `player|status` -> reductions active when the HoT was applied. */
+  private applied = new Map<string, StatusOn[]>();
 
-  private statusNames = new Map<number, string>();
+  private healing = new Map<string, Tallies>();
 
-  private healing = new Map<string, HealingStat>();
-
-  /** Last HP per player, and heals waiting for their result line. */
   private hp = new Map<string, number>();
 
   private pending = new Map<string, Pending[]>();
@@ -161,104 +154,72 @@ export default class HealTracker {
   /** The last DoT tick per player. It lands just before the HoT tick. */
   private dots = new Map<string, { t: number; amount: number }>();
 
-  private down = new Map<string, Map<number, Reduction>>();
+  /** Recuperate and the elixir in the client's language. */
+  private common = new Set<string>();
 
-  /** `target|status` -> reductions active when the HoT was applied. */
-  private applied = new Map<string, Reduction[]>();
-
-  private counting = false;
-
-  private ended = false;
-
-  constructor(private matchStart: number) {}
-
-  private statOf(id: string): HealingStat | undefined {
-    const player = this.owners.get(id) ?? id;
-    if (!isPlayer(player)) return undefined;
-    const name = this.names.get(player);
-    if (!name) return undefined;
-    let stat = this.healing.get(name);
-    if (!stat) {
-      stat = {
-        total: 0,
-        by: {},
-        recuperate: 0,
-        recuperateNames: [],
-        effectiveBy: {},
-        reducedBy: {},
-      };
-      this.healing.set(name, stat);
-    }
-    return stat;
+  protected clear() {
+    this.statuses.clear();
+    this.hp.clear();
+    this.down.clear();
+    this.applied.clear();
+    this.begin();
   }
 
-  private credit(id: string, label: string, amount: number, recup = false) {
-    if (!this.counting || this.ended || amount <= 0) return;
-    const stat = this.statOf(id);
-    if (!stat) return;
-    stat.total += amount;
-    stat.by[label] = (stat.by[label] ?? 0) + amount;
-    if (recup) {
-      stat.recuperate += amount;
-      if (!stat.recuperateNames.includes(label)) {
-        stat.recuperateNames.push(label);
-      }
-    }
+  protected begin() {
+    this.healing.clear();
+    this.pending.clear();
   }
 
-  private creditEffective(id: string, label: string, amount: number) {
-    if (amount <= 0) return;
-    const stat = this.statOf(id);
-    if (stat) stat.effectiveBy[label] = (stat.effectiveBy[label] ?? 0) + amount;
+  protected override statusName(status: number) {
+    const known = this.statusNames.get(status);
+    if (known) return known;
+    return status === KARDIA ? 'Kardia' : super.statusName(status);
   }
 
-  private reductionsOn(id: string, t: number): Reduction[] {
-    const on = this.down.get(id);
-    if (!on) return [];
-    return [...on.values()].filter((r) => r.until >= t);
+  private tally(to: keyof Tallies, id: string, label: string, amount: number) {
+    const name = this.names.get(this.ownerOf(id));
+    if (!name || !(amount > 0)) return;
+    const stat = getOrAdd(this.healing, name, () => ({
+      by: {},
+      effectiveBy: {},
+      reducedBy: {},
+    }));
+    addTo(stat[to], label, amount);
   }
 
-  private reductionsFor(id: string, status: number, t: number): Reduction[] {
-    return this.applied.get(`${id}|${status}`) ?? this.reductionsOn(id, t);
+  private reductionsOn(id: string, t: number) {
+    return [...(this.down.get(id)?.values() ?? [])].filter((r) => r.until >= t);
   }
 
-  private creditReduced(amount: number, reductions: Reduction[]) {
-    if (!this.counting || this.ended || amount <= 0 || !reductions.length) {
-      return;
-    }
-    const share = healingReduced(amount, reductions.length) / reductions.length;
-    reductions.forEach((r) => {
-      const stat = this.statOf(r.src);
-      if (!stat) return;
-      const label = this.statusName(r.status);
-      stat.reducedBy[label] = (stat.reducedBy[label] ?? 0) + share;
-    });
-  }
-
-  /** Splits the missing HP between the heals that filled it. */
-  private settle(p: Pending, missing: number) {
-    const sum = p.heals.reduce((s, h) => s + h.amount, 0);
-    const part = Math.min(1, Math.max(0, missing) / sum);
-    p.heals.forEach((h) =>
-      this.creditEffective(h.id, h.label, h.amount * part),
+  /** Credits the HP lost to healing reductions. */
+  private reduced(amount: number, by: StatusOn[]) {
+    const lost = amount * ((1 / (1 - HEALING_DOWN_AMOUNT)) ** by.length - 1);
+    by.forEach((r) =>
+      this.tally(
+        'reducedBy',
+        r.src,
+        this.statusName(r.status),
+        lost / by.length,
+      ),
     );
   }
 
-  private static missingOnLine(p: Pending) {
-    return p.hp > 0 ? p.maxHp - p.hp : 0;
+  /** Splits the missing HP between the heals that filled it. */
+  private settle({ heals }: Pending, missing: number) {
+    const sum = heals.reduce((total, h) => total + h.amount, 0);
+    const share = shareOf(missing, sum);
+    heals.forEach((h) =>
+      this.tally('effectiveBy', h.id, h.label, h.amount * share),
+    );
   }
 
   /** Line 37: HP after an action. */
-  private result(f: string[]) {
+  private result(f: LogLine) {
     const id = f[2];
-    if (!isPlayer(id) || !f[5]) return;
     const hp = Number(f[5]);
-    if (!Number.isFinite(hp)) return;
-    const key = `${parseInt(f[4], 16)}|${id}`;
-    const queue = this.pending.get(key);
-    const p = queue?.shift();
+    if (!isPlayer(id) || !f[5] || !Number.isFinite(hp)) return;
+    const p = this.pending.get(`${parseInt(f[4], 16)}|${id}`)?.shift();
     if (p) {
-      if (queue?.length === 0) this.pending.delete(key);
       const maxHp = Number(f[6]) || p.maxHp;
       if (hp <= 0) this.settle(p, 0);
       else if (hp < maxHp) this.settle(p, Infinity);
@@ -267,153 +228,140 @@ export default class HealTracker {
     this.hp.set(id, hp);
   }
 
-  private statusName(status: number) {
-    return (
-      this.statusNames.get(status) ?? STATUS_NAMES[status] ?? `Status ${status}`
+  private action(f: LogLine, t: number) {
+    if (!this.counting) return;
+    const [src, tgt] = [f[2], f[6]];
+    const action = parseInt(f[4], 16);
+    const label = f[5] || `Action ${action}`;
+    if (COMMON.has(action)) this.common.add(label);
+    const pending = new Map<string, Pending>();
+    effectsOf(f).forEach(({ type, amount, reflected }) => {
+      if (type !== HEAL || !amount) return;
+      const healed = reflected ? src : tgt;
+      const claim = this.statuses.get(`${tgt}|${SACRED_CLAIM}`);
+      const claimed =
+        reflected &&
+        amount === SACRED_CLAIM_HEAL &&
+        claim !== undefined &&
+        claim.until >= t;
+      const heal = claimed
+        ? { id: tgt, label: this.statusName(SACRED_CLAIM), amount }
+        : { id: src, label, amount };
+      this.tally('by', heal.id, heal.label, amount);
+      if (!isPlayer(healed)) return;
+      if (!claimed && REDUCIBLE.has(action)) {
+        this.reduced(amount, this.reductionsOn(healed, t));
+      }
+      const hp = Number(f[reflected ? 34 : 24]);
+      const maxHp = Number(f[reflected ? 35 : 25]);
+      if (!maxHp) return;
+      getOrAdd(pending, healed, () => ({ hp, maxHp, heals: [] })).heals.push(
+        heal,
+      );
+    });
+    pending.forEach((p, id) =>
+      getOrAdd(
+        this.pending,
+        `${parseInt(f[44], 16)}|${id}`,
+        (): Pending[] => [],
+      ).push(p),
     );
   }
 
-  private action(f: string[], t: number) {
-    const src = f[2];
-    const tgt = f[6];
-    if (isPlayer(src)) this.names.set(src, f[3]);
-    if (isPlayer(tgt)) this.names.set(tgt, f[7]);
-    const action = parseInt(f[4], 16);
-    const heals = new Map<string, Pending>();
-    for (let i = 8; i < 24; i += 2) {
-      const flags = f[i];
-      if (!flags || flags === '0') continue;
-      if ((parseInt(flags, 16) & 0xff) !== 4) continue;
-      const value = (f[i + 1] ?? '').padStart(8, '0');
-      const amount = amountOf(value);
-      if (!Number.isFinite(amount)) continue;
-      // Heal went to the caster instead of the target.
-      const reflected = (parseInt(value[4], 16) & 0x8) !== 0;
-      const healed = reflected ? src : tgt;
-      const add = (id: string, label: string) => {
-        if (!this.counting || amount <= 0 || !isPlayer(healed)) return;
-        const hp = Number(f[reflected ? 34 : 24]);
-        const maxHp = Number(f[reflected ? 35 : 25]);
-        if (!maxHp) return;
-        const p = heals.get(healed) ?? { hp, maxHp, heals: [] };
-        p.heals.push({ id, label, amount });
-        heals.set(healed, p);
-      };
-      if (reflected && amount === SACRED_CLAIM_HEAL) {
-        const claim = this.statuses.get(tgt)?.get(SACRED_CLAIM);
-        if (claim && claim.until >= t) {
-          this.credit(tgt, this.statusName(SACRED_CLAIM), amount);
-          add(tgt, this.statusName(SACRED_CLAIM));
-          continue;
-        }
-      }
-      const label = f[5] || `Action ${action}`;
-      this.credit(src, label, amount, COMMON.has(action));
-      add(src, label);
-      if (REDUCIBLE.has(action) && isPlayer(healed)) {
-        this.creditReduced(amount, this.reductionsOn(healed, t));
-      }
-    }
-    heals.forEach((p, id) => {
-      const key = `${parseInt(f[44], 16)}|${id}`;
-      const queue = this.pending.get(key);
-      if (queue) queue.push(p);
-      else this.pending.set(key, [p]);
-    });
-  }
-
-  private tick(f: string[], t: number) {
-    if (f[4] === 'DoT') {
-      this.dots.set(f[2], { t, amount: parseInt(f[6], 16) || 0 });
-      return;
-    }
-    if (f[4] !== 'HoT') return;
-    if (isPlayer(f[2])) this.names.set(f[2], f[3]);
-    if (isPlayer(f[17]) && f[18]) this.names.set(f[17], f[18]);
-    const amount = parseInt(f[6], 16);
-    if (!Number.isFinite(amount) || amount <= 0) return;
+  private tick(f: LogLine, t: number) {
+    const id = f[2];
+    const amount = parseInt(f[6], 16) || 0;
+    if (f[4] === 'DoT') this.dots.set(id, { t, amount });
+    if (f[4] !== 'HoT' || !amount || !this.counting) return;
     const hp = Number(f[7]);
-    const dot = this.dots.get(f[2]);
-    const missing =
-      hp > 0 ? Number(f[8]) - hp + (dot?.t === t ? dot.amount : 0) : 0;
-    const part = Math.min(1, Math.max(0, missing) / amount);
-    const credit = (id: string, label: string, share: number) => {
-      this.credit(id, label, share);
-      if (this.counting) this.creditEffective(id, label, share * part);
+    const dot = this.dots.get(id);
+    const damage = dot?.t === t ? dot.amount : 0;
+    const missing = hp > 0 ? Number(f[8]) - hp + damage : 0;
+    const effective = shareOf(missing, amount);
+    const credit = (src: string, status: number, share: number) => {
+      this.tally('by', src, this.statusName(status), share);
+      this.tally(
+        'effectiveBy',
+        src,
+        this.statusName(status),
+        share * effective,
+      );
     };
-    const status = parseInt(f[5], 16);
-    if (status) {
-      // Tick with its own source.
-      if (status !== SOLE_SURVIVOR) {
-        credit(f[17], this.statusName(status), amount);
-      }
-      if (OWN_TICKS.has(status)) {
-        this.creditReduced(amount, this.reductionsFor(f[2], status, t));
-      }
+    const reductions = (status: number) =>
+      this.applied.get(`${id}|${status}`) ?? this.reductionsOn(id, t);
+
+    const own = parseInt(f[5], 16);
+    if (own) {
+      if (own !== SOLE_SURVIVOR) credit(f[17], own, amount);
+      if (OWN_TICKS.has(own)) this.reduced(amount, reductions(own));
       return;
     }
-    const on = this.statuses.get(f[2]);
-    if (!on) return;
-    const active: [number, StatusOn][] = [];
-    let weight = 0;
-    on.forEach((s, id) => {
-      const usual = HOT_TICKS[id];
-      if (!usual || s.until < t) return;
-      active.push([id, s]);
-      weight += usual;
+    const active = Object.entries(HOT_TICKS).flatMap(([status, usual]) => {
+      const on = this.statuses.get(`${id}|${status}`);
+      return on && on.until >= t ? [{ ...on, usual }] : [];
     });
-    active.forEach(([id, s]) => {
-      const share = (amount * HOT_TICKS[id]) / weight;
-      credit(s.src, this.statusName(id), share);
-      this.creditReduced(share, this.reductionsFor(f[2], id, t));
+    const weight = active.reduce((sum, on) => sum + on.usual, 0);
+    active.forEach(({ src, status, usual }) => {
+      const share = (amount * usual) / weight;
+      credit(src, status, share);
+      this.reduced(share, reductions(status));
     });
   }
 
-  add(f: string[], t: number) {
-    if (this.ended) return;
+  private gained(f: LogLine, t: number) {
+    const { status, src, tgt, secs } = statusOf(f);
+    if (!isPlayer(tgt)) return;
+    const key = `${tgt}|${status}`;
+    if (HEALING_DOWN.has(status)) {
+      getOrAdd(this.down, tgt, () => new Map<number, StatusOn>()).set(status, {
+        src,
+        status,
+        until: expiry(t, secs),
+      });
+    }
+    if (status in HOT_TICKS || OWN_TICKS.has(status)) {
+      this.applied.set(key, this.reductionsOn(tgt, t));
+    }
+    if (status in HOT_TICKS || status === SACRED_CLAIM) {
+      const until = expiry(t, secs, GRACE_MS);
+      this.statuses.set(key, { src, status, until });
+    }
+  }
+
+  private lost(f: LogLine, t: number) {
+    const { status, src, tgt } = statusOf(f);
+    const down = this.down.get(tgt);
+    if (down?.get(status)?.src === src) down.delete(status);
+    const on = this.statuses.get(`${tgt}|${status}`);
+    // Someone else may have re-applied it since.
+    if (on?.src === src) on.until = Math.min(on.until, t + GRACE_MS);
+  }
+
+  private died(id: string) {
+    this.down.delete(id);
+    this.hp.set(id, 0);
+    this.statuses.forEach((_, key) => {
+      if (key.startsWith(`${id}|`)) this.statuses.delete(key);
+    });
+  }
+
+  protected line(f: LogLine, t: number) {
     switch (f[0]) {
-      case '01':
-        if (t <= this.matchStart + 30_000) {
-          this.names.clear();
-          this.owners.clear();
-          this.statuses.clear();
-          this.healing.clear();
-          this.hp.clear();
-          this.pending.clear();
-          this.down.clear();
-          this.applied.clear();
-          this.counting = false;
-        } else {
-          this.ended = true;
-        }
-        break;
-      case '33':
-        if (f[3] === START) {
-          this.healing.clear();
-          this.pending.clear();
-          this.counting = true;
-        } else if (f[3] === END && t > this.matchStart - 20_000) {
-          // Ignore the end of the previous match.
-          this.ended = true;
-        }
-        break;
-      case '03': {
-        const owner = (f[6] ?? '').padStart(8, '0').toUpperCase();
-        if (!isPlayer(f[2]) && isPlayer(owner)) this.owners.set(f[2], owner);
-        else if (isPlayer(f[2])) this.names.set(f[2], f[3]);
-        break;
-      }
       case '21':
       case '22':
-        if (f.length >= 24) this.action(f, t);
+        if (f[44]) this.action(f, t);
         break;
       case '24':
-        if (f.length >= 18) this.tick(f, t);
+        this.tick(f, t);
         break;
       case '25':
-        this.statuses.delete(f[2]);
-        this.down.delete(f[2]);
-        this.hp.set(f[2], 0);
+        this.died(f[2]);
+        break;
+      case '26':
+        this.gained(f, t);
+        break;
+      case '30':
+        this.lost(f, t);
         break;
       case '37':
         this.result(f);
@@ -421,79 +369,32 @@ export default class HealTracker {
       case '39':
         if (isPlayer(f[2]) && f[4]) this.hp.set(f[2], Number(f[4]));
         break;
-      case '26': {
-        const status = parseInt(f[2], 16);
-        if (!status || !isPlayer(f[7])) break;
-        if (isPlayer(f[5])) this.names.set(f[5], f[6]);
-        this.names.set(f[7], f[8]);
-        this.statusNames.set(status, f[3]);
-        if (HEALING_DOWN.has(status)) {
-          const on = this.down.get(f[7]) ?? new Map<number, Reduction>();
-          const secs = Number(f[4]);
-          on.set(status, {
-            src: f[5],
-            status,
-            until: secs > 0 && secs < 3600 ? t + secs * 1000 : Infinity,
-          });
-          this.down.set(f[7], on);
-        }
-        if (HOT_TICKS[status] || OWN_TICKS.has(status)) {
-          this.applied.set(`${f[7]}|${status}`, this.reductionsOn(f[7], t));
-        }
-        if (!HOT_TICKS[status] && status !== SACRED_CLAIM) break;
-        let m = this.statuses.get(f[7]);
-        if (!m) {
-          m = new Map();
-          this.statuses.set(f[7], m);
-        }
-        const dur = Number(f[4]);
-        m.set(status, {
-          src: f[5],
-          // Fallback if the "wears off" line is missing.
-          until: dur > 0 && dur < 3600 ? t + dur * 1000 + GRACE_MS : Infinity,
-        });
-        break;
-      }
-      case '30': {
-        const status = parseInt(f[2], 16);
-        const reduction = this.down.get(f[7])?.get(status);
-        if (reduction && reduction.src === f[5]) {
-          this.down.get(f[7])?.delete(status);
-        }
-        const on = this.statuses.get(f[7])?.get(status);
-        // Someone else has re-applied it since.
-        if (on && on.src === f[5]) on.until = Math.min(on.until, t + GRACE_MS);
-        break;
-      }
       default:
     }
   }
 
   /** By character name. */
   healed(): Record<string, HealingStat> {
-    // These never got a result line.
+    // These never got a result line, so use the HP from their own.
     this.pending.forEach((queue) =>
-      queue.forEach((p) => this.settle(p, HealTracker.missingOnLine(p))),
+      queue.forEach((p) => this.settle(p, p.hp > 0 ? p.maxHp - p.hp : 0)),
     );
     this.pending.clear();
-    const rounded = (from: Record<string, number>) => {
-      const to: Record<string, number> = {};
-      Object.entries(from).forEach(([k, v]) => {
-        if (v >= 1) to[k] = Math.round(v);
-      });
-      return to;
-    };
     const out: Record<string, HealingStat> = {};
     this.healing.forEach((s, name) => {
+      const names = Object.keys(s.by).filter((label) => this.common.has(label));
       const reducedBy = rounded(s.reducedBy);
-      if (s.total < 1 && !Object.keys(reducedBy).length) return;
+      const total = Math.round(sumOf(s.by));
+      if (!total && !Object.keys(reducedBy).length) return;
       out[name] = {
-        total: Math.round(s.total),
+        total,
         by: rounded(s.by),
         effectiveBy: rounded(s.effectiveBy),
         reducedBy,
-        recuperate: Math.round(s.recuperate),
-        recuperateNames: s.recuperateNames,
+        recuperate: Math.round(
+          names.reduce((sum, label) => sum + (s.by[label] ?? 0), 0),
+        ),
+        recuperateNames: names,
       };
     });
     return out;

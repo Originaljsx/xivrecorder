@@ -1,14 +1,3 @@
-export const UiohookModifierKeyMap = {
-  Ctrl: 29,
-  CtrlRight: 3613,
-  Shift: 42,
-  ShiftRight: 54,
-  Alt: 56,
-  AltRight: 3640,
-  Meta: 3675,
-  MetaRight: 3676,
-};
-
 export const UiohookKeyMap = {
   Backspace: 14,
   Tab: 15,
@@ -125,21 +114,3 @@ export const UiohookKeyMap = {
   PrintScreen: 3639,
   '`': 125,
 };
-
-export enum PTTEventType {
-  UNKNOWN = -1,
-  EVENT_KEY_PRESSED = 4,
-  EVENT_KEY_RELEASED = 5,
-  EVENT_MOUSE_PRESSED = 7,
-  EVENT_MOUSE_RELEASED = 8,
-}
-
-export interface PTTKeyPressEvent {
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-  keyCode: number;
-  mouseButton: number;
-  type: PTTEventType;
-}

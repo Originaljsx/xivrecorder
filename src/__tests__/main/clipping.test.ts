@@ -1,7 +1,7 @@
 import clipEncoders from '../../main/clipEncoders';
 import { PEAKS_PER_SECOND, toPeaks } from '../../main/ClipWaveform';
 
-jest.mock('../../main/ffmpegPath', () => 'ffmpeg');
+jest.mock('../../main/paths', () => ({ ffmpegPath: 'ffmpeg' }));
 
 describe('clipEncoders', () => {
   it('uses the card the recording was made with, then the processor', () => {

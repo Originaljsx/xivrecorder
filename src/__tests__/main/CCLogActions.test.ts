@@ -1,5 +1,6 @@
+import { splitLine } from 'parsing/logLine';
+import { KeyActionKind } from '../../main/types';
 import ActionTracker, {
-  KeyActionKind,
   splitAmplification,
   splitMitigation,
 } from '../../main/CCLogActions';
@@ -38,7 +39,7 @@ const action = (
   });
   f[25] = '60000';
   f[44] = seq;
-  return f;
+  return splitLine(f.join('|'));
 };
 const gain = (
   status: number,
@@ -47,32 +48,38 @@ const gain = (
   tgt: string[],
   stacks = 0,
   dur = '10.00',
-) => [
-  '26',
-  'ts',
-  hex(status),
-  name,
-  dur,
-  src[0],
-  src[1],
-  tgt[0],
-  tgt[1],
-  hex(stacks).padStart(2, '0'),
-];
-const lose = (status: number, name: string, src: string[], tgt: string[]) => [
-  '30',
-  'ts',
-  hex(status),
-  name,
-  '0.00',
-  src[0],
-  src[1],
-  tgt[0],
-  tgt[1],
-  '00',
-];
-const START = ['33', 'ts', '8003', '40000001'];
-const END = ['33', 'ts', '8003', '40000002'];
+) =>
+  splitLine(
+    [
+      '26',
+      'ts',
+      hex(status),
+      name,
+      dur,
+      src[0],
+      src[1],
+      tgt[0],
+      tgt[1],
+      hex(stacks).padStart(2, '0'),
+    ].join('|'),
+  );
+const lose = (status: number, name: string, src: string[], tgt: string[]) =>
+  splitLine(
+    [
+      '30',
+      'ts',
+      hex(status),
+      name,
+      '0.00',
+      src[0],
+      src[1],
+      tgt[0],
+      tgt[1],
+      '00',
+    ].join('|'),
+  );
+const START = splitLine(['33', 'ts', '8003', '40000001'].join('|'));
+const END = splitLine(['33', 'ts', '8003', '40000002'].join('|'));
 
 const tracker = () => {
   const t = new ActionTracker(S);
@@ -226,7 +233,12 @@ describe('ActionTracker mitigation', () => {
 
   it("ignores the owner's debuffs for a pet's hit", () => {
     const t = tracker();
-    t.add(['03', 'ts', PET[0], PET[1], '0', '0', A[0].slice(2)], S + 100);
+    t.add(
+      splitLine(
+        ['03', 'ts', PET[0], PET[1], '0', '0', A[0].slice(2)].join('|'),
+      ),
+      S + 100,
+    );
     t.add(gain(4333, 'Lethargy', B, A), S + 1000);
     t.add(action(PET, B, 29100, dmg(6700)), S + 2000);
     expect(t.mitigated()).toEqual({});
@@ -352,7 +364,7 @@ describe('ActionTracker timeline', () => {
   ) => {
     const f = action(src, tgt, id, []);
     f[52] = landing ? '0.288' : '0.600';
-    return f;
+    return splitLine(f.join('|'));
   };
   const cracks = (t: ActionTracker) =>
     events(t).filter((e) => e.kind === KeyActionKind.GuardCrack);

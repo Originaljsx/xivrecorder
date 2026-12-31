@@ -1,0 +1,4 @@
+{
+  "ignoreDependencies": ["@electron/rebuild", "noobs", "uiohook-napi"],
+  "ignoreBinaries": ["tasklist"]
+}

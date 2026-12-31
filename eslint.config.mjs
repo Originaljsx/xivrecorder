@@ -1,42 +1,43 @@
-import globals from 'globals';
-import pluginJs from '@eslint/js';
-import tseslint from 'typescript-eslint';
-import pluginReact from 'eslint-plugin-react';
-import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import hooks from 'eslint-plugin-react-hooks';
+import sonar from 'eslint-plugin-sonarjs';
+import { defineConfig } from 'eslint/config';
+import ts from 'typescript-eslint';
 
-/** @type {import('eslint').Linter.Config[]} */
-export default [
-  { files: ['**/*.{js,mjs,cjs,ts,jsx,tsx}'] },
-  { languageOptions: { globals: globals.browser } },
-  pluginJs.configs.recommended,
-  ...tseslint.configs.recommended,
-  pluginReact.configs.flat.recommended,
-  eslintPluginPrettierRecommended,
-  {
-    rules: {
-      'react/react-in-jsx-scope': 'off',
-      '@typescript-eslint/no-require-imports': 'off',
-    },
-    settings: { react: { version: 'detect' } },
-    ignores: [
-      'logs',
-      '*.log',
-      'pids',
-      '*.pid',
-      '*.seed',
-      'coverage',
-      '.eslintcache',
-      'node_modules',
-      '.DS_Store',
-      'release/app/dist',
-      'release/build',
-      '.erb/dll',
-      '.idea',
-      'npm-debug.log.*',
-      '*.css.d.ts',
-      '*.sass.d.ts',
-      '*.scss.d.ts',
-      '!.erb',
+export default defineConfig({
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: ['src/__tests__/**', 'src/__mocks__/**', '**/*.d.ts'],
+  extends: [ts.configs.strictTypeChecked],
+  languageOptions: { parserOptions: { projectService: true } },
+  plugins: { hooks, sonar },
+  linterOptions: { reportUnusedDisableDirectives: 'error' },
+  rules: {
+    'hooks/rules-of-hooks': 'error',
+    'sonar/cognitive-complexity': ['error', 20],
+    'sonar/no-all-duplicated-branches': 'error',
+    'sonar/no-commented-code': 'error',
+    'sonar/no-duplicated-branches': 'error',
+    'sonar/no-identical-functions': 'error',
+    'sonar/no-nested-conditional': 'error',
+    'sonar/no-redundant-jump': 'error',
+    'max-depth': ['error', 3],
+    'max-params': ['error', 6],
+    'no-warning-comments': 'error',
+    '@typescript-eslint/no-confusing-void-expression': [
+      'error',
+      { ignoreArrowShorthand: true, ignoreVoidReturningFunctions: true },
+    ],
+    '@typescript-eslint/no-misused-promises': [
+      'error',
+      { checksVoidReturn: false },
+    ],
+    '@typescript-eslint/no-unsafe-type-assertion': 'error',
+    '@typescript-eslint/restrict-template-expressions': [
+      'error',
+      { allowNumber: true },
+    ],
+    '@typescript-eslint/switch-exhaustiveness-check': [
+      'error',
+      { considerDefaultExhaustiveForUnions: true },
     ],
   },
-];
+});

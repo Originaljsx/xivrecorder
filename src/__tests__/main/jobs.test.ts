@@ -29,7 +29,7 @@ const JOBS: Record<string, number> = {
 describe('ffxivJobs', () => {
   it('has every job under its game id', () => {
     const ids = Object.fromEntries(
-      Object.entries(ffxivJobs).map(([id, j]) => [j.abbreviation, Number(id)]),
+      Object.entries(ffxivJobs).map(([id, j]) => [j?.abbreviation, Number(id)]),
     );
     expect(ids).toEqual(JOBS);
   });

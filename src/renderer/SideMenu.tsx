@@ -1,6 +1,11 @@
+import { faGithub } from '@fortawesome/free-brands-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { t } from 'localisation/translations';
 import {
+  ArrowBigUpDash,
   Clapperboard,
   Cog,
+  FileText,
   HardHat,
   MonitorCog,
   Play,
@@ -10,295 +15,227 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
-  ActivityStatus,
-  AppState,
-  ErrorReport,
-  MicStatus,
-  Pages,
-  RecStatus,
-  SaveStatus,
-} from 'main/types';
-import { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { ConfigurationSchema } from 'config/configSchema';
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { VideoCategory } from 'types/VideoCategory';
+import { Button, cn, ScrollArea, Separator, Tooltip } from './components/ui';
+import { api } from './ipc';
+import { categoryLabel } from './videos';
+import StatusCard from './StatusCard';
 import {
-  getLocaleCategoryLabel,
-  getLocalePhrase,
-} from 'localisation/translations';
-import { VideoCategory } from '../types/VideoCategory';
-import { setConfigValue } from './useSettings';
-import { getCategoryIndex } from './rendererutils';
-import Menu from './components/Menu';
-import Separator from './components/Separator/Separator';
-import LogsButton from './LogButton';
-import TestButton from './TestButton';
-import ApplicationStatusCard from './containers/ApplicationStatusCard/ApplicationStatusCard';
-import { ScrollArea } from './components/ScrollArea/ScrollArea';
-import UpdateNotifier from './containers/UpdateNotifier/UpdateNotifier';
-import { Phrase } from 'localisation/phrases';
-import GitHubButton from './GitHubButton';
-import { Button } from './components/Button/Button';
-import { Tooltip } from './components/Tooltip/Tooltip';
+  categories,
+  player,
+  saveSettings,
+  setApp,
+  useApp,
+  useSettings,
+  type Page,
+} from './store';
 
-const ipc = window.electron.ipcRenderer;
+const { CrystallineConflict, Raids, Manual, Clips } = VideoCategory;
 
-interface IProps {
-  recorderStatus: RecStatus;
-  videoCounters: Record<VideoCategory, number>;
-  appState: AppState;
-  setAppState: React.Dispatch<React.SetStateAction<AppState>>;
-  persistentProgress: MutableRefObject<number>;
-  error: string;
-  micStatus: MicStatus;
-  errorReports: ErrorReport[];
-  savingStatus: SaveStatus;
-  config: ConfigurationSchema;
-  updateAvailable: boolean;
-  recorderCategory: VideoCategory | undefined;
-  activityStatus: ActivityStatus | null;
-}
+const CATEGORY_ICONS = {
+  [CrystallineConflict]: <Swords />,
+  [Raids]: <Shield />,
+  [Manual]: <HardHat />,
+  [Clips]: <Clapperboard />,
+};
 
-const SideMenu = (props: IProps) => {
-  const {
-    recorderStatus,
-    recorderCategory,
-    videoCounters,
-    appState,
-    setAppState,
-    persistentProgress,
-    error,
-    micStatus,
-    errorReports,
-    savingStatus,
-    config,
-    updateAvailable,
-    activityStatus,
-  } = props;
+const openCategory = (category: VideoCategory) => {
+  saveSettings({ selectedCategory: categories.indexOf(category) });
+  player.seconds = 0;
+  setApp({
+    page: 'videos',
+    category,
+    tags: [],
+    selected: [],
+    multiPlayer: false,
+    playing: false,
+  });
+};
 
-  const [appVersion, setAppVersion] = useState<string>();
-  const { category, language } = appState;
-  const lastManualStartStopClickRef = useRef(0);
+const ManualRecordButton = () => {
+  const { status } = useApp();
+  const lastClick = useRef(0);
+  const recording = status.kind === 'recording';
+  const toggle = (event: MouseEvent) => {
+    event.stopPropagation();
+    // Ignores a double click.
+    if (event.timeStamp - lastClick.current < 1000) return;
+    lastClick.current = event.timeStamp;
+    void api.toggleManualRecording();
+  };
+  return (
+    <Tooltip
+      content={t(
+        recording
+          ? 'StopManualRecordingTooltip'
+          : 'StartManualRecordingTooltip',
+      )}
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        className="mx-2 p-1 h-6 w-6 hover:bg-secondary"
+        onClick={toggle}
+      >
+        {recording ? (
+          <Square size={14} fill="currentColor" />
+        ) : (
+          <Play size={14} fill="currentColor" />
+        )}
+      </Button>
+    </Tooltip>
+  );
+};
 
+type ItemProps = {
+  active: boolean;
+  icon: ReactNode;
+  onClick: () => void;
+  children: ReactNode;
+};
+
+const MenuItem = ({ active, icon, onClick, children }: ItemProps) => (
+  <div
+    className={cn(
+      'w-full flex flex-row bg-transparent rounded-md px-4 py-1.5 items-center transition-all text-foreground font-semibold text-sm font-sans border-t border-t-transparent [text-shadow:_0px_1px_1px_rgba(0,0,0,66)]',
+      active
+        ? 'bg-card text-card-foreground border-t-[rgba(255,255,255,0.2)] shadow-[0_1px_2px_rgba(0,0,0,0.5)]'
+        : 'hover:bg-card/60',
+    )}
+    onClick={onClick}
+    role="button"
+  >
+    <div className="mr-4 w-6 h-6">{icon}</div>
+    {children}
+  </div>
+);
+
+const Menu = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className="flex flex-col items-center gap-y-2 w-full">
+    <small className="text-xs font-extrabold leading-none text-foreground pl-4 self-start font-sans mb-2">
+      {title}
+    </small>
+    {children}
+  </div>
+);
+
+const Categories = () => {
+  const { page, category, videos, status } = useApp();
+  const { hideEmptyCategories, manualRecord } = useSettings();
+  const canToggle =
+    status.kind === 'ready' ||
+    (status.kind === 'recording' && status.category === Manual);
+  return (
+    <Menu title={t('RecordingsHeading')}>
+      {categories.map((c) => {
+        const count = videos.filter((v) => v.category === c).length;
+        const isManual = c === Manual && manualRecord;
+        if (hideEmptyCategories && videos.length > 0 && !count && !isManual) {
+          return null;
+        }
+        return (
+          <MenuItem
+            key={c}
+            active={page === 'videos' && category === c}
+            icon={CATEGORY_ICONS[c]}
+            onClick={() => openCategory(c)}
+          >
+            {categoryLabel(c)}
+            {isManual && canToggle && <ManualRecordButton />}
+            {count > 0 && (
+              <div className="inline-flex items-center rounded-full border border-transparent bg-primary text-primary-foreground hover:bg-primary/80 px-2.5 py-0.5 text-xs font-semibold transition-colors [text-shadow:_none] ml-auto">
+                {count <= 99999 ? count : '99999+'}
+              </div>
+            )}
+          </MenuItem>
+        );
+      })}
+    </Menu>
+  );
+};
+
+const Pages = () => {
+  const { page } = useApp();
+  const { linkPvpStats } = useSettings();
+  const item = (target: Page, icon: ReactNode, label: string) => (
+    <MenuItem
+      active={page === target}
+      icon={icon}
+      onClick={() => setApp({ page: target })}
+    >
+      {label}
+    </MenuItem>
+  );
+  return (
+    <Menu title={t('SettingsHeading')}>
+      {linkPvpStats && item('ccStats', <Trophy />, 'CC Stats')}
+      {item('settings', <Cog />, t('GeneralButtonText'))}
+      {item('scene', <MonitorCog />, t('SceneButtonText'))}
+    </Menu>
+  );
+};
+
+const IconButton = ({
+  tooltip,
+  icon,
+  onClick,
+}: {
+  tooltip: string;
+  icon: ReactNode;
+  onClick: () => void;
+}) => (
+  <Tooltip content={tooltip} side="top">
+    <Button onClick={onClick} variant="ghost" size="icon">
+      {icon}
+    </Button>
+  </Tooltip>
+);
+
+const SideMenu = () => {
+  const { updateAvailable } = useApp();
+  const [version, setVersion] = useState('');
   useEffect(() => {
-    window.electron.ipcRenderer.on('updateVersionDisplay', (t: unknown) => {
-      if (typeof t === 'string') {
-        setAppVersion(t.split('v')[1] as string);
-      }
-    });
+    void api.getVersion().then((v) => setVersion(v.split('v')[1] ?? ''));
   }, []);
-
-  useEffect(() => {
-    // If the recording status changes, reset the last manual start/stop click time.
-    lastManualStartStopClickRef.current = 0;
-  }, [recorderStatus]);
-
-  const renderManualStopStartButton = () => {
-    const recordingOrReady =
-      recorderStatus !== RecStatus.Recording &&
-      recorderStatus !== RecStatus.ReadyToRecord;
-
-    const recordingNonManual =
-      recorderCategory && recorderCategory !== VideoCategory.Manual;
-
-    const disabled =
-      !config.manualRecord || // Disable the buttons if manual recording is disabled.
-      recordingOrReady || // Disable if not recording or ready to record.
-      recordingNonManual; // If recording something else don't show the stop button.
-
-    if (disabled) {
-      return <></>;
-    }
-
-    let icon = <Play size={14} fill="currentColor" />;
-    let tooltip = getLocalePhrase(language, Phrase.StartManualRecordingTooltip);
-
-    if (recorderStatus === RecStatus.Recording) {
-      icon = <Square size={14} fill="currentColor" />;
-      tooltip = getLocalePhrase(language, Phrase.StopManualRecordingTooltip);
-    }
-
-    return (
-      <Tooltip content={tooltip}>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="mx-2 p-1 h-6 w-6 hover:bg-secondary"
-          onClick={() => {
-            // Drops spam clicks, only let one click per second.
-            // Gets reset on recorder status change.
-            const now = Date.now();
-            if (now - lastManualStartStopClickRef.current < 1000) return;
-            lastManualStartStopClickRef.current = now;
-            ipc.toggleManualRecording();
-          }}
-        >
-          {icon}
-        </Button>
-      </Tooltip>
-    );
-  };
-
-  const renderCategoryTab = (
-    tabCategory: VideoCategory,
-    tabIcon: string | React.ReactNode,
-  ) => {
-    const numTotalVideos = Object.values(videoCounters).reduce((t, v) => t + v);
-    const numCategoryVideos = videoCounters[tabCategory];
-
-    const forceShowManual =
-      tabCategory === VideoCategory.Manual && config.manualRecord;
-
-    if (
-      config.hideEmptyCategories && // Hide empty categories is enabled.
-      numTotalVideos > 0 && // Only hide categories if there are atleast some videos.
-      !forceShowManual && // Always show manual if manual recording is enabled, it has buttons on it.
-      numCategoryVideos < 1 // If this category has no videos, so hide it.
-    ) {
-      return <></>;
-    }
-
-    return (
-      <Menu.Item value={tabCategory} className="py-1.5">
-        <Menu.Item.Icon>
-          {typeof tabIcon === 'string' ? (
-            <img
-              src={tabIcon}
-              alt={tabCategory}
-              width="25"
-              height="25"
-              style={{ transform: 'translate(-15px, 0px)' }}
-            />
-          ) : (
-            tabIcon
-          )}
-        </Menu.Item.Icon>
-        {getLocaleCategoryLabel(language, tabCategory)}
-        {tabCategory === VideoCategory.Manual && renderManualStopStartButton()}
-        <Menu.Item.Badge value={numCategoryVideos} />
-      </Menu.Item>
-    );
-  };
-
-  const renderSettingsTab = () => {
-    return (
-      <Menu.Item value={Pages.Settings} className="py-1.5">
-        <Menu.Item.Icon>
-          <Cog />
-        </Menu.Item.Icon>
-        {getLocalePhrase(language, Phrase.GeneralButtonText)}
-      </Menu.Item>
-    );
-  };
-
-  const renderSceneTab = () => {
-    return (
-      <Menu.Item value={Pages.SceneEditor} className="py-1.5">
-        <Menu.Item.Icon>
-          <MonitorCog />
-        </Menu.Item.Icon>
-        {getLocalePhrase(language, Phrase.SceneButtonText)}
-      </Menu.Item>
-    );
-  };
-
-  const renderCCStatsTab = () => {
-    if (!config.linkPvpStats) {
-      return <></>;
-    }
-    return (
-      <Menu.Item value={Pages.CCStats} className="py-1.5">
-        <Menu.Item.Icon>
-          <Trophy />
-        </Menu.Item.Icon>
-        CC Stats
-      </Menu.Item>
-    );
-  };
-
-  const handleChangeCategory = (newCategory: VideoCategory) => {
-    const index = getCategoryIndex(newCategory);
-    setConfigValue('selectedCategory', index);
-    persistentProgress.current = 0;
-
-    setAppState((prevState) => {
-      return {
-        ...prevState,
-        videoFilterTags: [],
-        page: Pages.None,
-        category: newCategory,
-        selectedVideos: [],
-        multiPlayerMode: false,
-        playing: false,
-      };
-    });
-  };
-
-  const handleChangePage = (newPage: Pages) => {
-    setAppState((prevState) => {
-      return {
-        ...prevState,
-        page: newPage,
-      };
-    });
-  };
-
   return (
     <div className="flex flex-col h-full bg-background w-80 px-4 items-center pt-4 pb-2">
-      <ApplicationStatusCard
-        recorderStatus={recorderStatus}
-        activityStatus={activityStatus}
-        error={error}
-        micStatus={micStatus}
-        errorReports={errorReports}
-        savingStatus={savingStatus}
-        config={config}
-        appState={appState}
-      />
+      <StatusCard />
       <Separator className="mb-4" />
-      <ScrollArea
-        className="w-full h-[calc(100%-80px)]"
-        withScrollIndicators={false}
-      >
-        <Menu
-          initialValue={appState.page === Pages.None ? category : false}
-          onChange={handleChangeCategory}
-        >
-          <Menu.Label>
-            {getLocalePhrase(language, Phrase.RecordingsHeading)}
-          </Menu.Label>
-          {renderCategoryTab(VideoCategory.CrystallineConflict, <Swords />)}
-          {renderCategoryTab(VideoCategory.Raids, <Shield />)}
-          {renderCategoryTab(VideoCategory.Manual, <HardHat />)}
-          {renderCategoryTab(VideoCategory.Clips, <Clapperboard />)}
-        </Menu>
+      <ScrollArea className="w-full h-[calc(100%-80px)]">
+        <Categories />
         <Separator className="my-5" />
-        <Menu
-          initialValue={appState.page !== Pages.None ? appState.page : false}
-          onChange={handleChangePage}
-        >
-          <Menu.Label>
-            {getLocalePhrase(language, Phrase.SettingsHeading)}
-          </Menu.Label>
-          {renderCCStatsTab()}
-          {renderSettingsTab()}
-          {renderSceneTab()}
-        </Menu>
+        <Pages />
       </ScrollArea>
       <div className="mt-auto w-full">
         <Separator className="mb-4" />
         <div className="flex items-center justify-center gap-x-4">
-          <UpdateNotifier
-            updateAvailable={updateAvailable}
-            appState={appState}
+          {updateAvailable && (
+            <IconButton
+              tooltip={t('UpdateAvailableTooltip')}
+              icon={<ArrowBigUpDash />}
+              onClick={() => void api.installUpdate()}
+            />
+          )}
+          <IconButton
+            tooltip={t('LogsButtonLabel')}
+            icon={<FileText size={20} />}
+            onClick={() => void api.openLogs()}
           />
-          <LogsButton appState={appState} />
-          <TestButton recorderStatus={recorderStatus} appState={appState} />
-          <GitHubButton appState={appState} />
+          <IconButton
+            tooltip={t('GitHubButtonLabel')}
+            icon={<FontAwesomeIcon icon={faGithub} size="lg" />}
+            onClick={() => void api.openProjectPage()}
+          />
         </div>
-        {!!appVersion && (
-          <div className="w-full mt-1 text-foreground font-sans text-[11px] font-bold text-center opacity-75">
-            {getLocalePhrase(language, Phrase.Version)} {appVersion}
-          </div>
-        )}
+        <div className="w-full mt-1 text-foreground font-sans text-[11px] font-bold text-center opacity-75">
+          {t('Version')} {version}
+        </div>
       </div>
     </div>
   );
