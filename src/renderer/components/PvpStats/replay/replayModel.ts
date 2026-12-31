@@ -718,7 +718,6 @@ const LIMIT_MODELS: Record<number, string> = {
   [SUMMON_SERAPH]: 'seraph',
   [BISHOP_AUTOTURRET]: 'bishop',
   [DOTON]: 'doton',
-  [SALTED_EARTH]: 'saltedearth',
   [MESOTES]: 'mesotes',
   [MESOTES_MOVED]: 'mesotes',
 };
@@ -727,10 +726,13 @@ const LIMIT_MODELS: Record<number, string> = {
  * The model in a ground circle. Mesotes is orange for enemies in the game, but
  * always blue here.
  */
-export const limitModel = (c: LimitCircle) => LIMIT_MODELS[c.id];
+export const limitModel = (c: LimitCircle) => {
+  if (c.id !== SALTED_EARTH) return LIMIT_MODELS[c.id];
+  return c.color === CC.enemyTeam ? 'saltred' : 'saltblue';
+};
 
 /** These fill their circle, so it only needs its edge. */
-export const FILLS_CIRCLE = ['mesotes', 'doton', 'saltedearth'];
+export const FILLS_CIRCLE = ['mesotes', 'doton', 'saltblue', 'saltred'];
 
 export const circleShown = (
   c: LimitCircle,

@@ -753,6 +753,14 @@ describe('limit break circles', () => {
     expect(limitCircles.map(limitModel)).toEqual(['mesotes', 'mesotes']);
   });
 
+  test("Salted Earth has the model of the caster's team", () => {
+    const by = (s: number, t: number) =>
+      put(t, 29094, 5, 6).map((e) => ({ ...e, s }));
+    const events = [...by(0, 20_000), ...by(1, 40_000)];
+    const { limitCircles } = buildModel({ ...replay, events }, match);
+    expect(limitCircles.map(limitModel)).toEqual(['saltblue', 'saltred']);
+  });
+
   test('moving Mesotes ends the first circle and keeps its time', () => {
     expect(
       circles([...put(20_000, 29266, 5, 6), ...put(26_000, 29267, 9, 1)]),

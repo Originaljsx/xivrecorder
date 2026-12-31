@@ -63,7 +63,8 @@ export const replayModels = [
   'chocobastion',
   'mesotes',
   'doton',
-  'saltedearth',
+  'saltblue',
+  'saltred',
   'seraph',
   'bishop',
 ];
