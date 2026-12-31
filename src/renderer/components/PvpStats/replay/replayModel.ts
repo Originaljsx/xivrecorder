@@ -1056,6 +1056,12 @@ const STATUS_ICONS: (StatusIcon & { id: number })[] = [
     tip: 'Damage taken is reduced while countering attacks.',
   },
   {
+    id: 4096,
+    name: 'Snake Scales',
+    icon: 214992,
+    tip: 'Though unable to move, damage taken is reduced. All Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, knockback, and draw-in effects are nullified.',
+  },
+  {
     id: 3119,
     name: 'Mesotes',
     icon: 214911,
