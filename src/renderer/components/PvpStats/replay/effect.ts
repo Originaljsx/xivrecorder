@@ -34,6 +34,8 @@ export const prepareEffect = (model: THREE.Object3D) => {
       if (!mesh.isMesh) return;
       const material = (mesh.material as THREE.Material).clone();
       material.depthWrite = Boolean(fx.solid);
+      // The see-through parts of its texture would hide what's behind them.
+      if (fx.solid) material.alphaTest = 0.01;
       // Otherwise the ground around them cuts them off.
       material.depthTest = Boolean(fx.solid || fx.cut);
       if (fx.add) {
