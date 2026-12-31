@@ -325,8 +325,8 @@ type CCLogDeath = {
 };
 
 /** From the IINACT log, in HP. Accurate to ~1% of the target's max HP. */
-/** Action id -> [uses, wasted]. */
-type CCLogUses = Record<number, [number, number]>;
+/** Action id -> [uses, wasted uses by the target's name]. */
+type CCLogUses = Record<number, [number, Record<string, number>]>;
 
 type CCLogShieldStat = {
   /** To anyone, including themselves. */

@@ -1982,6 +1982,27 @@ const CCMatchDetail = ({
     return Math.round((allShields[p.name]?.mitigatedGuard ?? 0) / guards);
   };
 
+  const renderWasted = (on: Record<string, number>) => {
+    const each = Object.entries(on).sort((a, b) => b[1] - a[1]);
+    const tip = each.map(([name, n]) => {
+      const p = allPlayers.find((x) => x.name === name);
+      return (
+        <div
+          key={name}
+          style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}
+        >
+          {p ? playerTag(playerAlias(p)) : name}
+          <span>{n}</span>
+        </div>
+      );
+    });
+    return (
+      <Hover tip={each.length ? tip : null}>
+        {each.reduce((sum, [, n]) => sum + n, 0)}
+      </Hover>
+    );
+  };
+
   const renderAbilityUses = () => {
     const p = allPlayers.find((x) => playerAlias(x) === source);
     const stats = p && allShields?.[p.name];
@@ -1991,7 +2012,7 @@ const CCMatchDetail = ({
     const rows: {
       id: number;
       total: number;
-      wasted?: number;
+      wasted?: Record<string, number>;
       absorbed?: number;
     }[] = uses.map(([id, [total, wasted]]) => ({
       id: Number(id),
@@ -2049,7 +2070,9 @@ const CCMatchDetail = ({
                 </span>
               </td>
               <td className="im-num">{r.total}</td>
-              {uses.length > 0 && <td className="im-num">{r.wasted}</td>}
+              {uses.length > 0 && (
+                <td className="im-num">{r.wasted && renderWasted(r.wasted)}</td>
+              )}
               {absorbs && <td className="im-num">{r.absorbed}</td>}
             </tr>
           ))}

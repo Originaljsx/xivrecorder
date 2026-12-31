@@ -80,6 +80,7 @@ export default class UseTracker {
         const [src, tgt] = [f[2], f[6]];
         if (!this.counting || !isPlayer(src) || !isPlayer(tgt)) break;
         this.names.set(src, f[3]);
+        this.names.set(tgt, f[7]);
         if (action === RADIANT_AEGIS) this.aegisName = f[5];
         const before = this.last(action, src, tgt);
         if (before && t - before.t <= MERGE_MS) break;
@@ -116,8 +117,12 @@ export default class UseTracker {
     this.uses.forEach((u) => {
       const name = this.names.get(u.src)!;
       out[name] = out[name] ?? {};
-      const [total, wasted] = out[name][u.action] ?? [0, 0];
-      out[name][u.action] = [total + 1, wasted + (u.worked ? 0 : 1)];
+      const [total, wasted] = out[name][u.action] ?? [0, {}];
+      if (!u.worked) {
+        const on = this.names.get(u.tgt)!;
+        wasted[on] = (wasted[on] ?? 0) + 1;
+      }
+      out[name][u.action] = [total + 1, wasted];
     });
     return out;
   }

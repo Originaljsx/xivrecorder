@@ -59,7 +59,7 @@ describe('Wasted abilities', () => {
       [70.6, on(WARD, 9.96, B)],
       [80.6, off(WARD, B)],
     );
-    expect(uses).toEqual({ 'Alice Aa': { 29400: [3, 1] } });
+    expect(uses).toEqual({ 'Alice Aa': { 29400: [3, { 'Bob Bb': 1 }] } });
   });
 
   it('counts a Radiant Aegis that ran out or outlasted the match', () => {
@@ -75,6 +75,8 @@ describe('Wasted abilities', () => {
       [93, end],
       [93.5, off(BARRIER, A)],
     );
-    expect(uses).toEqual({ 'Alice Aa': { 29670: [3, 2] } });
+    expect(uses).toEqual({
+      'Alice Aa': { 29670: [3, { 'Bob Bb': 1, 'Alice Aa': 1 }] },
+    });
   });
 });

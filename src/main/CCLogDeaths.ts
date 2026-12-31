@@ -27,7 +27,7 @@ const GUARD_RECAST_S = 30;
 const PAD_MS = 60_000;
 /** IINACT may still be writing newer matches to the log. */
 const SETTLE_MS = 2 * 60_000;
-const CACHE_VERSION = 22;
+const CACHE_VERSION = 23;
 const DEATH_TYPES = new Set(['21', '22', '25', '39']);
 const LINE_TYPES = new Set([
   ...DEATH_TYPES,
