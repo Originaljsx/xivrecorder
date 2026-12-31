@@ -746,39 +746,214 @@ type LimitEffect = {
   name: string;
   model: string;
   ms: number;
+  /** Starts this long after the action. */
+  after?: number;
   /** The range is shown until everyone in it is hit. */
   range?: { radius: number; ms: number; tip: string };
-  /** Moves with the player. */
-  follows?: boolean;
+  /** Who it's on, if not the player: the target, or the summoned pet. */
+  on?: 'target' | 'pet';
+  /** Stops moving with them this long after the action. */
+  lands?: number;
+  /** Points the way the player faces once it lands. */
+  turns?: boolean;
+  /** Ends early with this action. */
+  until?: number;
+  /** Yalms across, if wider than the 2D view's picture usually is. */
+  wide?: number;
 };
+const TERMINAL_TRIGGER = 29131;
+/** Demi-Bahamut and Demi-Phoenix use theirs a second after they're summoned. */
+const PET_DELAY_MS = 1000;
 /** By action id. Same as on the website. */
-const LIMIT_EFFECTS: Record<number, LimitEffect> = {
-  29432: {
-    name: 'Contradance',
-    model: 'contradance',
-    ms: 3500,
-    follows: true,
-    range: {
-      radius: 15,
-      ms: 2150,
-      tip: 'Contradance: seduces enemies inside for 2 seconds once the dance ends. Damage from the dancer adds 2 more, once.',
+const LIMIT_EFFECTS: Record<number, LimitEffect[]> = {
+  29069: [{ name: 'Phalanx', model: 'phalanx', wide: 50, ms: 3000 }],
+  29083: [
+    {
+      name: 'Primal Scream',
+      model: 'primalscream',
+      wide: 44,
+      ms: 2300,
+      lands: 1160,
+      turns: true,
     },
-  },
-  29497: { name: 'Sky High', model: 'skyhigh', ms: 2000 },
-  29498: {
-    name: 'Sky Shatter',
-    model: 'skyshatter',
-    ms: 2750,
-    range: {
-      radius: 10,
-      ms: 1200,
-      tip: 'Sky Shatter: hits enemies inside, for double within 5 yalms. The dragoon gets a barrier.',
+  ],
+  29097: [
+    {
+      name: 'Eventide',
+      model: 'eventide',
+      wide: 72,
+      ms: 3900,
+      lands: 1070,
+      turns: true,
     },
-  },
+  ],
+  29130: [
+    {
+      name: 'Relentless Rush',
+      model: 'relentlessrush',
+      ms: 4000,
+      until: TERMINAL_TRIGGER,
+      range: {
+        radius: 6,
+        ms: 4000,
+        tip: 'Relentless Rush: keeps hitting enemies inside, and each hit makes them take 5% more damage, up to 25%. The gunbreaker takes 25% less.',
+      },
+    },
+  ],
+  [TERMINAL_TRIGGER]: [
+    {
+      name: 'Terminal Trigger',
+      model: 'terminaltrigger',
+      ms: 2650,
+      range: {
+        radius: 6,
+        ms: 1300,
+        tip: 'Terminal Trigger: hits enemies inside at the end of Relentless Rush.',
+      },
+    },
+  ],
+  29230: [
+    {
+      name: 'Afflatus Purgation',
+      model: 'purgation',
+      wide: 90,
+      ms: 3400,
+      lands: 890,
+      turns: true,
+    },
+  ],
+  29255: [
+    {
+      name: 'Celestial River',
+      model: 'celestialriver',
+      ms: 5500,
+      lands: 1150,
+      range: {
+        radius: 15,
+        ms: 2500,
+        tip: 'Celestial River: allies inside deal and heal 30% more, and enemies inside deal 30% less. It fades over 15 seconds.',
+      },
+    },
+  ],
+  29401: [{ name: 'Final Fantasia', model: 'finalfantasia', ms: 3850 }],
+  29415: [
+    {
+      name: "Marksman's Spite",
+      model: 'marksmansspite',
+      ms: 3650,
+      on: 'target',
+    },
+  ],
+  29432: [
+    {
+      name: 'Contradance',
+      model: 'contradance',
+      ms: 3500,
+      range: {
+        radius: 15,
+        ms: 2150,
+        tip: 'Contradance: seduces enemies inside for 2 seconds once the dance ends. Damage from the dancer adds 2 more, once.',
+      },
+    },
+  ],
+  29485: [{ name: 'Meteodrive', model: 'meteodrive', ms: 3650, on: 'target' }],
+  // The dragoon still moves for about this long after the action.
+  29497: [{ name: 'Sky High', model: 'skyhigh', ms: 2000, lands: 200 }],
+  29498: [
+    {
+      name: 'Sky Shatter',
+      model: 'skyshatter',
+      ms: 2750,
+      lands: 200,
+      range: {
+        radius: 10,
+        ms: 1200,
+        tip: 'Sky Shatter: hits enemies inside, for double within 5 yalms. The dragoon gets a barrier.',
+      },
+    },
+  ],
+  29515: [
+    { name: 'Seiton Tenchu', model: 'seitontenchu', ms: 2300, on: 'target' },
+  ],
+  29516: [
+    { name: 'Seiton Tenchu', model: 'seitontenchu', ms: 2300, on: 'target' },
+  ],
+  29537: [
+    { name: 'Zantetsuken', model: 'zantetsuken', ms: 3500, on: 'target' },
+  ],
+  29553: [
+    {
+      name: 'Tenebrae Lemurum',
+      model: 'tenebraelemurum',
+      ms: 4600,
+      lands: 620,
+      range: {
+        radius: 10,
+        ms: 2000,
+        tip: 'Tenebrae Lemurum: enemies inside get Hysteria for 2 seconds.',
+      },
+    },
+  ],
+  29662: [{ name: 'Soul Resonance', model: 'soulresonance', ms: 3000 }],
+  29673: [
+    { name: 'Summon Bahamut', model: 'bahamut', ms: 4450 },
+    {
+      name: 'Megaflare',
+      model: 'megaflare',
+      wide: 50,
+      ms: 4000,
+      after: PET_DELAY_MS,
+      on: 'pet',
+      range: {
+        radius: 15,
+        ms: 2150,
+        tip: 'Megaflare: Demi-Bahamut hits enemies inside for 20,000.',
+      },
+    },
+  ],
+  29678: [
+    { name: 'Summon Phoenix', model: 'phoenix', ms: 2400 },
+    {
+      name: 'Everlasting Flight',
+      model: 'everlastingflight',
+      ms: 4000,
+      after: PET_DELAY_MS,
+      on: 'pet',
+      range: {
+        radius: 15,
+        ms: 2150,
+        tip: 'Everlasting Flight: Demi-Phoenix heals allies inside over 18 seconds, with a larger heal once they fall below 25% HP.',
+      },
+    },
+  ],
+  39190: [
+    {
+      name: 'World-swallower',
+      model: 'worldswallower',
+      ms: 1650,
+      on: 'target',
+    },
+  ],
+  41498: [
+    {
+      name: 'Southern Cross',
+      model: 'southerncross',
+      wide: 50,
+      ms: 3000,
+      on: 'target',
+      lands: 930,
+      turns: true,
+    },
+  ],
+  41502: [{ name: 'Seraphism', model: 'seraphism', wide: 64, ms: 3350 }],
 };
 export type LimitUse = LimitEffect & {
   /** Actor index. */
   by: number;
+  /** Actor index of who it's on. */
+  target: number;
+  /** Where the pet is. */
+  at?: { x: number; y: number };
   /** ms since t0. */
   start: number;
   /** Color of the caster. */
@@ -794,20 +969,36 @@ const limitUsesOf = (replay: CCReplay, actors: ActorInfo[]): LimitUse[] => {
     // Logged again when it hits, up to 2.2s later.
     if (before !== undefined && e.t - before < LIMIT_CIRCLE_PAIR_MS) return [];
     last.set(key, e.t);
-    return [
-      {
-        ...LIMIT_EFFECTS[e.id],
+    const spot = replay.events.find(
+      (p) =>
+        p.k === 'p' && p.s === e.s && p.id === e.id && Math.abs(p.t - e.t) < 50,
+    );
+    return LIMIT_EFFECTS[e.id].map((effect) => {
+      const end = replay.events.find(
+        (u) =>
+          u.k === 'a' &&
+          u.id === effect.until &&
+          u.s === e.s &&
+          u.t >= e.t &&
+          u.t < e.t + effect.ms,
+      );
+      return {
+        ...effect,
+        ms: end ? end.t - e.t : effect.ms,
         by: e.s,
-        start: e.t,
+        target: effect.on === 'target' ? (e.g[0]?.[0] ?? e.s) : e.s,
+        at:
+          effect.on === 'pet' && spot?.k === 'p'
+            ? { x: spot.x, y: spot.y }
+            : undefined,
+        start: e.t + (effect.after ?? 0),
         color: actors[e.s].color,
-      },
-    ];
+      };
+    });
   });
 };
 
-/** The dragoon still moves for about this long after the action. */
-const LANDED_MS = 200;
-/** The ones playing at `t`, and where. */
+/** The ones playing at `t`, where, and which way they point. */
 export const limitUsesAt = (
   model: ReplayModel,
   t: number,
@@ -817,21 +1008,27 @@ export const limitUsesAt = (
     ? []
     : model.limitUses.flatMap((use) => {
         if (t < use.start || t >= use.start + use.ms) return [];
-        const { actor } = model.actors[use.by];
+        const landed =
+          use.start + (use.lands ?? (use.on === 'pet' ? 0 : Infinity));
+        const when = Math.min(t, landed);
         const at = { x: 0, y: 0, z: 0, h: 0 };
-        const when = use.follows ? t : use.start + LANDED_MS;
-        if (!samplePosition(actor, when, at)) return [];
-        // A knockout ends the dance.
+        if (!samplePosition(model.actors[use.target].actor, when, at))
+          return [];
+        // Ends if the player was knocked out before it landed.
         if (
-          use.follows &&
+          !use.on &&
           model.deaths.some(
-            (d) => d.g === use.by && d.t > use.start && d.t <= t,
+            (d) => d.g === use.by && d.t > use.start && d.t <= when,
           )
         )
           return [];
+        const facing = { x: 0, y: 0, z: 0, h: 0 };
+        if (use.turns)
+          samplePosition(model.actors[use.by].actor, landed, facing);
         const range =
           use.range && t < use.start + use.range.ms ? use.range : undefined;
-        return [{ use, x: at.x, y: at.y, z: at.z, range }];
+        const { x, y } = use.at ?? at;
+        return [{ use, x, y, z: at.z, turn: facing.h, range }];
       });
 
 /** A target mark on a player, in ms since t0. */

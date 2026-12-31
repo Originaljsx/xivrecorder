@@ -1230,7 +1230,8 @@ const Replay3D = (props: ViewProps) => {
       limitUseMarks.forEach(({ mark }) => {
         mark.group.visible = false;
       });
-      limitUsesAt(model, t, options).forEach(({ use, x, y, z, range }) => {
+      limitUsesAt(model, t, options).forEach((shown) => {
+        const { use, x, y, z, turn, range } = shown;
         const { mark, range: circle, disc } = limitUseMarks.get(use)!;
         mark.group.visible = true;
         mark.group.position.set(x, z, y);
@@ -1244,7 +1245,10 @@ const Replay3D = (props: ViewProps) => {
           playing.set(mark.group, object);
           mark.group.add(object);
         }
-        if (object) poseEffect(object, (t - use.start) / 1000, camera, false);
+        if (object) {
+          object.rotation.y = turn;
+          poseEffect(object, (t - use.start) / 1000, camera, false);
+        }
         circle.visible = Boolean(range);
         disc.visible = !object;
       });

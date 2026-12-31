@@ -787,6 +787,37 @@ describe('limit break animations', () => {
     ]);
   });
 
+  const at = (t: number, id: number, more: CCReplay['events'] = []) => {
+    const hit = use(10_000, id).map((e) => ({ ...e, g: [[2, 0, 0]] }));
+    const m = buildModel({
+      ...replay,
+      events: [...(hit as CCReplay['events']), ...more],
+    });
+    return limitUsesAt(m, t, {}).map((u) => [u.use.model, u.use.target]);
+  };
+
+  test('play on the player or their target', () => {
+    expect(at(11_000, 29255)).toEqual([['celestialriver', 1]]);
+    expect(at(11_000, 29415)).toEqual([['marksmansspite', 2]]);
+  });
+
+  test('Terminal Trigger ends Relentless Rush', () => {
+    const trigger = use(12_000, 29131);
+    expect(at(12_500, 29130)).toEqual([['relentlessrush', 1]]);
+    expect(at(12_500, 29130, trigger)).toEqual([['terminaltrigger', 1]]);
+  });
+
+  test('Megaflare is where Demi-Bahamut was placed', () => {
+    const spot = { t: 10_000, k: 'p', s: 1, id: 29673, x: 3, y: 4 } as const;
+    const m = buildModel({
+      ...replay,
+      events: [...use(10_000, 29673), spot],
+    });
+    const shown = limitUsesAt(m, 11_500, {});
+    expect(shown.map((u) => u.use.model)).toEqual(['bahamut', 'megaflare']);
+    expect(shown[1]).toMatchObject({ x: 3, y: 4, range: { radius: 15 } });
+  });
+
   test('are hidden with LBs off, and a knockout ends the dance', () => {
     const at = (t: number, options = {}, m = model) =>
       limitUsesAt(m, t, options).map((u) => [u.use.model, Boolean(u.range)]);

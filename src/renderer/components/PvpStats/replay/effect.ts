@@ -12,6 +12,8 @@ type Part = {
   /** Lies down when seen from above. */
   flat?: boolean;
   order?: number;
+  /** Hides what's behind it, unlike the light and smoke of the rest. */
+  solid?: boolean;
   /** [seconds, position, rotation, scale, color, opacity] */
   keys: number[][];
 };
@@ -29,9 +31,9 @@ export const prepareEffect = (model: THREE.Object3D) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const material = (mesh.material as THREE.Material).clone();
-      material.depthWrite = false;
+      material.depthWrite = Boolean(fx.solid);
       // Otherwise the ground around them cuts them off.
-      material.depthTest = false;
+      material.depthTest = Boolean(fx.solid);
       if (fx.add) {
         // Additive, but without covering what's behind the 2D view's picture.
         material.blending = THREE.CustomBlending;
@@ -57,10 +59,9 @@ export const poseEffect = (
   above: boolean,
 ) => {
   const at = model.getWorldPosition(new THREE.Vector3());
-  const toCamera = Math.atan2(
-    camera.position.x - at.x,
-    camera.position.z - at.z,
-  );
+  const toCamera =
+    Math.atan2(camera.position.x - at.x, camera.position.z - at.z) -
+    model.rotation.y;
   model.children.forEach((part) => {
     const fx = partOf(part);
     if (!fx) return;
@@ -77,7 +78,10 @@ export const poseEffect = (
     part.scale.set(sx || 1e-4, sy || 1e-4, sz || 1e-4);
     if (above && flat) part.rotation.set(-Math.PI / 2, ry, rz, 'XYZ');
     else if (face === 2) {
-      part.quaternion.copy(camera.quaternion);
+      part.quaternion
+        .copy(model.quaternion)
+        .invert()
+        .multiply(camera.quaternion);
       part.rotateZ(rz);
     } else {
       part.rotation.set(rx, ry + (face && !above ? toCamera : 0), rz, 'YXZ');
@@ -92,7 +96,7 @@ export const poseEffect = (
   });
 };
 
-/** Width and height of what `effectPainter` draws, in yalms. */
+/** Width and height of what `effectPainter` usually draws, in yalms. */
 export const EFFECT_YALMS = 40;
 const EFFECT_PX = 1024;
 
@@ -100,15 +104,19 @@ const EFFECT_PX = 1024;
 export const effectPainter = () => {
   let renderer: THREE.WebGLRenderer | null | undefined;
   const scene = new THREE.Scene();
-  const half = EFFECT_YALMS / 2;
-  const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0, 300);
+  const camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 300);
   camera.position.y = 100;
   camera.rotation.x = -Math.PI / 2;
   camera.updateMatrixWorld();
   const copies = new Map<THREE.Object3D, THREE.Object3D>();
   return {
     /** Null without WebGL. The canvas is reused by the next call. */
-    draw: (model: THREE.Object3D, time: number) => {
+    draw: (
+      model: THREE.Object3D,
+      time: number,
+      turn: number,
+      yalms: number,
+    ) => {
       if (renderer === undefined) {
         try {
           renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -127,6 +135,9 @@ export const effectPainter = () => {
         copies.set(model, copy);
       }
       scene.add(copy);
+      copy.rotation.y = turn;
+      camera.zoom = 1 / yalms;
+      camera.updateProjectionMatrix();
       poseEffect(copy, time, camera, true);
       renderer.render(scene, camera);
       scene.remove(copy);

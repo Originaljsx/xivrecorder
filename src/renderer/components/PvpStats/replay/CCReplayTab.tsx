@@ -507,7 +507,7 @@ const ReplayPlayer = ({
         />
         {(model.limitUses.length > 0 ||
           model.limitCircles.some((c) => c.lb)) && (
-          <Hover tip="The circles of Mesotes and Advent of Chocobastion, with the seconds left. Also Contradance, Sky High and Sky Shatter.">
+          <Hover tip="The circles of Mesotes and Advent of Chocobastion, with the seconds left. Also the animations of the other limit breaks.">
             <ImCheckbox
               checked={options.lbs ?? true}
               onChange={setOption('lbs')}

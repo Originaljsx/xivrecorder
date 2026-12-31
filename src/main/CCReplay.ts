@@ -14,7 +14,7 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 10;
+const VERSION = 11;
 /** Statuses to keep the stacks of: Relentless Shrapnel and Celestial River. */
 const STACKING = [3053, 3105];
 /** The log's clock can be off, and zone-in is ~35s before the start. */
@@ -54,7 +54,7 @@ const LINE_TYPES = new Set([
 const DOTON = 29514;
 /**
  * Mesotes (cast and move), Advent of Chocobastion, Summon Seraph, Bishop,
- * Salted Earth, Doton
+ * Salted Earth, Doton. Then the summoner's Bahamut and Phoenix.
  */
 const GROUND_CIRCLES = new Set([
   29266,
@@ -64,6 +64,8 @@ const GROUND_CIRCLES = new Set([
   29412,
   29094,
   DOTON,
+  29673,
+  29678,
 ]);
 
 const isPlayerId = (id: string | undefined) =>

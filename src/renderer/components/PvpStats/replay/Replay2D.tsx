@@ -236,12 +236,14 @@ const Replay2D = (props: ViewProps) => {
         if (!fills) drawThing(name, c.x, c.y, 0);
       });
       const uses = limitUsesAt(model, t, options);
-      uses.forEach(({ use, x, y, range }) => {
+      uses.forEach(({ use, x, y, turn, range }) => {
         const thing = things?.get(use.model);
+        const wide = use.wide ?? EFFECT_YALMS;
         const drawn =
-          thing && effects.draw(thing.object, (t - use.start) / 1000);
+          thing &&
+          effects.draw(thing.object, (t - use.start) / 1000, turn, wide);
         if (drawn) {
-          const size = EFFECT_YALMS * v.zoom;
+          const size = wide * v.zoom;
           ctx.drawImage(drawn, sx(x) - size / 2, sy(y) - size / 2, size, size);
         } else if (range) {
           ctx.beginPath();
