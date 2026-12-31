@@ -566,6 +566,35 @@ describe('Buff and crowd control icons', () => {
     ).toEqual([]);
   });
 
+  it('show what raises damage only when turned on', () => {
+    const river = (t: number, c: number) => ({ ...on(t, 3105, 14.96), c });
+    const m = load(
+      river(12_000, 3),
+      on(12_000, 3085, 2),
+      on(12_000, 3202, 4),
+      river(17_000, 2),
+      river(22_000, 1),
+      off(27_000, 3105),
+    );
+    const amps = (t: number, statuses: boolean) =>
+      playerIconsAt(m, 0, t, { statuses, arena: true, amps: true }).map((i) => [
+        i.icon,
+        i.left,
+      ]);
+    expect(icons(m, 12_000)).toEqual([['Miracle of Nature', 2]]);
+    expect(amps(12_000, true)).toEqual([
+      [214979, 2],
+      [214954, 4],
+      [218329, 15],
+    ]);
+    expect(amps(12_000, false)).toEqual(amps(12_000, true));
+    expect([17_000, 22_000, 27_000].map((t) => amps(t, false))).toEqual([
+      [[218328, 10]],
+      [[218327, 5]],
+      [],
+    ]);
+  });
+
   it('count down 30s for Guard, reset by a knockout', () => {
     const m = load(
       on(12_000, 3054, 4),

@@ -76,6 +76,8 @@ export type Span = {
   name: string;
   /** Actor index of the source or target, or -1. */
   other: number;
+  /** Only for the ones in STACKS. */
+  stacks?: number;
 };
 
 export type ActionEvent = Extract<CCReplayEvent, { k: 'a' }>;
@@ -1033,7 +1035,167 @@ const STATUS_ICONS: (StatusIcon & { id: number })[] = [
   { id: 1345, name: 'Bind', icon: 215003, tip: 'Unable to move.' },
   { id: 1344, name: 'Heavy', icon: 215002, tip: 'Movement speed is reduced.' },
 ];
-const STATUS_ICON_IDS = new Set(STATUS_ICONS.map((s) => s.id));
+/** Raise the damage a player deals or takes, in the order they're shown. */
+const AMP_ICONS: (StatusIcon & { id: number })[] = [
+  {
+    id: 3085,
+    name: 'Miracle of Nature',
+    icon: 214979,
+    tip: 'Transfiguration magicks have changed your form. Unable to execute actions and damage taken is increased.',
+  },
+  {
+    id: 3154,
+    name: 'Chain Saw',
+    icon: 214923,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 3053,
+    name: 'Relentless Shrapnel',
+    icon: 218046,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 4283,
+    name: 'Shield Smite',
+    icon: 214716,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 3029,
+    name: 'Onslaught',
+    icon: 214895,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 1406,
+    name: 'Chain Stratagem',
+    icon: 212809,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 1451,
+    name: 'Lord of Crowns',
+    icon: 214841,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 3113,
+    name: 'Toxikon',
+    icon: 214908,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 4303,
+    name: 'Dokumori',
+    icon: 214726,
+    tip: 'Damage taken is increased.',
+  },
+  {
+    id: 4111,
+    name: 'Clawed Muse',
+    icon: 214707,
+    tip: 'Damage taken is increased while HP recovered via healing actions is reduced.',
+  },
+  {
+    id: 3202,
+    name: 'Kuzushi',
+    icon: 214954,
+    tip: 'Damage taken from the samurai who applied this effect is increased.',
+  },
+  {
+    id: 4306,
+    name: 'Debana',
+    icon: 214729,
+    tip: 'Damage taken from the samurai who applied this effect is increased.',
+  },
+  {
+    id: 3242,
+    name: 'Monomachy',
+    icon: 214822,
+    tip: 'Damage taken from the red mage who applied this effect is increased while damage dealt to said red mage is reduced.',
+  },
+  {
+    id: 4099,
+    name: 'Noxious Gnash',
+    icon: 214995,
+    tip: 'Damage taken from the viper who applied this effect is increased.',
+  },
+  {
+    id: 3177,
+    name: 'Life of the Dragon',
+    icon: 214935,
+    tip: 'Damage dealt and damage taken are increased.',
+  },
+  {
+    id: 3105,
+    name: 'Celestial River',
+    icon: 218327,
+    tip: 'Damage dealt and potency of HP restoration actions are increased.',
+  },
+  {
+    id: 3145,
+    name: "Heroes' Fantasia",
+    icon: 214915,
+    tip: 'Damage dealt and movement speed is increased. Limit gauge is gradually filling.',
+  },
+  {
+    id: 3139,
+    name: 'Frontline March',
+    icon: 212602,
+    tip: 'Damage dealt is increased.',
+  },
+  {
+    id: 4119,
+    name: 'Star Prism',
+    icon: 213812,
+    tip: 'Damage dealt is increased.',
+  },
+  {
+    id: 3093,
+    name: 'Desperate Measures',
+    icon: 212816,
+    tip: 'Damage dealt is increased.',
+  },
+  {
+    id: 2282,
+    name: 'Embolden',
+    icon: 213409,
+    tip: 'Damage dealt is increased while damage taken is reduced.',
+  },
+  {
+    id: 2022,
+    name: 'Saber Dance',
+    icon: 214859,
+    tip: 'Damage dealt is increased.',
+  },
+  {
+    id: 1991,
+    name: 'Sword Oath',
+    icon: 212505,
+    tip: 'Damage dealt is increased.',
+  },
+  {
+    id: 3042,
+    name: 'No Mercy',
+    icon: 213601,
+    tip: 'Damage dealt and potency of HP restoration actions are increased. Movement speed is also increased.',
+  },
+  {
+    id: 4109,
+    name: 'Pom Muse',
+    icon: 214705,
+    tip: 'Damage dealt and potency of HP restoration actions are increased.',
+  },
+];
+const MIRACLE_OF_NATURE = 3085;
+const CELESTIAL_RIVER = 3105;
+/** It loses a stack this often, and the log has the full 15s again each time. */
+const RIVER_MS = 5000;
+
+const STATUS_ICON_IDS = new Set(
+  [...STATUS_ICONS, ...AMP_ICONS].map((s) => s.id),
+);
 /** When one status is on, the other isn't shown. They overlap for a moment. */
 const REPLACED_BY = new Map([
   [3054, 3673],
@@ -1121,7 +1283,7 @@ export const playerIconsAt = (
   model: ReplayModel,
   actor: number,
   t: number,
-  show: { statuses: boolean; arena: boolean },
+  show: { statuses: boolean; arena: boolean; amps?: boolean },
 ): PlayerIcon[] => {
   const on = spansAt(model.statuses[actor], t);
   const left = (until: number, most = Infinity) =>
@@ -1137,6 +1299,26 @@ export const playerIconsAt = (
         icon,
         tip,
         left: left(span.until ?? span.to, seconds),
+      });
+    });
+  }
+  if (show.amps) {
+    AMP_ICONS.forEach(({ id, name, icon, tip }) => {
+      if (id === MIRACLE_OF_NATURE && show.statuses) return;
+      const span = on.find((s) => s.id === id);
+      if (!span) return;
+      const stacks = span.stacks ?? 1;
+      const until = span.until ?? span.to;
+      icons.push({
+        name,
+        // There's one for each number of stacks.
+        icon: icon + stacks - 1,
+        tip,
+        left: left(
+          id === CELESTIAL_RIVER
+            ? Math.min(until, span.from + RIVER_MS * stacks)
+            : until,
+        ),
       });
     });
   }
@@ -1262,6 +1444,7 @@ export const buildModel = (
           id: e.id,
           name: e.n,
           other: e.g,
+          stacks: e.c,
         };
         statuses[e.s].push(span);
         openStatus.set(key, span);

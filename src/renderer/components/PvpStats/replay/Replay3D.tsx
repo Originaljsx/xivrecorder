@@ -1054,6 +1054,7 @@ const Replay3D = (props: ViewProps) => {
             : playerIconsAt(model, p.index, t, {
                 statuses: options.statuses ?? true,
                 arena: options.arena ?? true,
+                amps: options.amps,
               }).filter(({ icon }) => gameIcon(icon)),
           s.dead || !(options.signs ?? true)
             ? []

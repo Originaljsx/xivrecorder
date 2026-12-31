@@ -21,6 +21,8 @@ export type ViewOptions = {
   statuses?: boolean;
   /** Target marks. */
   signs?: boolean;
+  /** Off by default. */
+  amps?: boolean;
 };
 
 export type ViewProps = {

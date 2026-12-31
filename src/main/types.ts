@@ -432,6 +432,8 @@ type CCReplayEvent =
       n: string;
       g: number;
       d: number;
+      /** Stacks, only for a few statuses. */
+      c?: number;
     }
   | { t: number; k: 'r'; s: number; id: number }
   | { t: number; k: 'p'; s: number; id: number; x: number; y: number }

@@ -542,6 +542,13 @@ const ReplayPlayer = ({
             />
           </Hover>
         )}
+        <Hover tip="Everything that makes a player deal or take more damage, such as Embolden, Celestial River, Chain Stratagem and Kuzushi, with the seconds left.">
+          <ImCheckbox
+            checked={options.amps ?? false}
+            onChange={setOption('amps')}
+            label="Amps and vulns"
+          />
+        </Hover>
         {model.kits && (
           <Hover tip="Medicine kits. One shows while it is on the ground, and counts down 30s after someone takes it.">
             <ImCheckbox

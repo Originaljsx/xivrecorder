@@ -14,7 +14,9 @@ import { LogFile, listLogFiles, scanLog } from './IinactLog';
 
 export type CCReplayRequest = { id: string; start: number; end: number };
 
-const VERSION = 8;
+const VERSION = 9;
+/** Statuses to keep the stacks of: Relentless Shrapnel and Celestial River. */
+const STACKING = [3053, 3105];
 /** The log's clock can be off, and zone-in is ~35s before the start. */
 const LEAD_MS = 100_000;
 const TAIL_MS = 45_000;
@@ -405,14 +407,16 @@ export class ReplayBuilder {
       case '26': {
         const l = this.get(f[7], f[8]);
         if (!l || l.actor.kind !== 'player') break;
+        const id = parseInt(f[2], 16) || 0;
         this.events.push({
           t: this.rel(t),
           k: 's',
           s: l.index,
-          id: parseInt(f[2], 16) || 0,
+          id,
           n: f[3] ?? '',
           g: this.idx(f[5]),
           d: Number(f[4]) || 0,
+          ...(STACKING.includes(id) && { c: parseInt(f[9], 16) || 1 }),
         });
         break;
       }

@@ -727,6 +727,7 @@ const Replay2D = (props: ViewProps) => {
           const icons = playerIconsAt(model, i, t, {
             statuses: options.statuses ?? true,
             arena: options.arena ?? true,
+            amps: options.amps,
           }).filter(({ icon: id }) => gameIcon(id));
           const signs = (options.signs ?? true) ? signIconsAt(model, i, t) : [];
           drawIconRow(ctx, icons, x - bw / 2 - 1, by - 2, tall, signs);
