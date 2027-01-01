@@ -53,7 +53,7 @@ const ABSORBED_NOTE =
   );
 
 const UNKNOWN_NOTE =
-  'This is calculated from discrepancies from the scoreboard and will includes DoTs, HoTs, reflected damage (e.g. Chiten), actions that land after the scoreboard calculates, sources of damage/healing that the server does not tell the client about and data missing from incomplete match recordings.\n\n' +
+  'This is calculated from discrepancies from the scoreboard and will includes DoTs, HoTs, actions that land after the scoreboard calculates, sources of damage/healing that the server does not tell the client about and data missing from incomplete match recordings.\n\n' +
   'RESEARCH NOTES: \n' +
   '* Sacred Claim heals are attributed to the targeted players on the scoreboard. \n' +
   '* HoTs and DoTs will only be counted if the source player is alive. \n' +

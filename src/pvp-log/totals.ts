@@ -28,6 +28,8 @@ const SEITON_TENCHU = new Set([29515, 29516]);
 const MP_LOSS = 10;
 const MP_GAIN = 11;
 const NO_EFFECT = new Set([20, 55]);
+/** Nebula, Chiten and Wreath of Ice. */
+const REFLECTS = new Set([3051, 1240, 4316]);
 
 export type Scores = {
   kills: number;
@@ -108,11 +110,15 @@ export class TotalsTracker extends MatchTracker {
 
   private credits = new Map<string, Credit>();
 
+  /** The status they reflect damage with. A job only has one. */
+  private reflects = new Map<string, number>();
+
   protected clear() {
     this.players.clear();
     this.npcs.clear();
     this.dots.clear();
     this.landing.clear();
+    this.reflects.clear();
   }
 
   protected begin() {
@@ -206,6 +212,7 @@ export class TotalsTracker extends MatchTracker {
     if (isDamage(effect)) {
       if (reflected) {
         this.hurt(this.playerOf(target), f[2], amount, t);
+        this.reflected(target, f[2], amount);
         return;
       }
       this.hurt(source, target, amount, t);
@@ -226,6 +233,16 @@ export class TotalsTracker extends MatchTracker {
     else if (reflected) return;
     else if (type === STATUS_TARGET) add('statusHits');
     else if (NO_EFFECT.has(type)) add('statusMisses');
+  }
+
+  private reflected(by: string, attacker: string, amount: number) {
+    const player = this.playerOf(by);
+    const status = this.reflects.get(by);
+    if (!player || !status) return;
+    const ability = this.ability(player, status, true);
+    ability.casts += 1;
+    this.count(ability, attacker, 'targets');
+    this.count(ability, attacker, 'damage', amount);
   }
 
   private tick(f: LogLine, t: number) {
@@ -299,6 +316,8 @@ export class TotalsTracker extends MatchTracker {
 
   private gained(f: LogLine, t: number) {
     this.dots.gained(f, t);
+    const status = parseInt(f[2], 16);
+    if (REFLECTS.has(status)) this.reflects.set(f[7], status);
     this.touched(this.playerOf(f[5]), f[7], t);
   }
 

@@ -148,7 +148,7 @@ const fromLog = ({
 };
 
 /** Going up reads the logs again, for matches with estimated scores. */
-export const READER_VERSION = 3;
+export const READER_VERSION = 4;
 
 export const buildMatch = (log: LogMatch, results?: GameResults): Match => {
   const local = log.players.find((p) => p.id === log.localPlayer);

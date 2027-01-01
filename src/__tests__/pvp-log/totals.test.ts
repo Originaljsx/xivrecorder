@@ -143,4 +143,26 @@ describe('TotalsTracker', () => {
     expect(of(A).kills).toBe(2);
     expect(of(B).assists).toBe(1);
   });
+
+  it('has reflected damage as an ability of the one who reflected it', () => {
+    const t = new TotalsTracker(S);
+    const back = hit(A, FOE, 0);
+    [back[8], back[9]] = ['3', `${hex(300)}8000`];
+    [splitLine('33|ts|8003|40000001'), gain(3051, FOE, FOE), back].forEach(
+      (f, s) => t.add(splitLine([...f].join('|')), S + s * 1000),
+    );
+    const { [A]: attacker, [FOE]: foe } = t.result();
+    expect([attacker.scores.damageTaken, foe.scores.damageDealt]).toEqual([
+      300, 300,
+    ]);
+    expect(foe.abilities).toMatchObject([
+      {
+        id: 3051,
+        isStatus: true,
+        casts: 1,
+        damage: 300,
+        on: { [A]: { targets: 1, damage: 300 } },
+      },
+    ]);
+  });
 });
