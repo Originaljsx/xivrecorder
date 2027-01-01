@@ -1,6 +1,7 @@
 /** Shared by the 2D and 3D replay. */
 import type { Object3D } from 'three';
 import { getAction, iconUrl } from '../stats/gameData';
+import { RECUPERATE_MP } from '../stats/log';
 import { getJob } from '../stats/match';
 import {
   SIGN_ICONS,
@@ -39,7 +40,9 @@ export const HEAL = '#5dff7a';
 export const SELECT = '#ffff66';
 export const CRYSTAL = '#7fe9ff';
 export const SHIELD = '#ffe97f';
-export const MP = '#22d3c5';
+/** Gray if it's too low for Recuperate. */
+export const mpColor = (mp: number) =>
+  mp < RECUPERATE_MP ? '#a9aeb5' : '#22d3c5';
 export const LIMIT_GAUGE = '#dc8c1e';
 /** A full gauge, in the gold of the game's (ui/uld/LimitBreak.uld). */
 const FULL_GAUGE = ['#ff7f0d', '#ffd112', '#ffff18', '#ffd112', '#ff7f0d'];
@@ -119,7 +122,7 @@ export const drawBars = (
     ...(isAlive
       ? [
           { value: state.hp / (state.maxHp || 1), color, height: 1 },
-          { value: state.mp / 10000, color: MP, height: 0.4 },
+          { value: state.mp / 10000, color: mpColor(state.mp), height: 0.4 },
         ]
       : []),
     ...(gauge === undefined

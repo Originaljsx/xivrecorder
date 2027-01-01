@@ -377,7 +377,7 @@ const Controls = ({ timeline, log, view, change }: TabProps) => {
         help={
           "Show each player's MP and Guard availability when they were knocked out.\n\n" +
           'From your IINACT log. MP is the last value seen while the player was ' +
-          'still alive; orange means at least one Recuperate (2,500 MP) went ' +
+          'still alive; orange means at least one Recuperate (2,000 MP) went ' +
           'unused. A faded Guard icon means Guard was still on its 30s cooldown.'
         }
       />

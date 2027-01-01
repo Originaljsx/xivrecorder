@@ -5,10 +5,10 @@ import { CC, shortName, withAlpha } from '../stats/match';
 import {
   DAMAGE,
   LIMIT_GAUGE,
-  MP,
   SELECT,
   SHIELD,
   gaugeOf,
+  mpColor,
   shortNumber,
 } from './draw';
 import {
@@ -205,7 +205,7 @@ const Player = ({
           height={5}
           shield={isAlive ? state.shield / 100 : 0}
         />
-        <Bar value={hasLeft ? 0 : state.mp / 10000} color={MP} />
+        <Bar value={hasLeft ? 0 : state.mp / 10000} color={mpColor(state.mp)} />
         {gauge !== undefined &&
           (gauge >= 1 ? (
             <div className="full-gauge" />

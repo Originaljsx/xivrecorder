@@ -340,7 +340,7 @@ const HELP = [
   'MP / Guard on Death come from your IINACT log (PvpStats only snapshots ' +
     'a player after death, when MP is already 0), so only matches with a log ' +
     'count. MP is the last value seen while alive. "Recuperate Unused" is the ' +
-    'share of knockouts with at least 2,500 MP left.',
+    'share of knockouts with at least 2,000 MP left.',
   LOG_NOTES.shields,
   LOG_NOTES.mitigation,
 ].join('\n\n');

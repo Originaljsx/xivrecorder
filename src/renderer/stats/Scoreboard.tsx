@@ -209,7 +209,7 @@ const NOTES = {
     'MP and Guard at each knockout come from your IINACT log, not PvpStats ' +
     '(its snapshot is taken after death, when MP is already 0). MP is the ' +
     'last value seen while the player was still alive; orange means at least ' +
-    'one Recuperate (2,500 MP) went unused. A faded Guard icon means Guard was ' +
+    'one Recuperate (2,000 MP) went unused. A faded Guard icon means Guard was ' +
     'still on its 30s cooldown.',
   amplification:
     "Adds the extra damage other players dealt because of this player's " +
