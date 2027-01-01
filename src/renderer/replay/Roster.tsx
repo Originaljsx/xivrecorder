@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { iconUrl } from '../stats/gameData';
 import { Hover, JobIcon } from '../stats/imgui';
-import { CC, withAlpha } from '../stats/match';
+import { CC, shortName, withAlpha } from '../stats/match';
 import {
   DAMAGE,
   LIMIT_GAUGE,
@@ -169,9 +169,10 @@ const Player = ({
         <div className="flex justify-between gap-1.5 leading-[15px]">
           <span
             className="flex-1 truncate"
+            title={actor.name}
             style={{ color: actor.isLocal ? CC.yellow : CC.white }}
           >
-            {actor.name}
+            {shortName(actor.name)}
           </span>
           {icons.length > 0 && (
             <span className="flex h-[15px] gap-px">

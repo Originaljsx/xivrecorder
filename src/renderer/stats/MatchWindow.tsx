@@ -181,6 +181,9 @@ const MatchWindow = ({
         <ReplayTab
           match={match}
           timeline={timeline}
+          log={stats}
+          view={view}
+          changeView={change}
           onSeek={onSeek}
           getVideoTime={getVideoTime}
           onShowVideo={() => setCollapsed(true)}

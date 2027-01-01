@@ -1,4 +1,5 @@
 /** What's on the ground at a moment, for both views. Distances are yalms. */
+import { shortName } from '../stats/match';
 import {
   BOMB,
   FEATHER_MS,
@@ -114,12 +115,6 @@ const PURPLE = '#804080';
 const TAKER_MS = 5000;
 /** Things stay a little longer than they're there. */
 const LINGER_MS = 300;
-
-/** "Firstname L." */
-export const shortName = (name: string) => {
-  const [first = '', last] = name.split(' ');
-  return last ? `${first} ${last[0]}.` : first;
-};
 
 const wholeSeconds = (ms: number) => String(Math.ceil(ms / 1000));
 

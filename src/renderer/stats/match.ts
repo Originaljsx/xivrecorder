@@ -240,3 +240,9 @@ export const winDiffColor = (diff: number) => {
   if (diff === 0) return CC.white;
   return diff > 0 ? CC.green : CC.red;
 };
+
+/** "Firstname L." */
+export const shortName = (name: string) => {
+  const [first = '', last] = name.split(' ');
+  return last ? `${first} ${last[0]}.` : first;
+};

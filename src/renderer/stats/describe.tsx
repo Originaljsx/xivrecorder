@@ -8,12 +8,12 @@ import {
   type PvpStatsMatch,
   type PvpStatsSnapshot,
 } from 'main/types';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { limitBreakName } from '../videos';
 import { getAction, getStatus } from './gameData';
 import { ActionIcon, Hover, JobIcon, StatusIcon } from './imgui';
 import { extraDamage, guardLeft, RECUPERATE_MP, type KeyAction } from './log';
-import { CC, findPlayer, isLocal, num, teamColor } from './match';
+import { CC, findPlayer, isLocal, num, shortName, teamColor } from './match';
 import PlayerSnapshot from './PlayerSnapshot';
 
 export const GUARD = 29054;
@@ -26,6 +26,9 @@ const Line = ({ children }: { children: ReactNode }) => (
 );
 
 type Snapshots = Partial<Record<string, PvpStatsSnapshot>>;
+
+/** First name and last initial, for the replay's narrow list. */
+export const ShortNames = createContext(false);
 
 export const PlayerTag = ({
   match,
@@ -41,7 +44,9 @@ export const PlayerTag = ({
   /** Gives the local player their own color. */
   highlight?: boolean;
 }) => {
+  const isShort = useContext(ShortNames);
   const player = findPlayer(match, name);
+  const shown = player?.name ?? name;
   const color =
     highlight && player && isLocal(match, player)
       ? CC.yellow
@@ -52,7 +57,7 @@ export const PlayerTag = ({
       className="inline-flex items-center gap-1 align-middle"
     >
       {player && <JobIcon job={player.job} size={20} />}
-      <span style={{ color }}>{player?.name ?? name}</span>
+      <span style={{ color }}>{isShort ? shortName(shown) : shown}</span>
     </Hover>
   );
 };

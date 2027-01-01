@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import * as THREE from 'three';
 import { ImButton, Tooltip } from '../stats/imgui';
 import { trackPointer } from '../utils';
+import { shortName } from '../stats/match';
 import {
   CRYSTAL,
   DAMAGE,
@@ -27,14 +28,7 @@ import { newEffectPainter } from './effectPainter';
 import { ELIXIR_ICON } from './icons';
 import type { Actor } from './model';
 import { clipArena, getModel, pictureOf, scaleOf } from './models';
-import {
-  isOn,
-  itemsAt,
-  shortName,
-  type Item,
-  type ItemOf,
-  type Thing,
-} from './scene';
+import { isOn, itemsAt, type Item, type ItemOf, type Thing } from './scene';
 import { middleOf, startView } from './terrain';
 import { positionAt, spansAt, stateAt, type ActorState } from './track';
 

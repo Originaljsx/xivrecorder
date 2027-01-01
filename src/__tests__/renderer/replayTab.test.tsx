@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react';
-import type { CCReplay, PvpStatsMatch } from 'main/types';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
 import ReplayTab from 'renderer/replay/ReplayTab';
+import { DEFAULT_VIEW } from 'renderer/stats/view';
 
 jest.mock('renderer/stats/imgui.css', () => ({}));
 jest.mock('renderer/replay/Replay2D', () => () => null);
@@ -60,7 +61,7 @@ const match = {
   },
 } as unknown as PvpStatsMatch;
 
-test('shows the icons in the player list', async () => {
+beforeEach(() => {
   Object.assign(window, {
     electron: {
       getSettings: () => ({}),
@@ -68,10 +69,16 @@ test('shows the icons in the player list', async () => {
       invoke: async (name: string) => (name === 'getReplay' ? replay : {}),
     },
   });
+});
+
+test('shows the icons in the player list', async () => {
   render(
     <ReplayTab
       match={match}
       timeline={undefined}
+      log={undefined}
+      view={DEFAULT_VIEW}
+      changeView={() => {}}
       onShowVideo={() => {}}
       paused
     />,
@@ -82,4 +89,42 @@ test('shows the icons in the player list', async () => {
   expect(cooldown.style.filter).toContain('grayscale');
   // The replay opens 3s before the match, 7s after this Guard.
   expect(cooldown.nextSibling?.textContent).toBe('23');
+});
+
+test('lists the events under the players and jumps to the one clicked', async () => {
+  const timeline = {
+    kills: [
+      {
+        timestamp: 1_030_000,
+        victim: 'Alice Aa',
+        victimWorld: 'World',
+        killer: 'Bob Bb',
+      },
+    ],
+    limitBreaks: [],
+    mapEvents: [],
+    teamProgress: {},
+    teamMidProgress: {},
+    crystalPosition: [],
+    actions: {},
+  } as unknown as PvpStatsTimeline;
+  render(
+    <ReplayTab
+      match={{ ...match, id: 'feed' }}
+      timeline={timeline}
+      log={undefined}
+      view={DEFAULT_VIEW}
+      changeView={() => {}}
+      onShowVideo={() => {}}
+      paused
+    />,
+  );
+  const knockout = await screen.findByText('knocked out');
+  const row = knockout.closest('[title]');
+  expect(row?.textContent).toContain('Bob B.');
+  expect(row?.textContent).toContain('Alice A.');
+  expect(row?.className).toContain('opacity-50');
+  fireEvent.click(knockout);
+  expect(row?.className).not.toContain('opacity-50');
+  expect(screen.getByText('0:20 / 0:40')).toBeTruthy();
 });

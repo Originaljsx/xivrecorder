@@ -1,5 +1,6 @@
 import {
   KeyActionKind,
+  type CCLogDeath,
   type PvpStatsArenaEvent,
   type PvpStatsKill,
   type PvpStatsLimitBreak,
@@ -39,7 +40,7 @@ import {
 } from './match';
 import type { TabProps, View } from './view';
 
-type Event = {
+export type Event = {
   /** Epoch ms. */
   t: number;
 } & (
@@ -200,6 +201,20 @@ const isShown = (event: Event, { events, search }: View) => {
     .some((phrase) => texts.some((text) => text.includes(phrase.trim())));
 };
 
+/** With the filters picked in this tab, but not the search. */
+export const filteredEvents = ({
+  match,
+  timeline,
+  log,
+  view,
+}: Omit<TabProps, 'change'>) =>
+  eventsOf(
+    match,
+    timeline,
+    unpackActions(log, timeline.kills),
+    view.onImpact,
+  ).filter((e) => isShown(e, { ...view, search: '' }));
+
 const progressAt = (points: PvpStatsProgressPoint[] = [], t: number) =>
   points.findLast((point) => point.t <= t)?.p ?? 0;
 
@@ -283,23 +298,63 @@ const FILTER_GROUPS: FilterBox[][] = [
 
 const TIMINGS = ['On Cast', 'On Impact'] as const;
 
-const Controls = ({ timeline, log, view, change }: TabProps) => {
+/** About the width of the filters. */
+const FILTERS_WIDTH = 540;
+
+export const FilterButton = ({
+  timeline,
+  view: { events },
+  change,
+}: Omit<TabProps, 'match' | 'log'>) => {
   const [menu, setMenu] = useState<{ x: number; y: number }>();
-  const [resources, setResources] = useFlag('showKnockoutResources');
-  const { events } = view;
   const isSaved = ({ id }: FilterBox) =>
     (id !== 'arena' || timeline.arenaEvents) &&
     (id !== 'kits' || timeline.pickups);
   return (
-    <div className="flex items-center gap-2 mb-1.5">
+    <>
       <ImButton
         onClick={({ currentTarget }) => {
           const { left, bottom } = currentTarget.getBoundingClientRect();
-          setMenu({ x: left, y: bottom + 2 });
+          const x = Math.min(left, window.innerWidth - FILTERS_WIDTH);
+          setMenu({ x, y: bottom + 2 });
         }}
       >
         Filters
       </ImButton>
+      {menu && (
+        <ImPopup at={menu} onClose={() => setMenu(undefined)}>
+          <div className="flex flex-col gap-2">
+            {FILTER_GROUPS.map((group) => (
+              <div
+                key={group[0]?.id}
+                className="grid gap-x-4 gap-y-1"
+                style={{ gridTemplateColumns: 'repeat(3, 160px)' }}
+              >
+                {group.filter(isSaved).map(({ id, label, tip }) => (
+                  <ImCheckbox
+                    key={id}
+                    checked={events[id]}
+                    onChange={(on) =>
+                      change({ events: { ...events, [id]: on } })
+                    }
+                    label={label}
+                    tip={tip}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </ImPopup>
+      )}
+    </>
+  );
+};
+
+const Controls = ({ timeline, log, view, change }: TabProps) => {
+  const [resources, setResources] = useFlag('showKnockoutResources');
+  return (
+    <div className="flex items-center gap-2 mb-1.5">
+      <FilterButton timeline={timeline} view={view} change={change} />
       <ImInput
         value={view.search}
         onChange={(search) => change({ search })}
@@ -330,33 +385,51 @@ const Controls = ({ timeline, log, view, change }: TabProps) => {
         {log === undefined && 'Reading IINACT log...'}
         {log === null && 'No IINACT log for this match'}
       </span>
-      {menu && (
-        <ImPopup at={menu} onClose={() => setMenu(undefined)}>
-          <div className="flex flex-col gap-2">
-            {FILTER_GROUPS.map((group) => (
-              <div
-                key={group[0]?.id}
-                className="grid gap-x-4 gap-y-1"
-                style={{ gridTemplateColumns: 'repeat(3, 160px)' }}
-              >
-                {group.filter(isSaved).map(({ id, label, tip }) => (
-                  <ImCheckbox
-                    key={id}
-                    checked={events[id]}
-                    onChange={(on) =>
-                      change({ events: { ...events, [id]: on } })
-                    }
-                    label={label}
-                    tip={tip}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        </ImPopup>
-      )}
     </div>
   );
+};
+
+export const EventText = ({
+  match,
+  event: e,
+  onImpact,
+  death,
+}: {
+  match: PvpStatsMatch;
+  event: Event;
+  onImpact: boolean;
+  /** From the log. Shows their MP and Guard. */
+  death?: CCLogDeath | undefined;
+}) => {
+  switch (e.kind) {
+    case 'map':
+      return (
+        <>
+          {e.team && (
+            <span style={{ color: teamColor(match.localTeam, e.team) }}>
+              Team {e.team}{' '}
+            </span>
+          )}
+          {e.text}
+        </>
+      );
+    case 'ko':
+      return <Knockout match={match} kill={e.kill} death={death} />;
+    case 'lb':
+      return (
+        <LimitBreak
+          match={match}
+          limitBreak={e.limitBreak}
+          onImpact={onImpact}
+        />
+      );
+    case 'action':
+      return <ActionUse match={match} action={e.action} />;
+    case 'kit':
+      return <KitPickup match={match} player={e.pickup.player} />;
+    case 'arena':
+      return <ArenaEvent match={match} event={e.event} />;
+  }
 };
 
 const Timeline = ({
@@ -383,44 +456,6 @@ const Timeline = ({
   const umbra = teamColor(match.localTeam, 'Umbra');
   const { dutyStart, matchStart } = match;
   const joinedLate = dutyStart && matchStart && dutyStart >= matchStart;
-
-  const describe = (e: Event) => {
-    switch (e.kind) {
-      case 'map':
-        return (
-          <>
-            {e.team && (
-              <span style={{ color: teamColor(match.localTeam, e.team) }}>
-                Team {e.team}{' '}
-              </span>
-            )}
-            {e.text}
-          </>
-        );
-      case 'ko':
-        return (
-          <Knockout
-            match={match}
-            kill={e.kill}
-            death={showResources ? deaths.get(e.kill) : undefined}
-          />
-        );
-      case 'lb':
-        return (
-          <LimitBreak
-            match={match}
-            limitBreak={e.limitBreak}
-            onImpact={view.onImpact}
-          />
-        );
-      case 'action':
-        return <ActionUse match={match} action={e.action} />;
-      case 'kit':
-        return <KitPickup match={match} player={e.pickup.player} />;
-      case 'arena':
-        return <ArenaEvent match={match} event={e.event} />;
-    }
-  };
 
   const rows = events
     .filter((e) => isShown(e, view))
@@ -458,7 +493,18 @@ const Timeline = ({
           <td className="im-num" style={{ color: umbra }}>
             {scores.umbra.toFixed(1)}
           </td>
-          <td className="!whitespace-normal">{describe(e)}</td>
+          <td className="!whitespace-normal">
+            <EventText
+              match={match}
+              event={e}
+              onImpact={view.onImpact}
+              death={
+                e.kind === 'ko' && showResources
+                  ? deaths.get(e.kill)
+                  : undefined
+              }
+            />
+          </td>
         </tr>
       );
     });

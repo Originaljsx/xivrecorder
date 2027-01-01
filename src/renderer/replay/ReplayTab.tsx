@@ -1,6 +1,11 @@
 /** "Replay" tab of the match details. */
 import { Pause, Play, SkipBack } from 'lucide-react';
-import type { CCReplay, PvpStatsMatch, PvpStatsTimeline } from 'main/types';
+import type {
+  CCLogStats,
+  CCReplay,
+  PvpStatsMatch,
+  PvpStatsTimeline,
+} from 'main/types';
 import {
   useCallback,
   useEffect,
@@ -12,7 +17,8 @@ import {
 import { api } from '../ipc';
 import { useGameData } from '../stats/gameData';
 import { ImButton, ImCheckbox, ImCombo, ImTabBar } from '../stats/imgui';
-import { CC, matchDuration, startOfMatch } from '../stats/match';
+import { CC, matchDuration, shortName, startOfMatch } from '../stats/match';
+import type { View as MatchView } from '../stats/view';
 import { trackPointer } from '../utils';
 import CrystalGauge from './CrystalGauge';
 import { SELECT, gaugeOf } from './draw';
@@ -202,7 +208,8 @@ const SelectedPlayer = ({ actor, t }: { actor: Actor; t: number }) => {
     );
   return (
     <div className="leading-4">
-      <span style={{ color: CC.yellow }}>{actor.name}</span> · MP {state.mp}
+      <span style={{ color: CC.yellow }}>{shortName(actor.name)}</span> · MP{' '}
+      {state.mp}
       {gauge !== undefined && ` · Limit gauge ${Math.round(gauge * 100)}%`}
       <div style={{ color: CC.grey }}>
         {statuses.join(', ') || 'No statuses'}
@@ -277,6 +284,10 @@ const Scrubber = ({
 type Props = {
   match: PvpStatsMatch;
   timeline: PvpStatsTimeline | undefined;
+  log: CCLogStats | null | undefined;
+  /** What's chosen in the other tabs. */
+  view: MatchView;
+  changeView: (changes: Partial<MatchView>) => void;
   /** Epoch ms on the plugin's clock, like the other times here. */
   onSeek?: ((epoch: number) => void) | undefined;
   /** Where the recording is, if one is open. */
@@ -291,6 +302,9 @@ const Player = ({
   replay,
   match,
   timeline,
+  log,
+  view: matchView,
+  changeView,
   onSeek,
   getVideoTime,
   onShowVideo,
@@ -334,12 +348,20 @@ const Player = ({
 
   const first = Math.max(0, model.start - LEAD_IN_MS);
   const last = Math.min(replay.length, model.end + LEAD_OUT_MS);
-  const { time, shownTime, isPlaying, seek, togglePlay, pause } = usePlayback(
-    match.id,
-    first,
-    last,
-    parseFloat(speed),
+  const [isAway, setAway] = useState(false);
+  const playback = usePlayback(match.id, first, last, parseFloat(speed));
+  const { time, shownTime, isPlaying, pause } = playback;
+  const seek = useCallback(
+    (t: number) => {
+      playback.seek(t);
+      setAway(false);
+    },
+    [playback.seek],
   );
+  const togglePlay = () => {
+    if (!isPlaying) setAway(false);
+    playback.togglePlay();
+  };
   useEffect(() => {
     if (openAt !== undefined) seek(openAt + model.offset);
   }, [openAt, model, seek]);
@@ -496,7 +518,14 @@ const Player = ({
             t={shownTime}
             selected={selected}
             limitBreaks={limitBreaks}
+            match={match}
+            timeline={timeline}
+            log={log}
+            view={matchView}
+            change={changeView}
             onSeek={seek}
+            isAway={isAway}
+            setAway={setAway}
           />
         </div>
       </div>

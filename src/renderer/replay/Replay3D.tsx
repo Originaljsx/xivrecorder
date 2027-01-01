@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ImButton, Tooltip } from '../stats/imgui';
-import { getJob } from '../stats/match';
+import { getJob, shortName } from '../stats/match';
 import {
   CRYSTAL,
   DAMAGE,
@@ -37,7 +37,7 @@ import {
   scaleOf,
 } from './models';
 import { newPool } from './pool';
-import { isOn, itemsAt, shortName, type Item, type ItemOf } from './scene';
+import { isOn, itemsAt, type Item, type ItemOf } from './scene';
 import { heightAt, middleOf, startView, topAt, type Terrain } from './terrain';
 import {
   positionAt,
