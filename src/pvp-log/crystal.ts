@@ -9,10 +9,7 @@ import type { Replay } from './types';
 
 const HALF = 120;
 
-/**
- * Corners from the middle towards the goal Astra pushes to. The logs these are
- * from don't all reach the goal. Distance past the last corner is added up.
- */
+/** Corners from the middle to the goal Astra pushes to. */
 const TRACKS: Record<Arena, [x: number, y: number][]> = {
   Palaistra: [
     [0, 0],
@@ -26,7 +23,9 @@ const TRACKS: Record<Arena, [x: number, y: number][]> = {
     [0, -35],
     [15, -35],
     [15, -5],
-    [30, -5],
+    [45, -5],
+    [45, 25],
+    [60, 25],
   ],
   CloudNine: [
     [0, 0],
@@ -38,23 +37,26 @@ const TRACKS: Record<Arena, [x: number, y: number][]> = {
     [0, 0],
     [0, -30],
     [60, -30],
+    [60, 0],
   ],
   RedSands: [
     [0, 0],
     [40, 0],
     [40, 20],
     [60, 20],
-    [60, 40],
+    [60, 60],
   ],
   BaysideBattleground: [
     [100, 100],
     [110, 100],
     [110, 150],
-    [140, 150],
+    [150, 150],
+    [150, 130],
   ],
   ArcheiaHarmonias: [
     [100, 100],
-    [100, 70],
+    [100, 40],
+    [160, 40],
   ],
 };
 
@@ -88,12 +90,30 @@ const along = (arena: Arena, p: Point) => {
     if (far < best.far) best = { far, at: passed + manhattan(from, nearest) };
     passed += manhattan(from, to);
   });
-  const isPastEnd = passed < HALF && best.at === passed;
-  return isPastEnd ? { far: 0, at: passed + best.far } : best;
+  return best;
+};
+
+/** Where a percent is on the map. */
+export const pointAt = (arena: Arena, percent: number): Point => {
+  const corners = TRACKS[arena].map(([x, y]) => ({ x, y }));
+  let left = (Math.abs(percent) * HALF) / 100;
+  let at = corners[0] ?? { x: 0, y: 0 };
+  corners.slice(1).forEach((to, i) => {
+    const from = corners[i] ?? to;
+    const length = manhattan(from, to);
+    const gone = Math.min(left, length);
+    if (left > 0)
+      at = {
+        x: from.x + ((to.x - from.x) * gone) / length,
+        y: from.y + ((to.y - from.y) * gone) / length,
+      };
+    left -= gone;
+  });
+  return percent < 0 ? otherHalf(arena, at) : at;
 };
 
 /** Positive if Astra is ahead. */
-const crystalPercent = (arena: Arena, p: Point) => {
+export const crystalPercent = (arena: Arena, p: Point) => {
   const astra = along(arena, p);
   const umbra = along(arena, otherHalf(arena, p));
   const ahead = astra.far <= umbra.far;
@@ -103,7 +123,7 @@ const crystalPercent = (arena: Arena, p: Point) => {
 
 type ProgressPoint = { t: number; p: number };
 
-const crystalOf = (replay: Replay) =>
+export const crystalOf = (replay: Replay) =>
   replay.actors.find((a) => a.kind === 'crystal')?.pos ?? [];
 
 /** Without OverlayPlugin the log has the crystal only every few seconds. */
@@ -123,11 +143,11 @@ export const crystalProgress = (arena: Arena, replay: Replay) => {
 
 /** Center to center, in yalms. Closest to the results screens. */
 const REACH = 5;
-const UNCHAINED_MS = 20_000;
-const STEP_MS = 250;
+export const UNCHAINED_MS = 20_000;
+export const STEP_MS = 250;
 
 /** Goes through rows of `size` numbers that start with their time. */
-const rowReader = (flat: number[], size: number) => {
+export const rowReader = (flat: number[], size: number) => {
   let i = 0;
   return (t: number, column: number) => {
     while ((flat[i + size] ?? Infinity) <= t) i += size;
@@ -173,7 +193,7 @@ export const timeOnCrystal = (replay: Replay) => {
   );
 };
 
-const CHECKPOINT = 50;
+export const CHECKPOINT = 50;
 const AT_CHECKPOINT = 0.06;
 /**
  * Percent of the checkpoint a second, by how many more players a team has on

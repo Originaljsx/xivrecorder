@@ -4,8 +4,9 @@
  */
 import { ActionTracker, type KeyAction, type MitigationStat } from './actions';
 import { ArenaTracker, type ArenaLog } from './arena';
+import { fillCrystal } from './crystalWay';
 import { arenaOf, matchTypeOf, type Arena, type MatchType } from './data';
-import { DeathTracker, type Death } from './deaths';
+import { DEATH_LINE_MS, DeathTracker, type Death } from './deaths';
 import { HealTracker, type HealingStat } from './healing';
 import { splitLine, type LogLine } from './line';
 import { ReplayBuilder } from './replay';
@@ -117,7 +118,8 @@ class Visit {
   add(f: LogLine, t: number): LogMatch | undefined {
     if (this.end !== undefined) {
       if (t > this.end + LATE_MS) return this.finish();
-      if (f[0] === '25') this.trackers?.late(f, t);
+      if (f[0] === '25') this.trackers?.late(f, t, this.end);
+      if (f[0] === '37') this.trackers?.landedLate(f);
       return undefined;
     }
     if (f[0] === '02') this.localPlayer = f[2];
@@ -182,6 +184,8 @@ class Visit {
     if (!this.trackers || this.start === undefined || end === undefined)
       return undefined;
     const teamOf = this.teams();
+    const { replay, hasCrystal, ...results } = this.trackers.results(end);
+    const isAstra = (id: string) => teamOf(id) === 'Astra';
     return {
       ...this.place,
       type: this.type,
@@ -197,7 +201,11 @@ class Visit {
         worldId,
         team: teamOf(id),
       })),
-      ...this.trackers.results(end),
+      ...results,
+      replay:
+        replay && !hasCrystal
+          ? fillCrystal(this.place.arena, replay, isAstra)
+          : replay,
     };
   }
 }
@@ -226,7 +234,21 @@ const createTrackers = (start: number) => {
     replay,
   ];
 
+  /**
+   * The line of a knockout can come after the end. It only counts if they were
+   * out by then.
+   */
+  const late = (f: LogLine, t: number, end: number) => {
+    if (!deaths.waiting.has(f[2]) && t - DEATH_LINE_MS > end) return;
+    totals.late(f, t);
+    deaths.add(f, t);
+  };
+
   const results = (end: number) => {
+    // Right before the end, the log doesn't always have a line for it.
+    for (const [player, t] of [...deaths.waiting])
+      if (end - t < LATE_MS)
+        late(splitLine(`25||${player}`), t + DEATH_LINE_MS, end);
     const by = {
       shields: shields.result(),
       mitigated: actions.mitigated(),
@@ -264,15 +286,13 @@ const createTrackers = (start: number) => {
       keyActions: actions.keyActions(),
       arenaLog: arena.result(built),
       replay: built,
+      hasCrystal: replay.hasCrystal,
     };
   };
   return {
     add: (f: LogLine, t: number) => trackers.forEach((x) => x.add(f, t)),
-    /** A knockout after the end. */
-    late: (f: LogLine, t: number) => {
-      totals.late(f, t);
-      deaths.add(f, t);
-    },
+    late,
+    landedLate: (f: LogLine) => totals.landedLate(f),
     results,
   };
 };

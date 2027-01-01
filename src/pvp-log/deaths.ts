@@ -6,7 +6,9 @@ const GUARD = '717E';
 const GUARD_RECAST_MS = 30_000;
 /** Of the last reading before the knockout. */
 const MP_AGE_MS = 20_000;
-/** HP can hit 0 this long before the death line. */
+/** The death line comes this long after HP hits 0. */
+export const DEATH_LINE_MS = 2000;
+/** And at most this long. */
 const DEATH_DELAY_MS = 6000;
 
 export type Death = {
@@ -31,6 +33,9 @@ export class DeathTracker {
 
   private zeroAt = new Map<string, number>();
 
+  /** Until they're back. */
+  private down = new Set<string>();
+
   private guardAt = new Map<string, number>();
 
   constructor(
@@ -40,13 +45,21 @@ export class DeathTracker {
 
   private sample(id: string, [hp, maxHp, mp]: string[], t: number) {
     if (!isPlayer(id) || !hp || !Number(maxHp)) return;
-    if (hp === '0') this.zeroAt.set(id, t);
-    else this.alive.set(id, { t, mp: Number(mp) });
+    if (hp === '0') {
+      if (!this.zeroAt.has(id) && !this.down.has(id)) this.zeroAt.set(id, t);
+      return;
+    }
+    this.alive.set(id, { t, mp: Number(mp) });
+    this.zeroAt.delete(id);
+    this.down.delete(id);
   }
 
   private died(player: string, t: number) {
     const zero = this.zeroAt.get(player);
-    const moment = zero !== undefined && t - zero < DEATH_DELAY_MS ? zero : t;
+    const moment =
+      zero !== undefined && t - zero < DEATH_DELAY_MS
+        ? zero
+        : t - DEATH_LINE_MS;
     const last = this.alive.get(player);
     const guard = moment - (this.guardAt.get(player) ?? -Infinity);
     const death: Death = { player, ...this.creditOf(player), t: moment };
@@ -59,12 +72,17 @@ export class DeathTracker {
     this.deaths.push(death);
     this.zeroAt.delete(player);
     this.alive.delete(player);
+    this.down.add(player);
   }
 
   add(f: LogLine, t: number) {
     switch (f[0]) {
       case '39':
         this.sample(f[2], f.slice(4), t);
+        break;
+      case '37':
+      case '38':
+        this.sample(f[2], f.slice(5), t);
         break;
       case '21':
       case '22':
@@ -78,6 +96,11 @@ export class DeathTracker {
         break;
       default:
     }
+  }
+
+  /** Whose HP hit 0 without a death line so far, and when. */
+  get waiting(): ReadonlyMap<string, number> {
+    return this.zeroAt;
   }
 
   result() {

@@ -110,6 +110,12 @@ export class TotalsTracker extends MatchTracker {
 
   private credits = new Map<string, Credit>();
 
+  /** Who used it, by the number the log gives each action. */
+  private usedBy = new Map<string, string>();
+
+  /** Whose hit took them to 0 HP. Nobody if it was something else. */
+  private finisher = new Map<string, string | undefined>();
+
   /** The status they reflect damage with. A job only has one. */
   private reflects = new Map<string, number>();
 
@@ -119,6 +125,8 @@ export class TotalsTracker extends MatchTracker {
     this.dots.clear();
     this.landing.clear();
     this.reflects.clear();
+    this.usedBy.clear();
+    this.finisher.clear();
   }
 
   protected begin() {
@@ -273,7 +281,11 @@ export class TotalsTracker extends MatchTracker {
     this.landing.died(f[2], t);
     const { scores, hurtBy } = this.of(f[2]);
     // The log has no killer when it was damage over time.
-    const killer = this.playerOf(f[4]) ?? [...hurtBy.keys()].at(-1);
+    const killer =
+      this.playerOf(f[4]) ??
+      this.finisher.get(f[2]) ??
+      [...hurtBy.keys()].at(-1);
+    this.finisher.delete(f[2]);
     scores.deaths += 1;
     this.credits.set(f[2], {
       killer: killer === f[2] ? undefined : killer,
@@ -287,6 +299,16 @@ export class TotalsTracker extends MatchTracker {
       if (hasHurt || this.helped(killer, f[2], id, ko)) theirs.assists += 1;
     }
     hurtBy.clear();
+  }
+
+  /** Their HP now, and the hit it's from. */
+  private sample(id: string, hp: string, sequence?: string) {
+    if (!hp) return;
+    if (hp !== '0') this.finisher.delete(id);
+    else if (!this.finisher.has(id)) {
+      const by = this.playerOf(this.usedBy.get(sequence ?? ''));
+      this.finisher.set(id, by === id ? undefined : by);
+    }
   }
 
   private helped(
@@ -324,18 +346,29 @@ export class TotalsTracker extends MatchTracker {
   protected line(f: LogLine, t: number) {
     if (f[0] === '03') this.joined(f);
     else if (f[0] === '21' || f[0] === '22') {
+      this.usedBy.set(f[44], f[2]);
       this.dots.hit(f, t);
       this.action(f, t);
     } else if (f[0] === '24') this.tick(f, t);
     else if (f[0] === '25') this.died(f, t);
     else if (f[0] === '26') this.gained(f, t);
     else if (f[0] === '30') this.dots.lost(f, t);
-    else if (f[0] === '37') this.landing.landed(f);
+    else if (f[0] === '38') this.sample(f[2], f[5]);
+    else if (f[0] === '39') this.sample(f[2], f[4]);
+    else if (f[0] === '37') {
+      this.landing.landed(f);
+      this.sample(f[2], f[5], f[4]);
+    }
   }
 
   /** Hit before the match ended, but the log has the knockout after it. */
   late(f: LogLine, t: number) {
     this.died(f, t);
+  }
+
+  /** The match was over when it landed, so it doesn't count. */
+  landedLate(f: LogLine) {
+    this.landing.missed(f);
   }
 
   result() {

@@ -117,6 +117,9 @@ export class ReplayBuilder {
 
   private hasPlaces = false;
 
+  /** Set by OverlayPlugin's lines, which have the crystal all the time. */
+  hasCrystal = false;
+
   /** AoEs are logged as one line per target. Merge them. */
   private actions = new Map<string, Extract<ReplayEvent, { k: 'a' }>>();
 
@@ -215,6 +218,7 @@ export class ReplayBuilder {
     const l = this.get(f[3], fields.Name);
     if (!l) return;
     const { actor } = l;
+    if (actor.kind === 'crystal') this.hasCrystal = true;
     actor.job ??= Number(fields.Job) || undefined;
     const { PosX, PosY, PosZ, Heading } = fields;
     if (PosX ?? PosY ?? PosZ ?? Heading) {
@@ -358,7 +362,9 @@ export class ReplayBuilder {
 
   private moved(f: LogLine, t: number) {
     const l = this.live.get(f[2]);
-    if (l) this.position(l, t, [f[6], f[7], f[8], f[3]]);
+    if (!l) return;
+    if (l.actor.kind === 'crystal') this.hasCrystal = true;
+    this.position(l, t, [f[6], f[7], f[8], f[3]]);
   }
 
   private updated(f: LogLine, t: number) {

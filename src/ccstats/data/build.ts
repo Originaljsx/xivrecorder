@@ -106,15 +106,58 @@ const teamOf = (all: MatchPlayer[], team: TeamName, progress: number) => {
   };
 };
 
+/** Without overtime a match is this long, give or take. */
+const TIME_MS = 300_500;
+/** Progress closer than this is a guess, in percent. */
+const DRAW = 0.15;
+/** How far the crystal can be from a team's best when it just got there. */
+const AT_BEST = 2;
+const CHECKPOINT = 50;
+const AT_CHECKPOINT = 0.3;
+const WELL_PAST = 3;
+/** How far progress can be off, with and without OverlayPlugin. */
+const OFF = { tracked: 0.6, workedOut: 5 };
+
+/**
+ * In overtime the team behind wins by passing the other one, and the match
+ * ends right there. Progress is then too close to compare.
+ */
+const passedIn = (points: { t: number; p: number }[], off: number) => {
+  const last = points.at(-1)?.p ?? 0;
+  const side = Math.sign(last);
+  const best = (sign: number) =>
+    points.reduce((most, { p }) => Math.max(most, p * sign), 0);
+  const isAtBest = Math.abs(last) >= best(side) - AT_BEST;
+  if (!side || !isAtBest || best(-side) - best(side) > off) return undefined;
+  // It's still at the checkpoint the other team is well past.
+  const isHeld = Math.abs(best(side) - CHECKPOINT) < AT_CHECKPOINT;
+  if (isHeld && best(-side) > CHECKPOINT + WELL_PAST) return undefined;
+  return side > 0 ? 'Astra' : 'Umbra';
+};
+
+const winnerOf = (
+  points: { t: number; p: number }[],
+  { replay, start, end }: LogMatch,
+): Match['winner'] => {
+  const { crystalKnown, t0 = 0 } = replay ?? {};
+  const off = crystalKnown ? OFF.workedOut : OFF.tracked;
+  const passed = end - start > TIME_MS ? passedIn(points, off) : undefined;
+  if (passed) return passed;
+  const times = crystalKnown && new Set(crystalKnown.map((t) => t + t0));
+  const known = times ? points.filter(({ t }) => times.has(t)) : points;
+  const [astra, umbra] = [1, -1].map((sign) =>
+    known.reduce((best, { p }) => Math.max(best, p * sign), 0),
+  );
+  const lead = (astra ?? 0) - (umbra ?? 0);
+  if (Math.abs(lead) < DRAW) return 'Unknown';
+  return lead > 0 ? 'Astra' : 'Umbra';
+};
+
 /** Close to what the results screen says, but not the same. */
-const fromLog = ({
-  arena,
-  replay,
-  players: all,
-  stats,
-  start,
-  end,
-}: LogMatch): Partial<Match> & Pick<Match, 'teams' | 'winner'> => {
+const fromLog = (
+  log: LogMatch,
+): Partial<Match> & Pick<Match, 'teams' | 'winner'> => {
+  const { arena, replay, players: all, stats, start, end } = log;
   const isTracked = replay !== null && isCrystalTracked(replay);
   const points = isTracked
     ? crystalProgress(arena, replay).filter(({ t }) => t <= end)
@@ -135,11 +178,10 @@ const fromLog = ({
       ...(time !== undefined && { timeOnCrystal: time }),
     };
   });
-  const leader = astra > umbra ? 'Astra' : 'Umbra';
   return {
     estimated: true,
     duration: Math.round((end - start) / 1000),
-    winner: Math.abs(astra - umbra) < 0.15 ? 'Unknown' : leader,
+    winner: winnerOf(points, log),
     teams: {
       Astra: teamOf(players, 'Astra', astra),
       Umbra: teamOf(players, 'Umbra', umbra),
@@ -147,8 +189,11 @@ const fromLog = ({
   };
 };
 
-/** Going up reads the logs again, for matches with estimated scores. */
-export const READER_VERSION = 4;
+/**
+ * Going up reads the logs again. Scores from the results screen stay, and their
+ * matches only get the new replay and details.
+ */
+export const READER_VERSION = 5;
 
 export const buildMatch = (log: LogMatch, results?: GameResults): Match => {
   const local = log.players.find((p) => p.id === log.localPlayer);
@@ -161,7 +206,7 @@ export const buildMatch = (log: LogMatch, results?: GameResults): Match => {
     territoryId: log.territory,
     readBy: READER_VERSION,
     matchType: log.type ?? (log.custom ? 'Custom' : 'Unknown'),
-    isOvertime: log.end - log.start > 300_500,
+    isOvertime: log.end - log.start > TIME_MS,
     ...(local && {
       localPlayer: `${local.name} ${WORLDS[local.worldId] ?? ''}`,
       localTeam: local.team,
@@ -184,14 +229,17 @@ export type Details = {
 };
 
 /** Gzipped JSON. */
-export const packDetails = async (log: LogMatch) => {
-  const { players, stats, deaths, keyActions, replay } = log;
-  const details: Details = {
-    timeline: buildTimeline(log),
-    log: { players, stats, deaths, keyActions },
-    replay,
-  };
+export const pack = (details: Details) => {
   const json = new Blob([JSON.stringify(details)]).stream();
   const packed = json.pipeThrough(new CompressionStream('gzip'));
   return new Response(packed).arrayBuffer();
+};
+
+export const packDetails = (log: LogMatch) => {
+  const { players, stats, deaths, keyActions, replay } = log;
+  return pack({
+    timeline: buildTimeline(log),
+    log: { players, stats, deaths, keyActions },
+    replay,
+  });
 };

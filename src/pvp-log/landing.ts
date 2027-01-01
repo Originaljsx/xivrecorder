@@ -32,6 +32,12 @@ export class LandingTracker {
     this.waiting = this.waiting.filter((w) => w.key !== key);
   }
 
+  missed(f: LogLine) {
+    const key = keyOf(f[4], f[2]);
+    this.waiting.filter((w) => w.key === key).forEach((w) => w.undo());
+    this.landed(f);
+  }
+
   died(id: string, t: number) {
     this.waiting = this.waiting.filter((w) => {
       if (w.src !== id || t - w.t > this.delay) return true;

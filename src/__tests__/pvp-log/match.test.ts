@@ -61,11 +61,26 @@ test('skips other places and matches without an end', () => {
   expect(read([...MATCH.slice(0, -1), ...MATCH])).toHaveLength(1);
 });
 
-test('counts a knockout the log only has after the end', () => {
+test('counts a knockout right before the end, whenever the log has it', () => {
   const ko = (s: number) => `25|${ts(s)}|${C}|Player 3|${A}|Player 1|hash`;
-  const [match] = read([...MATCH, ko(331), ko(340)]);
-  expect(match!.deaths).toEqual([{ player: C, killer: A, t: match!.end }]);
-  expect(match!.stats[A]?.scores?.kills).toBe(1);
+  const empty = (s: number) =>
+    `37|${ts(s)}|${C}|Player 3||0|60000|5000|10000|0||86|30|0|0|hash`;
+  const [late] = read([...MATCH, ko(331), ko(340)]);
+  const t = late!.end - 1000;
+  expect(late!.deaths).toEqual([{ player: C, killer: A, t }]);
+  expect(late!.stats[A]?.scores?.kills).toBe(1);
+
+  const start = MATCH.slice(0, -1);
+  const end = MATCH.slice(-1);
+  // No line at all.
+  const [missing] = read([...start, empty(329), ...end]);
+  expect(missing!.deaths).toMatchObject([{ player: C, t }]);
+  // Already out, and only counted once.
+  const [once] = read([...start, empty(326), ko(328), empty(329), ...end]);
+  expect(once!.deaths).toHaveLength(1);
+  // After the match was over.
+  const [over] = read([...MATCH, ko(333)]);
+  expect(over!.deaths).toEqual([]);
 });
 
 test('tells casual and custom matches apart', () => {

@@ -131,6 +131,36 @@ describe('TotalsTracker', () => {
     expect(of(B)).toMatchObject({ kills: 0, assists: 1 });
   });
 
+  it('gives the KO to the hit that took them to 0 HP', () => {
+    const withSequence = (f: string[], sequence: string) => {
+      f[44] = sequence;
+      return f;
+    };
+    const of = scores(
+      [1, withSequence(hit(A, FOE, 100), '0000A02F')],
+      [1.1, withSequence(hit(B, FOE, 100), '0000A030')],
+      [1.2, ['37', 'ts', FOE, '', '0000A02F', '0', '60000']],
+      [1.3, ['37', 'ts', FOE, '', '0000A030', '0', '60000']],
+      [3, ko(FOE)],
+    );
+    expect(of(A)).toMatchObject({ kills: 1, assists: 0 });
+    expect(of(B)).toMatchObject({ kills: 0, assists: 1 });
+  });
+
+  it('leaves out hits that land after the end', () => {
+    const t = new TotalsTracker(S);
+    const late = hit(A, FOE, 100);
+    late[44] = '0000A02F';
+    [splitLine('33|ts|8003|40000001'), late].forEach((f) =>
+      t.add(splitLine([...f].join('|')), S),
+    );
+    t.landedLate(splitLine(`37|ts|${FOE}||0000A02F|500|60000`));
+    const { [A]: attacker, [FOE]: foe } = t.result();
+    expect([attacker.scores.damageDealt, foe.scores.damageTaken]).toEqual([
+      0, 0,
+    ]);
+  });
+
   it('gives an assist for a status on the one with the KO', () => {
     const of = scores(
       [1, hit(B, FOE, 100)],

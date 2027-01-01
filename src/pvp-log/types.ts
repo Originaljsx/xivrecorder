@@ -69,5 +69,7 @@ export type Replay = {
   start?: number;
   end?: number;
   actors: ReplayActor[];
+  /** When the log has the crystal, if the way in between is worked out. */
+  crystalKnown?: number[];
   events: ReplayEvent[];
 };
