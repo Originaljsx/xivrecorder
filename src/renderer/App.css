@@ -302,3 +302,18 @@ div#root {
   background-color: #555; /* thumb color */
   border-radius: 5px;
 }
+
+/* A full limit gauge. The gold and glow of the game's (ui/uld/LimitBreak.uld). */
+.full-gauge {
+  height: 3px;
+  margin-bottom: -1px;
+  background: linear-gradient(
+    90deg,
+    #ff7f0d,
+    #ffd112 25%,
+    #ffff18 40% 60%,
+    #ffd112 75%,
+    #ff7f0d
+  );
+  box-shadow: 0 0 5px 1px #ffa51ecc;
+}

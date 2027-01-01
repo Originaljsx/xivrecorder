@@ -4,11 +4,11 @@ import { Hover, JobIcon } from '../stats/imgui';
 import { CC, withAlpha } from '../stats/match';
 import {
   DAMAGE,
+  LIMIT_GAUGE,
   MP,
   SELECT,
   SHIELD,
   gaugeOf,
-  limitGaugeColor,
   shortNumber,
 } from './draw';
 import {
@@ -37,7 +37,7 @@ const Bar = ({
   height?: number;
   shield?: number;
 }) => (
-  <div className="relative bg-black/60" style={{ height }}>
+  <div className="relative z-[1] bg-black/60" style={{ height }}>
     <div
       className="h-full"
       style={{ width: percent(value), background: color }}
@@ -205,9 +205,12 @@ const Player = ({
           shield={isAlive ? state.shield / 100 : 0}
         />
         <Bar value={hasLeft ? 0 : state.mp / 10000} color={MP} />
-        {gauge !== undefined && (
-          <Bar value={gauge} color={limitGaugeColor(gauge)} />
-        )}
+        {gauge !== undefined &&
+          (gauge >= 1 ? (
+            <div className="full-gauge" />
+          ) : (
+            <Bar value={gauge} color={LIMIT_GAUGE} />
+          ))}
       </div>
     </div>
   );

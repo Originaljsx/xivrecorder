@@ -40,9 +40,10 @@ export const SELECT = '#ffff66';
 export const CRYSTAL = '#7fe9ff';
 export const SHIELD = '#ffe97f';
 export const MP = '#22d3c5';
-/** Brighter when full. */
-export const limitGaugeColor = (gauge: number) =>
-  gauge >= 1 ? '#ffe34f' : '#dc8c1e';
+export const LIMIT_GAUGE = '#dc8c1e';
+/** A full gauge, in the gold of the game's (ui/uld/LimitBreak.uld). */
+const FULL_GAUGE = ['#ff7f0d', '#ffd112', '#ffff18', '#ffd112', '#ff7f0d'];
+const GAUGE_GLOW = '#ffa51e';
 
 export const shortNumber = (n: number) =>
   n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n);
@@ -84,6 +85,27 @@ export const drawText = (
 /** `size` is the height of the HP bar. */
 type Bars = { x: number; bottom: number; width: number; size: number };
 
+/** With a glow around it. */
+const drawFullGauge = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) => {
+  const fill = ctx.createLinearGradient(x, 0, x + width, 0);
+  FULL_GAUGE.forEach((color, i) =>
+    fill.addColorStop(i / (FULL_GAUGE.length - 1), color),
+  );
+  ctx.save();
+  ctx.fillStyle = fill;
+  ctx.shadowColor = GAUGE_GLOW;
+  // Shadows ignore the canvas' scale.
+  ctx.shadowBlur = height * 1.7 * ctx.getTransform().a;
+  ctx.fillRect(x, y, width, height);
+  ctx.restore();
+};
+
 /** Returns the top. Knocked out players keep their limit gauge. */
 export const drawBars = (
   ctx: CanvasRenderingContext2D,
@@ -102,7 +124,7 @@ export const drawBars = (
       : []),
     ...(gauge === undefined
       ? []
-      : [{ value: gauge, color: limitGaugeColor(gauge), height: 0.4 }]),
+      : [{ value: gauge, color: LIMIT_GAUGE, height: 0.4 }]),
   ];
   const gap = size / 8;
   const height = rows.reduce((sum, r) => sum + r.height * size + gap, gap);
@@ -110,8 +132,14 @@ export const drawBars = (
   const y = bottom - height;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
   ctx.fillRect(x - gap, y, width + 2 * gap, height);
+  const isFull = gauge !== undefined && gauge >= 1;
+  // First, so that its glow is behind the others. Thicker than the rest.
+  if (isFull) {
+    const tall = size * 0.65;
+    drawFullGauge(ctx, x, bottom - gap / 2 - tall, width, tall);
+  }
   let top = y + gap;
-  rows.forEach((bar) => {
+  (isFull ? rows.slice(0, -1) : rows).forEach((bar) => {
     ctx.fillStyle = bar.color;
     ctx.fillRect(x, top, width * Math.min(1, bar.value), bar.height * size);
     top += bar.height * size + gap;
