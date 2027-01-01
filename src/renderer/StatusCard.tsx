@@ -166,7 +166,16 @@ const Errors = () => {
   const { errorReports } = useApp();
   if (errorReports.length === 0) return null;
   return (
-    <HoverCard trigger={<ShieldAlert size={20} className="text-destructive" />}>
+    <HoverCard
+      trigger={
+        <div className="flex flex-col items-center text-destructive">
+          <ShieldAlert size={20} />
+          <span className="text-[10px] leading-none">
+            {errorReports.length}
+          </span>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-y-2">
         <p className="text-xs text-popover-foreground/75">
           {t('CrashHappenedText')}

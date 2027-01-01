@@ -1,13 +1,15 @@
 import { t } from 'localisation/translations';
-import { Wand } from 'lucide-react';
+import { Check, Wand } from 'lucide-react';
 import { obsResolutions } from 'main/constants';
 import { ENCODERS, isHighRes, type EncoderName } from 'main/obsEnums';
+import { alignResolution } from 'main/resolution';
 import { SceneItem } from 'main/types';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import AudioSettings from './AudioSettings';
 import { Field, PathSetting, SwitchSetting } from './components/Settings';
 import {
   Button,
+  Input,
   ScrollArea,
   Select,
   Slider,
@@ -20,6 +22,7 @@ import {
   Tooltip,
 } from './components/ui';
 import { api, useEvent } from './ipc';
+import PerformancePanel from './PerformancePanel';
 import ScenePreview from './ScenePreview';
 import { BusyBanner, useBusy } from './SettingsPage';
 import { saveSettings, useSettings } from './store';
@@ -103,6 +106,107 @@ const encoderOption = (value: EncoderName) => ({
   label: `${ENCODER_NAMES[value]} (${t(value === OBS_X264 ? 'Software' : 'Hardware')})`,
 });
 
+/** Cards can't encode H.264 or H.265 at 4000 pixels and more. */
+const canEncode = (encoder: string, resolution: string) =>
+  !isHighRes(resolution) || encoder === OBS_X264 || encoder.includes('av1');
+
+/** Applied by hand, since OBS restarts for it. */
+const CustomResolution = ({
+  resolution,
+  onApply,
+}: {
+  resolution: string;
+  onApply: (resolution: string) => void;
+}) => {
+  const [size, setSize] = useState(resolution);
+  const [width = '', height = ''] = size.split('x');
+  const aligned = alignResolution(size);
+  const apply = (event: FormEvent) => {
+    event.preventDefault();
+    if (!aligned) return;
+    setSize(aligned);
+    onApply(aligned);
+  };
+  const side = (label: string, value: string, change: (v: string) => void) => (
+    <Input
+      className="w-[68px] text-center"
+      aria-label={label}
+      aria-invalid={!aligned}
+      inputMode="numeric"
+      maxLength={4}
+      value={value}
+      onChange={(e) => change(e.target.value.replace(/\D/g, ''))}
+    />
+  );
+  return (
+    <form className="flex flex-col mt-7" onSubmit={apply}>
+      <div className="flex h-10 items-center gap-x-2 text-foreground-lighter">
+        {side(t('ResolutionWidth'), width, (w) => setSize(`${w}x${height}`))}×
+        {side(t('ResolutionHeight'), height, (h) => setSize(`${width}x${h}`))}
+        {size !== resolution && (
+          <Tooltip content={t('Apply')}>
+            <Button
+              type="submit"
+              size="icon"
+              disabled={!aligned}
+              aria-label={t('Apply')}
+            >
+              <Check size={18} />
+            </Button>
+          </Tooltip>
+        )}
+      </div>
+      {!aligned && (
+        <span role="alert" className="mt-2 text-error text-sm">
+          {t('CustomResolutionRange')}
+        </span>
+      )}
+    </form>
+  );
+};
+
+const CUSTOM = 'custom';
+
+const ResolutionSettings = ({ onMenu }: MenuProps) => {
+  const { obsOutputResolution, obsRecEncoder } = useSettings();
+  const [custom, setCustom] = useState(
+    !obsResolutions.includes(obsOutputResolution),
+  );
+  const save = (resolution: string) =>
+    saveSettings({
+      obsOutputResolution: resolution,
+      obsRecEncoder: canEncode(obsRecEncoder, resolution)
+        ? obsRecEncoder
+        : OBS_X264,
+    });
+  return (
+    <div className="flex items-start w-full gap-x-4">
+      <Field
+        className="flex flex-col w-1/4 min-w-40 max-w-60"
+        label={t('CanvasResolutionLabel')}
+        info={t('ObsOutputResolutionDescription')}
+      >
+        <Select
+          value={custom ? CUSTOM : obsOutputResolution}
+          options={[
+            { value: CUSTOM, label: t('CustomResolution') },
+            ...obsResolutions.map((r) => ({ value: r, label: r })),
+          ]}
+          placeholder={t('SelectResolution')}
+          onOpenChange={onMenu}
+          onChange={(resolution) => {
+            setCustom(resolution === CUSTOM);
+            if (resolution !== CUSTOM) save(resolution);
+          }}
+        />
+      </Field>
+      {custom && (
+        <CustomResolution resolution={obsOutputResolution} onApply={save} />
+      )}
+    </div>
+  );
+};
+
 const VideoSettings = ({ onMenu }: MenuProps) => {
   const {
     obsFPS,
@@ -119,11 +223,8 @@ const VideoSettings = ({ onMenu }: MenuProps) => {
     void api.getHardwareAcceleration().then(setAccelerated);
   }, []);
 
-  // Cards can't encode H.264 or H.265 at 4000 pixels and more.
   const encoders = Object.values(ENCODERS).filter(
-    (e) =>
-      available.includes(e) &&
-      (!isHighRes(obsOutputResolution) || e === OBS_X264 || e.includes('av1')),
+    (e) => available.includes(e) && canEncode(e, obsOutputResolution),
   );
   const needsAcceleration = /av1|h265|hevc/.test(obsRecEncoder);
 
@@ -146,26 +247,6 @@ const VideoSettings = ({ onMenu }: MenuProps) => {
                 label: fps,
               }))}
               onChange={(fps) => saveSettings({ obsFPS: Number(fps) })}
-            />
-          </Field>
-          <Field
-            className="flex flex-col w-1/4 min-w-40 max-w-60"
-            label={t('CanvasResolutionLabel')}
-            info={t('ObsOutputResolutionDescription')}
-          >
-            <Select
-              value={obsOutputResolution}
-              options={obsResolutions.map((r) => ({ value: r, label: r }))}
-              placeholder={t('SelectResolution')}
-              onOpenChange={onMenu}
-              onChange={(resolution) =>
-                saveSettings({
-                  obsOutputResolution: resolution,
-                  obsRecEncoder: isHighRes(resolution)
-                    ? OBS_X264
-                    : obsRecEncoder,
-                })
-              }
             />
           </Field>
           <Field
@@ -212,6 +293,7 @@ const VideoSettings = ({ onMenu }: MenuProps) => {
           </Field>
         </div>
       )}
+      {!busy && <ResolutionSettings onMenu={onMenu} />}
       {needsAcceleration && !(accelerated && hardwareAcceleration) && (
         <span className="text-error text-sm w-full">
           {t('CodecNeedsHardwareRendering')}
@@ -345,6 +427,7 @@ const SceneEditor = () => {
     ['video', t('VideoHeading'), <VideoSettings onMenu={setMenuOpen} />],
     ['audio', t('AudioHeading'), <AudioSettings onMenu={setMenuOpen} />],
     ['overlay', t('OverlayHeading'), <OverlaySettings />],
+    ['performance', t('PerformanceHeading'), <PerformancePanel />],
   ] as const;
   return (
     <div className="flex flex-col w-full h-full rounded-bl-[6px] bg-background-higher pt-[32px]">

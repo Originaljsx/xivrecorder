@@ -36,15 +36,17 @@ export const readMetadata = async (video: string): Promise<Metadata> =>
 export const writeMetadata = (video: string, metadata: Metadata) =>
   fs.promises.writeFile(metadataPath(video), JSON.stringify(metadata, null, 2));
 
-/** Does nothing if the metadata can't be read. */
+/** False if the metadata can't be read or written. */
 export const updateMetadata = async (
   video: string,
   changes: Partial<Metadata>,
 ) => {
   try {
     await writeMetadata(video, { ...(await readMetadata(video)), ...changes });
+    return true;
   } catch (error) {
     console.error('[Files] Could not change metadata of', video, error);
+    return false;
   }
 };
 

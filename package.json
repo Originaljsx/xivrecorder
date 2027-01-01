@@ -19,7 +19,7 @@
   },
   "main": "./dev/main/main.js",
   "scripts": {
-    "postinstall": "electron-builder install-app-deps",
+    "postinstall": "install-electron && electron-builder install-app-deps",
     "start": "webpack --mode development --config-name main && concurrently -k \"webpack --watch --mode development --config-name main\" \"webpack serve --mode development --config-name renderer\" \"electronmon .\"",
     "build": "webpack --mode production",
     "package": "npm run build && electron-builder build --publish never",
@@ -129,7 +129,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "^4.0.1",
+    "@electron/rebuild": "^4.2.1",
     "@excalidraw/excalidraw": "^0.18.0",
     "@testing-library/react": "^14.0.0",
     "@types/fluent-ffmpeg": "^2.1.27",
@@ -143,8 +143,8 @@
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.2",
     "css-minimizer-webpack-plugin": "^7.0.2",
-    "electron": "^38.1.2",
-    "electron-builder": "^26.0.12",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.1",
     "electronmon": "^2.0.3",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

@@ -288,6 +288,24 @@ const translations: Translations = {
   StopManualRecordingTooltip: '수동 녹화 중지',
   RecordedAt: '녹화 시간',
   GitHubButtonLabel: 'GitHub의 XIV Recorder: 도움말, 버그 신고 및 릴리스',
+  CustomResolution: '사용자 지정 해상도',
+  CustomResolutionRange: '640x480부터 7680x4320까지의 해상도를 지원합니다.',
+  ResolutionWidth: '너비',
+  ResolutionHeight: '높이',
+  PerformanceHeading: '성능',
+  PerformanceFpsLabel: '목표 FPS',
+  PerformanceFpsDescription: '녹화 중인 프레임 속도와 설정한 FPS의 비교입니다.',
+  PerformanceRenderTimeLabel: '프레임당 렌더링 시간',
+  PerformanceRenderTimeDescription:
+    '각 프레임의 렌더링 시간과 사용 가능한 시간의 비교입니다.',
+  PerformanceMissedFramesLabel: '놓친 프레임',
+  PerformanceMissedFramesDescription:
+    'GPU 과부하로 아예 렌더링되지 못한 프레임입니다.',
+  PerformanceSkippedFramesLabel: '건너뛴 프레임',
+  PerformanceSkippedFramesDescription:
+    '렌더링은 되었지만 인코더 과부하로 영상에 저장되지 못한 프레임입니다.',
+  PerformanceInactive:
+    '녹화가 활성화되어 있을 때만 성능 통계를 확인할 수 있습니다.',
 };
 
 export default translations;

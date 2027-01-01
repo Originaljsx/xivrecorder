@@ -10,6 +10,7 @@ export const uIOhook = {
   start: jest.fn(),
   stop: jest.fn(),
   on: jest.fn(),
+  off: jest.fn(),
   once: jest.fn(),
   removeAllListeners: jest.fn(),
 };

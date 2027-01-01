@@ -47,6 +47,8 @@ const offerUpdate = () => {
   });
 };
 
+const DAY_MS = 24 * 60 * 60_000;
+
 const useMainEvents = () => {
   useEvent('settings', loadSettings);
   useEvent('status', (status) => setApp({ status }));
@@ -54,9 +56,16 @@ const useMainEvents = () => {
   useEvent('saving', (saving) => setApp({ saving }));
   useEvent('diskStatus', (diskStatus) => setApp({ diskStatus }));
   useEvent('videos', (videos) => setApp({ videos }));
-  useEvent('errorReport', (report) =>
-    setApp({ errorReports: [...getApp().errorReports, report] }),
-  );
+  useEvent('errorReport', (report) => {
+    setApp({ errorReports: [...getApp().errorReports, report] });
+    setTimeout(
+      () =>
+        setApp({
+          errorReports: getApp().errorReports.filter((r) => r !== report),
+        }),
+      DAY_MS,
+    );
+  });
   useEvent('updateAvailable', offerUpdate);
   useEvent('playAudio', playSound);
 };

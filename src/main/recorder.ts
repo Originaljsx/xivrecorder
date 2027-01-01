@@ -20,6 +20,14 @@ import { isGameRunning } from './game';
 import { hotkeyMatches } from './hotkeys';
 import { ENCODERS, isHighRes } from './obsEnums';
 import { getAssetPath, unpacked } from './paths';
+import {
+  getPerformance,
+  logPerformance,
+  measureRecording,
+  startMeasuring,
+  stopMeasuring,
+} from './performance';
+import { parseResolution } from './resolution';
 import { setState, state } from './status';
 import {
   AudioSourceType,
@@ -49,7 +57,10 @@ const onSignal = (signal: Signal) => {
     send('redrawPreview');
     send('initCropSliders');
   } else if (signal.id === 'start' || signal.id === 'deactivate') {
-    setState({ obsActive: signal.id === 'start' });
+    const active = signal.id === 'start';
+    if (active) startMeasuring();
+    else stopMeasuring();
+    setState({ obsActive: active });
     signals.emit(signal.id);
   }
 };
@@ -79,6 +90,7 @@ export const initObs = () => {
 };
 
 export const shutdownObs = () => {
+  stopMeasuring();
   if (initialized) noobs.Shutdown();
   initialized = false;
 };
@@ -113,6 +125,7 @@ export const startRecording = (offset: number) =>
   queued(() => {
     if (!state.obsActive) throw new Error('Buffer not started');
     noobs.StartRecording(Math.round(offset));
+    measureRecording(Math.round(offset));
     return Promise.resolve();
   });
 
@@ -121,6 +134,7 @@ export const stop = () =>
   queued(async () => {
     if (!state.obsActive) return null;
     const stopped = once(signals, 'deactivate');
+    logPerformance();
     noobs.StopRecording();
     try {
       await withTimeout(stopped, 60, 'Failed to stop');
@@ -196,7 +210,9 @@ export const cleanBuffer = async (dir: string) => {
 export const configureBase = async (dir: string, startup: boolean) => {
   if (state.obsActive) throw new Error('OBS must be offline to reconfigure');
   const { obsFPS, obsOutputResolution, obsQuality } = getSettings();
-  const [width = 0, height = 0] = obsOutputResolution.split('x').map(Number);
+  const size = parseResolution(obsOutputResolution);
+  if (!size) throw new Error(`Invalid resolution: ${obsOutputResolution}`);
+  const { width, height } = size;
   const canvas = noobs.GetPreviewInfo();
   noobs.ResetVideoContext(obsFPS, width, height);
   const resized =
@@ -464,12 +480,27 @@ const resetSourcePosition = (item: SceneItem) => {
 // Audio
 
 const setMicMuted = (muted: boolean) => {
-  if ((state.mic === 'muted') === muted) return;
+  if (state.mic === 'none' || (state.mic === 'muted') === muted) return;
   noobs.SetMuteAudioInputs(muted);
   setState({ mic: muted ? 'muted' : 'listening' });
 };
 
 let releaseTimer: NodeJS.Timeout | undefined;
+
+const hasLiveMic = () =>
+  audioSources.some((s) => s.type === AudioSourceType.INPUT && !s.muted);
+
+/** Muted right away with push to talk, not on the first press. */
+const resetMic = () => {
+  clearTimeout(releaseTimer);
+  if (!hasLiveMic()) {
+    setState({ mic: 'none' });
+    return;
+  }
+  const muted = getSetting('pushToTalk');
+  noobs.SetMuteAudioInputs(muted);
+  setState({ mic: muted ? 'muted' : 'listening' });
+};
 
 const onPress = (event: Parameters<typeof hotkeyMatches>[0]) => {
   if (!hotkeyMatches(event, 'pushToTalk')) return;
@@ -504,7 +535,7 @@ const setDevice = (name: string, src: AudioSource, device: string) =>
       : { device_id: device },
   );
 
-/** Undefined if it's not connected. */
+/** Undefined if none was chosen. */
 const findDevice = (name: string, src: AudioSource) => {
   if (src.type === AudioSourceType.PROCESS) return String(src.device ?? '');
   const devices = listOptions(name, 'device_id');
@@ -512,7 +543,9 @@ const findDevice = (name: string, src: AudioSource) => {
   const found =
     devices.find((d) => d.value === src.device) ??
     devices.find((d) => d.name === src.friendly);
-  return found?.value;
+  if (!found) console.warn('[Recorder] Audio device not connected', src);
+  // OBS keeps looking for it, e.g. for a virtual microphone that starts later.
+  return found?.value ?? (src.device ? String(src.device) : undefined);
 };
 
 const addAudioSource = (src: AudioSource): AudioSource | undefined => {
@@ -520,7 +553,6 @@ const addAudioSource = (src: AudioSource): AudioSource | undefined => {
   const id = noobs.CreateSource(src.id, src.type);
   const device = findDevice(id, src);
   if (device === undefined) {
-    console.warn('[Recorder] Audio device not found', src);
     // Otherwise its name stays taken.
     noobs.DeleteSource(id);
     return undefined;
@@ -563,12 +595,7 @@ export const configureAudio = () => {
   setSetting('audioSources', saved);
 
   if (settings.pushToTalk) listenForPushToTalk(true);
-  const live = audioSources.some(
-    (s) => s.type === AudioSourceType.INPUT && !s.muted,
-  );
-  // Muted right away, not on the first press.
-  if (live && settings.pushToTalk) setMicMuted(true);
-  else if (live) setState({ mic: 'listening' });
+  resetMic();
 };
 
 /** The source is gone if the game was closed in the meantime. */
@@ -583,6 +610,7 @@ const tryChange = (id: string, settings: ObsData) => {
 export const recorderApi = {
   getEncoders,
   getDefaultEncoder,
+  getPerformance,
   getDisplayInfo: () => noobs.GetPreviewInfo(),
   getSourcePosition,
   setSourcePosition,
@@ -611,12 +639,14 @@ export const recorderApi = {
     noobs.SetSourceAudioTracks(id, defaultAudioTrack);
     noobs.AddSourceToScene(id);
     audioSources.push({ id, type, volume: 1, tracks: defaultAudioTrack });
-    if (type === AudioSourceType.INPUT && state.mic === 'muted') {
-      noobs.SetMuteAudioInputs(true);
-    }
+    if (type === AudioSourceType.INPUT) resetMic();
     return id;
   },
-  deleteAudioSource: removeAudioSource,
+  deleteAudioSource: (id: string) => {
+    removeAudioSource(id);
+    // Others may be in use, so leave them as they are.
+    if (!hasLiveMic()) resetMic();
+  },
   getAudioSourceProperties: (id: string) => noobs.GetSourceProperties(id),
   setAudioSourceDevice: (id: string, device: string) =>
     tryChange(id, { device_id: device }),

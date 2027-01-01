@@ -293,4 +293,23 @@ export default {
   RecordedAt: 'Recorded at',
 
   GitHubButtonLabel: 'XIV Recorder on GitHub: help, bug reports and releases',
+  CustomResolution: 'Custom Resolution',
+  CustomResolutionRange: 'Supports resolutions from 640x480 to 7680x4320.',
+  ResolutionWidth: 'Width',
+  ResolutionHeight: 'Height',
+  PerformanceHeading: 'Performance',
+  PerformanceFpsLabel: 'FPS Target',
+  PerformanceFpsDescription:
+    'The frame rate being recorded, compared to your FPS setting.',
+  PerformanceRenderTimeLabel: 'Render Time Per Frame',
+  PerformanceRenderTimeDescription:
+    'How long each frame takes to render, compared to the time available.',
+  PerformanceMissedFramesLabel: 'Missed Frames',
+  PerformanceMissedFramesDescription:
+    'Frames that were never drawn because the GPU was overloaded.',
+  PerformanceSkippedFramesLabel: 'Skipped Frames',
+  PerformanceSkippedFramesDescription:
+    'Frames that were drawn, but not saved to the video because the encoder was overloaded.',
+  PerformanceInactive:
+    'Performance statistics are only available while recording is active.',
 };

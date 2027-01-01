@@ -14,6 +14,7 @@ const noobs = {
   SetSourcePos: jest.fn(),
   GetSourcePos: jest.fn().mockReturnValue({ x: 0, y: 0, width: 0, height: 0 }),
   SetSourceVolume: jest.fn(),
+  SetSourceAudioTracks: jest.fn(),
   SetForceMono: jest.fn(),
   SetAudioSuppression: jest.fn(),
   SetVolmeterEnabled: jest.fn(),
@@ -28,6 +29,15 @@ const noobs = {
   GetPreviewInfo: jest.fn().mockReturnValue({
     canvasWidth: 1920,
     canvasHeight: 1080,
+  }),
+  GetPerformanceStats: jest.fn().mockReturnValue({
+    activeFps: 60,
+    targetFps: 60,
+    averageFrameTimeMs: 1,
+    renderedFrames: 0,
+    laggedFrames: 0,
+    encodedFrames: 0,
+    skippedFrames: 0,
   }),
   StartBuffer: jest.fn(),
   StartRecording: jest.fn(),

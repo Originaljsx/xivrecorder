@@ -23,6 +23,7 @@ import {
 import { setState, state } from './status';
 import { send } from './window';
 import { refreshVideos } from './videos';
+import { setAsleep } from './window';
 
 const onGameChange = async (running: boolean) => {
   if (running) {
@@ -126,6 +127,7 @@ export const startup = async () => {
   powerMonitor.on('suspend', () => {
     if (!getSetting('recording')) return;
     console.info('[Main] Going to sleep');
+    setAsleep(true);
     setState({ activity: undefined, overrunning: false });
     stopGameWatch();
     void recorder.forceStop().catch(() => {});
@@ -133,6 +135,7 @@ export const startup = async () => {
   powerMonitor.on('resume', async () => {
     if (!getSetting('recording')) return;
     console.info('[Main] Waking up');
+    setAsleep(false);
     await recorder.forceStop(3).catch(() => {});
     startGameWatch(onGameChange);
   });
@@ -142,6 +145,10 @@ const queue = oneAtATime();
 
 const reconfigureBase = () =>
   queue(async () => {
+    // It could start OBS again in the middle of this.
+    stopGameWatch();
+    recorder.stopWindowSearch();
+    recorder.removeAudioSources();
     await recorder.forceStop(3).catch(() => {});
     await configureBase(false);
     await refreshVideos();

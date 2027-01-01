@@ -7,10 +7,10 @@
     "name": "Jacob"
   },
   "scripts": {
-    "postinstall": "node ../../node_modules/@electron/rebuild/lib/cli.js --force --module-dir . -v 38.1.2"
+    "postinstall": "node ../../node_modules/@electron/rebuild/lib/cli.js --force --module-dir . -v 45.8.3"
   },
   "dependencies": {
-    "noobs": "^0.0.209",
+    "noobs": "^0.0.210",
     "uiohook-napi": "^1.5.2"
   },
   "license": "GPL-2.0"

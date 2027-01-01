@@ -23,6 +23,26 @@ export type Hotkey = {
 
 export type FileInfo = { name: string; size: number; mtime: number };
 
+export type FrameCounts = {
+  rendered: number;
+  /** Not rendered in time, when the GPU is overloaded. */
+  missed: number;
+  encoded: number;
+  /** Not encoded in time, when the encoder is overloaded. */
+  skipped: number;
+};
+
+export type RecorderPerformance = {
+  fps: number;
+  targetFps: number;
+  /** Average time to render a frame. */
+  renderMs: number;
+  /** Since the recording started, or the buffer if there is none. */
+  frames: FrameCounts;
+  /** One per second, oldest first. */
+  history: { fps: number; renderMs: number; frames: FrameCounts }[];
+};
+
 /** Shown to the user, so problems don't go unnoticed. */
 export type ErrorReport = {
   date: Date;

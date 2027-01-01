@@ -75,13 +75,13 @@ export const PathSetting = ({
   ...field
 }: FieldProps & {
   setting: PathSetting;
-  choose?: () => Promise<string>;
+  choose?: (current: string) => Promise<string>;
   /** Shown while it's empty. */
   missing?: string;
 }) => {
   const path = useSettings()[setting];
   const change = async () => {
-    const chosen = await choose();
+    const chosen = await choose(path);
     if (chosen) saveSettings({ [setting]: chosen });
   };
   return (

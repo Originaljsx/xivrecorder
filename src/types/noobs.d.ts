@@ -27,6 +27,17 @@ declare module 'noobs' {
     previewHeight: number;
   };
 
+  /** Lagged frames weren't rendered in time, skipped ones weren't encoded. */
+  export type PerformanceStats = {
+    activeFps: number;
+    targetFps: number;
+    averageFrameTimeMs: number;
+    renderedFrames: number;
+    laggedFrames: number;
+    encodedFrames: number;
+    skippedFrames: number;
+  };
+
   export type Signal = { type: string; id: string; value?: number };
 
   const noobs: {
@@ -70,6 +81,7 @@ declare module 'noobs' {
     HidePreview(): void;
     DisablePreview(): void;
     GetPreviewInfo(): PreviewInfo;
+    GetPerformanceStats(): PerformanceStats;
   };
 
   export default noobs;

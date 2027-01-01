@@ -156,9 +156,11 @@ const api = {
       changeSetting(key, trust(changes[key]));
     }
   },
-  chooseFolder: () => choosePath({ properties: ['openDirectory'] }),
-  chooseImage: () =>
+  chooseFolder: (current: string) =>
+    choosePath({ defaultPath: current, properties: ['openDirectory'] }),
+  chooseImage: (current: string) =>
     choosePath({
+      defaultPath: current,
       properties: ['openFile'],
       filters: [{ name: 'Images', extensions: ['gif', 'png'] }],
     }),
@@ -238,6 +240,8 @@ const createWindow = async () => {
     },
   });
   setWindow(window);
+  // The Windows menu of the title bar.
+  window.on('system-context-menu', (event) => event.preventDefault());
   await startup();
 
   // Also after a reload with Ctrl+R.

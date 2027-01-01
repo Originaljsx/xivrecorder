@@ -9,8 +9,8 @@ import {
   readMetadata,
   updateMetadata,
 } from './files';
-import type { FileInfo, RendererVideo } from './types';
-import { send } from './window';
+import type { FileInfo, Metadata, RendererVideo } from './types';
+import { reportError, send } from './window';
 
 const GB = 1024 ** 3;
 
@@ -46,10 +46,6 @@ const load = async (file: FileInfo): Promise<RendererVideo[]> => {
 /** Sends the videos and how much space they take to the window. */
 export const refreshVideos = async () => {
   const files = await getVideoFiles();
-  send('diskStatus', {
-    usage: totalSize(files),
-    limit: getSetting('maxStorage') * GB,
-  });
   const videos: RendererVideo[] = [];
   // Windows allows 16k open files.
   for (let i = 0; i < files.length; i += 1000) {
@@ -60,9 +56,15 @@ export const refreshVideos = async () => {
     'videos',
     videos.filter((v) => !v.delete),
   );
+  const deleted = videos.filter((v) => v.delete);
+  const paths = new Set(deleted.map((v) => v.videoSource));
+  send('diskStatus', {
+    usage: totalSize(files.filter((f) => !paths.has(f.name))),
+    limit: getSetting('maxStorage') * GB,
+  });
   // These were open in the player when they were deleted. By then the window
   // has the new list.
-  for (const video of videos.filter((v) => v.delete)) {
+  for (const video of deleted) {
     setTimeout(() => deleteVideoFiles(video.videoSource), 2000);
   }
 };
@@ -83,20 +85,27 @@ export const enforceStorageLimit = async () => {
   }
 };
 
+/** The window shows a change right away, so correct it if it failed. */
+const changeMetadata = async (videos: string[], changes: Partial<Metadata>) => {
+  let failed = 0;
+  for (const v of videos) if (!(await updateMetadata(v, changes))) failed++;
+  if (failed === 0) return;
+  reportError(`Could not change ${failed} recording(s).`);
+  await refreshVideos();
+};
+
 export const videosApi = {
   openVideoFolder: openInExplorer,
-  protectVideos: async (videos: string[], isProtected: boolean) => {
-    for (const v of videos) await updateMetadata(v, { protected: isProtected });
-  },
-  tagVideos: async (videos: string[], text: string) => {
-    const tag = text.trim() ? text : undefined;
-    for (const v of videos) await updateMetadata(v, { tag });
-  },
+  protectVideos: (videos: string[], isProtected: boolean) =>
+    changeMetadata(videos, { protected: isProtected }),
+  tagVideos: (videos: string[], text: string) =>
+    changeMetadata(videos, { tag: text.trim() ? text : undefined }),
   deleteVideos: async (videos: string[]) => {
     for (const v of videos) {
       // If it's still open, it's deleted on the next refresh.
       if (!(await deleteVideoFiles(v)))
         await updateMetadata(v, { delete: true });
     }
+    await refreshVideos();
   },
 };

@@ -277,6 +277,21 @@ const translations: Translations = {
   StopManualRecordingTooltip: '停止手动录制',
   RecordedAt: '录制于',
   GitHubButtonLabel: 'GitHub 上的 XIV Recorder：帮助、问题反馈与版本发布',
+  CustomResolution: '自定义分辨率',
+  CustomResolutionRange: '支持 640x480 到 7680x4320 的分辨率。',
+  ResolutionWidth: '宽度',
+  ResolutionHeight: '高度',
+  PerformanceHeading: '性能',
+  PerformanceFpsLabel: '目标帧率 (FPS)',
+  PerformanceFpsDescription: '录制的帧率与所设 FPS 的对比。',
+  PerformanceRenderTimeLabel: '每帧渲染时间',
+  PerformanceRenderTimeDescription: '每帧渲染所需时间与可用时间的对比。',
+  PerformanceMissedFramesLabel: '丢失帧',
+  PerformanceMissedFramesDescription: '因 GPU 过载而从未渲染的帧。',
+  PerformanceSkippedFramesLabel: '跳过帧',
+  PerformanceSkippedFramesDescription:
+    '已渲染但因编码器过载而未保存到视频中的帧。',
+  PerformanceInactive: '只有在录制进行时才能查看性能统计。',
 };
 
 export default translations;

@@ -295,6 +295,25 @@ const translations: Translations = {
   RecordedAt: 'Aufgenommen am',
   GitHubButtonLabel:
     'XIV Recorder auf GitHub: Hilfe, Fehlerberichte und Releases',
+  CustomResolution: 'Benutzerdefinierte Auflösung',
+  CustomResolutionRange: 'Unterstützt Auflösungen von 640x480 bis 7680x4320.',
+  ResolutionWidth: 'Breite',
+  ResolutionHeight: 'Höhe',
+  PerformanceHeading: 'Leistung',
+  PerformanceFpsLabel: 'FPS-Ziel',
+  PerformanceFpsDescription:
+    'Die aufgenommene Bildrate im Vergleich zu deiner FPS-Einstellung.',
+  PerformanceRenderTimeLabel: 'Renderzeit pro Bild',
+  PerformanceRenderTimeDescription:
+    'Wie lange das Rendern eines Bildes dauert, im Vergleich zur verfügbaren Zeit.',
+  PerformanceMissedFramesLabel: 'Verpasste Bilder',
+  PerformanceMissedFramesDescription:
+    'Bilder, die nie gerendert wurden, weil die GPU überlastet war.',
+  PerformanceSkippedFramesLabel: 'Übersprungene Bilder',
+  PerformanceSkippedFramesDescription:
+    'Bilder, die gerendert, aber nicht im Video gespeichert wurden, weil der Encoder überlastet war.',
+  PerformanceInactive:
+    'Leistungsdaten sind nur verfügbar, wenn eine Aufnahme aktiv ist.',
 };
 
 export default translations;

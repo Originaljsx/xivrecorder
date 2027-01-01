@@ -11,6 +11,7 @@ export const isGameRunning = () => running;
 
 export const stopGameWatch = () => {
   clearInterval(timer);
+  timer = undefined;
   running = false;
 };
 
@@ -20,6 +21,8 @@ export const startGameWatch = (onChange: (running: boolean) => void) => {
     exec(
       `tasklist /FI "IMAGENAME eq ${ffxivExecutable}" /NH`,
       (error, stdout) => {
+        // Stopped while it was checking.
+        if (timer !== current) return;
         if (error) {
           console.warn('[Game] tasklist failed:', error.message);
           return;
@@ -31,6 +34,7 @@ export const startGameWatch = (onChange: (running: boolean) => void) => {
         onChange(running);
       },
     );
+  const current = setInterval(check, INTERVAL_MS);
+  timer = current;
   check();
-  timer = setInterval(check, INTERVAL_MS);
 };

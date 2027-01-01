@@ -381,8 +381,13 @@ const VideoPlayer = forwardRef<VideoPlayerRef, Props>(
                 onDoubleClick={toggleFullscreen}
                 onCanPlay={onReady}
                 onSeeked={onReady}
-                onPlay={() => index === 0 && setPlaying(true)}
-                onPause={() => index === 0 && setPlaying(false)}
+                // These arrive late, and it may have changed again since.
+                onPlay={({ currentTarget }) =>
+                  index === 0 && !currentTarget.paused && setPlaying(true)
+                }
+                onPause={({ currentTarget }) =>
+                  index === 0 && currentTarget.paused && setPlaying(false)
+                }
               />
             ))}
           </div>
