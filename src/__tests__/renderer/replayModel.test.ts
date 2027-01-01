@@ -7,6 +7,7 @@ import {
 } from 'renderer/replay/arena';
 import {
   SIGN_ICONS,
+  VULNS,
   guardCooldownAt,
   guardianCooldownAt,
   lastUseIcon,
@@ -598,6 +599,23 @@ describe('Buff and crowd control icons', () => {
       [[218327, 5]],
       [],
     ]);
+  });
+
+  it('show only what raises damage taken in the player list', () => {
+    const m = load(
+      on(12_000, 2282, 8),
+      on(12_000, 3085, 2),
+      on(12_000, 3202, 4),
+    );
+    const vulns = (statuses: boolean) =>
+      playerIconsAt(
+        get(m.actors, 0),
+        12_000,
+        { ...shown, statuses, amps: true },
+        VULNS,
+      ).map((i) => i.name);
+    expect(vulns(true)).toEqual(['Miracle of Nature', 'Kuzushi']);
+    expect(vulns(false)).toEqual(['Miracle of Nature', 'Kuzushi']);
   });
 
   it('count down 30s for Guard, reset by a knockout', () => {

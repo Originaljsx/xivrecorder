@@ -145,8 +145,8 @@ const STATUSES: IconInfo[] = [
   { id: 1344, name: 'Heavy', icon: 215002, tip: 'Movement speed is reduced.' },
 ];
 
-/** Raise the damage a player deals or takes. */
-const AMPS: IconInfo[] = [
+/** Raise the damage a player takes. */
+export const VULNS: IconInfo[] = [
   MIRACLE,
   { id: 3154, name: 'Chain Saw', icon: 214923, tip: TAKES_MORE },
   { id: 3053, name: 'Relentless Shrapnel', icon: 218046, tip: TAKES_MORE },
@@ -192,6 +192,11 @@ const AMPS: IconInfo[] = [
     icon: 214935,
     tip: 'Damage dealt and damage taken are increased.',
   },
+];
+
+/** Raise the damage a player deals or takes. */
+const AMPS: IconInfo[] = [
+  ...VULNS,
   {
     id: CELESTIAL_RIVER,
     name: 'Celestial River',
@@ -295,6 +300,7 @@ export const playerIconsAt = (
   actor: Actor,
   t: number,
   show: { statuses: boolean; arena: boolean; amps: boolean },
+  amps = AMPS,
 ): PlayerIcon[] => {
   const on = new Map<number, Status>();
   spansAt(actor.statuses, t).forEach((s) => {
@@ -309,7 +315,7 @@ export const playerIconsAt = (
 
   const shown = [
     ...(show.statuses ? STATUSES : []),
-    ...(show.amps ? AMPS : []),
+    ...(show.amps ? amps : []),
     ...(show.arena ? ARENA : []),
   ];
   const icons = [...new Set(shown)].flatMap((info): PlayerIcon[] => {

@@ -14,6 +14,7 @@ import {
 import {
   GUARDIAN_ACTION_ICON,
   GUARD_ACTION_ICON,
+  VULNS,
   guardCooldownAt,
   guardianCooldownAt,
   playerIconsAt,
@@ -150,9 +151,8 @@ const Player = ({
   const isAlive = life === 'alive';
   const hasLeft = life === 'left';
   const gauge = gaugeOf(actor, state, t);
-  const icons = isAlive
-    ? playerIconsAt(actor, t, { ...options, amps: false })
-    : [];
+  // Only the vulns. All the amps would leave no room for the name.
+  const icons = isAlive ? playerIconsAt(actor, t, options, VULNS) : [];
   const guardian = guardianCooldownAt(model, actor, t);
   return (
     <div
