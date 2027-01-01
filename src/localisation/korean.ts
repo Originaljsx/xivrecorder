@@ -14,7 +14,7 @@ const translations: Translations = {
   BufferStoragePathDescription:
     '임시 기록을 저장할 위치. 설정하지 않은 채로 두면 기본 저장 경로에서 관리됩니다.',
   IINACTLogPathDescription:
-    'IINACT 로그 폴더 위치 (예: "C:\\Users\\사용자이름\\Documents\\IINACT")',
+    'ACT 또는 IINACT 로그 폴더 위치 (예: "C:\\Users\\사용자이름\\Documents\\IINACT")',
   MaxStorageDescription:
     '저장소 최대 허용 용량. 무제한은 "0"으로 설정. 범위 내로 유지되도록 가장 오래된 기록물은 하나씩 삭제됩니다.',
   MonitorIndexDescription:
@@ -70,11 +70,11 @@ const translations: Translations = {
   LanguageLabel: '언어',
   GameSettingsLabel: '게임 설정',
   RecordCrystallineConflictLabel: '크리스탈라인 컨플릭트 녹화',
-  IINACTLogPathLabel: 'IINACT 로그 경로',
+  IINACTLogPathLabel: 'ACT 또는 IINACT 로그 경로',
   RecordRaidsLabel: '레이드 기록',
   SettingsDisabledText:
     '기록이 활성화된 동안에는 이러한 설정을 수정할 수 없습니다.',
-  InvalidIINACTLogPathText: '잘못된 IINACT 로그 경로',
+  InvalidIINACTLogPathText: '잘못된 ACT 또는 IINACT 로그 경로',
   SourceHeading: '소스',
   VideoHeading: '비디오',
   AudioHeading: '오디오',
@@ -123,6 +123,16 @@ const translations: Translations = {
   StatusTitleInvalid: '잘못된 구성',
   StatusTitleReady: '녹화 준비 완료',
   StatusTitleOverrunning: '오버런 중',
+  StatusTitleOff: '꺼짐',
+  StatusDescriptionOff: '녹화가 꺼져 있습니다',
+  StatusDescriptionOffText:
+    'CC Stats는 계속 로그에서 경기를 읽습니다. 녹화는 설정에서 켤 수 있습니다.',
+  RecordingLabel: '영상 녹화',
+  RecordingDescription:
+    '게임을 영상으로 녹화합니다. CC Stats는 녹화 없이도 작동합니다.',
+  LinkPvpStatsLabel: 'PvP Tracker 경기 가져오기',
+  LinkPvpStatsDescription:
+    'PvP Tracker 플러그인의 경기를 CC Stats에 추가합니다. 로그에도 있는 경기는 한 번만 표시됩니다.',
   StatusTitleReconfiguring: '대기 중',
   StatusDescriptionRecording: '현재 기록 중입니다.',
   StatusDescriptionForceEnd:
@@ -132,10 +142,10 @@ const translations: Translations = {
   StatusDescriptionMisconfigured: '프로그램이 잘못 구성되었습니다.',
   StatusDescriptionDetectedRunning: '게임이 실행 중임을 감지했습니다.',
   StatusDescriptionWatchingLogs:
-    'XIV Recorder가 IINACT 로그에 녹화 가능한 이벤트가 나타나기를 기다리고 있습니다. 감시 중인 로그 경로',
+    'XIV Recorder가 ACT 또는 IINACT 로그에 녹화 가능한 이벤트가 나타나기를 기다리고 있습니다. 감시 중인 로그 경로',
   StatusDescriptionTip: 'Tip',
   StatusDescriptionIfNoRecording:
-    '녹화가 시작되지 않으면 IINACT가 실행 중이며 로그를 기록하고 있는지, 로그 경로 설정이 올바른지 확인하세요.',
+    '녹화가 시작되지 않으면 ACT 또는 IINACT가 실행 중이며 로그를 기록하고 있는지, 로그 경로 설정이 올바른지 확인하세요.',
   StatusDescriptionPleaseResolve:
     '아래 오류를 해결한 후 프로그램을 다시 시작하세요.',
   StatusDescriptionOverrunning:
@@ -225,7 +235,7 @@ const translations: Translations = {
   ManualRecordSwitchLabel: '수동 녹화',
   ManualRecordHotKeyLabel: '시작/중지 단축키',
   ManualRecordDescription:
-    'IINACT 로그로 자동 감지되지 않는 상황을 사용자가 직접 시작하고 중지하여 녹화할 수 있습니다.',
+    'ACT 또는 IINACT 로그로 자동 감지되지 않는 상황을 사용자가 직접 시작하고 중지하여 녹화할 수 있습니다.',
   ManualRecordHotKeyDescription:
     '수동 녹화를 시작하거나 중지할 단축키를 설정합니다.',
   ManualRecordSoundAlertLabel: '소리 알림',

@@ -14,7 +14,7 @@ const translations: Translations = {
   BufferStoragePathDescription:
     'Speicherort für Puffer Aufnahmen. Wenn dieser nicht gesetzt ist, wird der normale Speicherort genutzt.',
   IINACTLogPathDescription:
-    'Speicherort des IINACT-Logordners, z. B. "C:\\Users\\DeinName\\Documents\\IINACT".',
+    'Speicherort des ACT oder IINACT-Logordners, z. B. "C:\\Users\\DeinName\\Documents\\IINACT".',
   MaxStorageDescription:
     'Maximal erlaubte Speichergröße, den die Anwendungen für Videodateien nutzen darf. Die ältesten Videos werden nach und nach gelöscht, um sicherzustellen, dass man unter der gesetzten Speichergröße bleibt. Aufnahmen werden nicht gestoppt. Auf 0 setzen, um unbegrenzten Speicherplatz zu erlauben.',
   MonitorIndexDescription:
@@ -73,11 +73,11 @@ const translations: Translations = {
   LanguageLabel: 'Sprache',
   GameSettingsLabel: 'Spieleinstellungen',
   RecordCrystallineConflictLabel: 'Crystalline Conflict aufnehmen',
-  IINACTLogPathLabel: 'IINACT-Logpfad',
+  IINACTLogPathLabel: 'ACT/IINACT-Logpfad',
   RecordRaidsLabel: 'Schlachtzüge aufnehmen',
   SettingsDisabledText:
     'Diese Einstellungen können nicht bearbeitet werden während eine Aufnahme läuft.',
-  InvalidIINACTLogPathText: 'Ungültiger IINACT-Logpfad',
+  InvalidIINACTLogPathText: 'Ungültiger ACT/IINACT-Logpfad',
   SourceHeading: 'Quelle',
   VideoHeading: 'Video',
   AudioHeading: 'Audio',
@@ -126,6 +126,16 @@ const translations: Translations = {
   StatusTitleInvalid: 'Ungültig',
   StatusTitleReady: 'Bereit',
   StatusTitleOverrunning: 'Überlaufen',
+  StatusTitleOff: 'Aus',
+  StatusDescriptionOff: 'Die Aufnahme ist aus',
+  StatusDescriptionOffText:
+    'CC Stats liest deine Matches weiterhin aus dem Log. Die Aufnahme lässt sich in den Einstellungen einschalten.',
+  RecordingLabel: 'Videos aufnehmen',
+  RecordingDescription:
+    'Nimmt deine Spiele als Video auf. CC Stats funktioniert auch ohne.',
+  LinkPvpStatsLabel: 'PvP-Tracker-Matches importieren',
+  LinkPvpStatsDescription:
+    'Fügt die Matches des Plugins PvP Tracker zu CC Stats hinzu. Ein Match, das auch im Log steht, wird nur einmal angezeigt.',
   StatusTitleReconfiguring: 'Neukonfigurieren',
   StatusDescriptionRecording: 'XIV Recorder nimmt gerade auf',
   StatusDescriptionForceEnd:
@@ -136,10 +146,10 @@ const translations: Translations = {
   StatusDescriptionMisconfigured: 'XIV Recorder ist falsch eingerichtet',
   StatusDescriptionDetectedRunning: 'Final Fantasy XIV wurde erkannt',
   StatusDescriptionWatchingLogs:
-    'XIV Recorder wartet auf ein aufnehmbares Ereignis im IINACT-Log. Überwachter Logpfad',
+    'XIV Recorder wartet auf ein aufnehmbares Ereignis im ACT/IINACT-Log. Überwachter Logpfad',
   StatusDescriptionTip: 'Hinweis',
   StatusDescriptionIfNoRecording:
-    'Falls keine Aufnahme startet, prüfe, ob IINACT läuft und Logs schreibt, und ob dein Logpfad korrekt eingestellt ist.',
+    'Falls keine Aufnahme startet, prüfe, ob ACT oder IINACT läuft und Logs schreibt, und ob dein Logpfad korrekt eingestellt ist.',
   StatusDescriptionPleaseResolve:
     'Bitte versuche, den untenstehenden Fehler zu beheben, und starte XIV Recorder neu.',
   StatusDescriptionOverrunning:
@@ -231,7 +241,7 @@ const translations: Translations = {
   ManualRecordSwitchLabel: 'Manuelle Aufnahme',
   ManualRecordHotKeyLabel: 'Start/Stopp Hotkey',
   ManualRecordDescription:
-    'Aktiviert die manuelle Aufnahme, die du nach Bedarf starten und stoppen kannst, um Dinge aufzunehmen, die nicht automatisch über das IINACT-Log erkannt werden.',
+    'Aktiviert die manuelle Aufnahme, die du nach Bedarf starten und stoppen kannst, um Dinge aufzunehmen, die nicht automatisch über das ACT/IINACT-Log erkannt werden.',
   ManualRecordHotKeyDescription:
     'Setze einen Hotkey, um die Aufnahme manuell zu starten und zu stoppen.',
   ManualRecordSoundAlertLabel: 'Ton-Alarm',

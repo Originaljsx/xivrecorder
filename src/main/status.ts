@@ -1,3 +1,4 @@
+import { getSetting } from '../config/settings';
 import type { Activity } from './activity';
 import type { MicStatus, RecorderStatus } from './types';
 import { redrawPreview, send } from './window';
@@ -16,6 +17,7 @@ export const state = {
 
 const getStatus = (): RecorderStatus => {
   const { activity, configError } = state;
+  if (!getSetting('recording')) return { kind: 'off' };
   if (state.reconfiguring) return { kind: 'reconfiguring' };
   if (configError !== undefined) return { kind: 'invalid', error: configError };
   if (state.overrunning) return { kind: 'overrunning' };

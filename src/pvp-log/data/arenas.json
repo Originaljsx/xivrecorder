@@ -1,0 +1,44 @@
+{
+  "Palaistra": {
+    "territory": 1032,
+    "en": "the Palaistra",
+    "ja": "パライストラ",
+    "custom": 1058
+  },
+  "VolcanicHeart": {
+    "territory": 1033,
+    "en": "the Volcanic Heart",
+    "ja": "ヴォルカニック・ハート",
+    "custom": 1059
+  },
+  "CloudNine": {
+    "territory": 1034,
+    "en": "Cloud Nine",
+    "ja": "クラウドナイン",
+    "custom": 1060
+  },
+  "ClockworkCastleTown": {
+    "territory": 1116,
+    "en": "the Clockwork Castletown",
+    "ja": "東方絡繰御殿",
+    "custom": 1117
+  },
+  "RedSands": {
+    "territory": 1138,
+    "en": "the Red Sands",
+    "ja": "レッド・サンズ",
+    "custom": 1139
+  },
+  "BaysideBattleground": {
+    "territory": 1293,
+    "en": "the Bayside Battleground",
+    "ja": "ベイサイド・バトルグラウンド",
+    "custom": 1294
+  },
+  "ArcheiaHarmonias": {
+    "territory": 1357,
+    "en": "Archeia Harmonias",
+    "ja": "ハルモニア戦争図書館",
+    "custom": 1358
+  }
+}

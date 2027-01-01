@@ -34,6 +34,7 @@ import { api, useEvent } from './ipc';
 import { player, setApp, useApp, useSettings } from './store';
 import { showToast } from './toasts';
 import { isTyping } from './utils';
+import { useTimeline } from 'ccstats/stats/log';
 import { markersOf, mmSs, startOf, type Marker, type Side } from './videos';
 import { VideoCategory } from 'types/VideoCategory';
 
@@ -136,6 +137,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, Props>(
     const [startAt] = useState(player.seconds);
 
     const [video] = videos;
+    const timeline = useTimeline(video.pvpStats);
     const start = startOf(video);
     const isClip = video.category === VideoCategory.Clips;
     /** The file can start before the match does. */
@@ -255,7 +257,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, Props>(
     };
 
     const marks: Mark[] = length
-      ? markersOf(video, settings).map((marker) => ({
+      ? markersOf(video, settings, timeline).map((marker) => ({
           at: toSeconds(marker.at),
           icon: (
             <Tooltip content={marker.text}>

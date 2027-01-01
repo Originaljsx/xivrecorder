@@ -15,9 +15,12 @@ const audioSources: AudioSource[] = [
 ];
 
 const DEFAULTS = {
+  /** Off only keeps the stats. */
+  recording: false,
   storagePath: '',
   separateBufferPath: false,
   bufferStoragePath: '',
+  /** Of ACT or IINACT. */
   iinactLogPath: '',
   /** In GB, 0 for no limit. */
   maxStorage: 50,
@@ -82,6 +85,11 @@ const isKey = (key: string): key is keyof Settings => key in DEFAULTS;
 for (const key of Object.keys(store.store)) {
   // @ts-expect-error Settings of older versions aren't in the type.
   if (!isKey(key)) store.delete(key);
+}
+
+// Versions before this setting always recorded.
+if (store.get('recording') === undefined) {
+  store.set('recording', store.get('firstTimeSetup') === false);
 }
 
 export const getSetting = <K extends keyof Settings>(key: K): Settings[K] =>

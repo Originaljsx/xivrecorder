@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { net } from 'electron';
-import { getArenaModel, getReplayModel } from '../../main/models';
+import { getModel } from '../../main/models';
 
 let mockDir: string;
 jest.mock('electron', () => ({
@@ -33,38 +33,36 @@ test('downloads an arena once and removes the old ones', async () => {
   fs.mkdirSync(path.join(mockDir, 'cc-arenas'));
   fs.writeFileSync(file('1032-v1.glb'), 'old');
   fetch.mockResolvedValueOnce(answer(200));
-  expect(text(await getArenaModel(1032))).toBe(model.toString());
+  expect(text(await getModel('arenas/Palaistra'))).toBe(model.toString());
   expect(fs.readdirSync(path.join(mockDir, 'cc-arenas')).sort()).toEqual([
     'Palaistra.glb',
     'Palaistra.glb.etag',
   ]);
 
-  // The custom match zone has the same arena.
   fetch.mockResolvedValueOnce(answer(304));
-  expect(text(await getArenaModel(1058))).toBe(model.toString());
+  expect(text(await getModel('arenas/Palaistra'))).toBe(model.toString());
   expect(fetch.mock.calls[1][1].headers).toEqual({ 'If-None-Match': '"a"' });
 });
 
 test('uses the saved arena when offline', async () => {
   fetch.mockRejectedValueOnce(new Error('offline'));
-  expect(await getArenaModel(1138)).toBeNull();
+  expect(await getModel('arenas/RedSands')).toBeNull();
   fetch.mockResolvedValueOnce(answer(200));
-  await getArenaModel(1138);
+  await getModel('arenas/RedSands');
   fetch.mockRejectedValueOnce(new Error('offline'));
-  expect(text(await getArenaModel(1138))).toBe(model.toString());
+  expect(text(await getModel('arenas/RedSands'))).toBe(model.toString());
 });
 
-test('ignores pages that are not models, and unknown zones', async () => {
+test('ignores pages that are not models', async () => {
   fetch.mockResolvedValueOnce(answer(200, Buffer.from('<html>')));
-  expect(await getArenaModel(1034)).toBeNull();
-  expect(await getArenaModel(1)).toBeNull();
+  expect(await getModel('arenas/CloudNine')).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 test('downloads the crystal and the creatures, and nothing else', async () => {
   fetch.mockResolvedValueOnce(answer(200));
-  expect(text(await getReplayModel('crystal'))).toBe(model.toString());
+  expect(text(await getModel('models/crystal'))).toBe(model.toString());
   expect(fetch.mock.calls[0][0]).toMatch(/\/models\/crystal\.glb$/);
-  expect(await getReplayModel('../arenas/Palaistra')).toBeNull();
+  expect(() => getModel('models/../arenas/Palaistra')).toThrow();
   expect(fetch).toHaveBeenCalledTimes(1);
 });

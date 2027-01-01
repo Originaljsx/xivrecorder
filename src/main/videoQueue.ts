@@ -3,12 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import ffmpeg from 'fluent-ffmpeg';
 import { getSetting } from '../config/settings';
-import { VideoCategory } from '../types/VideoCategory';
 import { oneAtATime, sleep } from '../utils/async';
 import clipEncoders from './clipEncoders';
 import { tryUnlink, writeMetadata } from './files';
 import { ffmpegPath } from './paths';
-import { linkVideo } from './pvpStats';
 import { cleanBuffer } from './recorder';
 import { bufferPath } from './setup';
 import type { VideoQueueItem } from './types';
@@ -90,10 +88,6 @@ const save = async (item: VideoQueueItem) => {
     encoder: item.clip ? item.metadata.encoder : encoder,
     size: (await fs.promises.stat(output)).size,
   });
-  if (item.metadata.category === VideoCategory.CrystallineConflict) {
-    // Can take minutes.
-    void linkVideo(output);
-  }
 };
 
 const queue = oneAtATime();

@@ -14,29 +14,32 @@ import {
   Tray,
 } from 'electron';
 import { uIOhook } from 'uiohook-napi';
-import {
-  getSetting,
-  getSettings,
-  setSetting,
-  type Settings,
-} from '../config/settings';
+import { getSetting, getSettings, type Settings } from '../config/settings';
 import { setLanguage, t } from '../localisation/translations';
 import { VideoCategory } from '../types/VideoCategory';
-import { getLogStats } from './CCLogDeaths';
-import { getReplay } from './CCReplay';
+import { readFile, writeFile } from './ccstats/files';
+import {
+  findVisits,
+  listLogs,
+  openLogs,
+  readLogs,
+  readVisit,
+} from './ccstats/logs';
+import { watchResults } from './ccstats/results';
+import { callSite, openLink } from './ccstats/site';
 import { getWaveform } from './ClipWaveform';
 import { projectUrl } from './constants';
 import { openInExplorer, readMetadata } from './files';
 import { stopGameWatch } from './game';
-import { getNextKeyPress, hotkeyMatches, isChoosingHotkey } from './hotkeys';
+import { getNextKeyPress } from './hotkeys';
 import { logDir, setupLogging } from './logging';
-import { getArenaModel, getReplayModel } from './models';
+import { getModel } from './models';
 import { getAssetPath } from './paths';
 import { pvpStatsApi } from './pvpStats';
 import { changeSetting, startup } from './reconfigure';
-import { initObs, recorderApi, shutdownObs, stop } from './recorder';
+import { recorderApi, shutdownObs, stop } from './recorder';
 import { forceEndActivity, toggleManualRecording } from './recording';
-import { setDefaultEncoder, setDefaultPaths } from './setup';
+import { setDefaultLogPath } from './setup';
 import { refreshStatus, state } from './status';
 import { installUpdate, watchForUpdates } from './updates';
 import { queueVideo } from './videoQueue';
@@ -54,8 +57,7 @@ const debug =
 if (debug) electronDebug();
 
 setLanguage(getSetting('language'));
-const firstTimeSetup = getSetting('firstTimeSetup');
-if (firstTimeSetup) setDefaultPaths();
+setDefaultLogPath();
 
 /** It breaks the display on some PCs. Can only be turned off at the start. */
 const hardwareAcceleration = getSetting('hardwareAcceleration');
@@ -127,10 +129,16 @@ const api = {
   ...recorderApi,
   ...videosApi,
   ...pvpStatsApi,
-  getArenaModel,
-  getReplayModel,
-  getLogStats,
-  getReplay,
+  getModel,
+  readFile,
+  writeFile,
+  listLogs,
+  findVisits,
+  readVisit,
+  openLogs,
+  readLogs,
+  callSite,
+  openLink,
   getWaveform,
   getNextKeyPress,
   getDisplays,
@@ -154,7 +162,7 @@ const api = {
       properties: ['openFile'],
       filters: [{ name: 'Images', extensions: ['gif', 'png'] }],
     }),
-  openLogs: () => openInExplorer(logDir),
+  openAppLogs: () => openInExplorer(logDir),
   openProjectPage: () => shell.openExternal(projectUrl),
   minimize: () => {
     if (getSetting('minimizeToTray')) hide();
@@ -216,22 +224,6 @@ const createMenu = () =>
     ]),
   );
 
-/** Windows repeats keydown while a key is held. */
-let heldKey: number | undefined;
-
-const listenForHotkey = () => {
-  uIOhook.on('keydown', (event) => {
-    if (isChoosingHotkey() || event.keycode === heldKey) return;
-    if (!hotkeyMatches(event, 'manualRecord')) return;
-    heldKey = event.keycode;
-    void toggleManualRecording();
-  });
-  uIOhook.on('keyup', (event) => {
-    if (event.keycode === heldKey) heldKey = undefined;
-  });
-  uIOhook.start();
-};
-
 const createWindow = async () => {
   const window = new BrowserWindow({
     show: false,
@@ -246,12 +238,7 @@ const createWindow = async () => {
     },
   });
   setWindow(window);
-  initObs();
   await startup();
-  if (firstTimeSetup) {
-    setDefaultEncoder();
-    setSetting('firstTimeSetup', false);
-  }
 
   // Also after a reload with Ctrl+R.
   window.on('ready-to-show', () => {
@@ -272,7 +259,7 @@ const createWindow = async () => {
   await window.loadURL(url);
 
   createTray();
-  listenForHotkey();
+  watchResults();
   watchForUpdates();
 };
 
@@ -281,7 +268,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
   tray?.destroy();
   stopGameWatch();
-  uIOhook.stop();
+  if (getSetting('recording')) uIOhook.stop();
   shutdownObs();
 });
 

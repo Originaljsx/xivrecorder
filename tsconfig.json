@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "es2022",
-    "module": "commonjs",
+    "module": "es2022",
     "lib": ["dom", "es2023"],
     "jsx": "react-jsx",
     "strict": true,
@@ -13,11 +13,12 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "sourceMap": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
     "baseUrl": "./src"
   },
+  "ts-node": { "compilerOptions": { "module": "commonjs", "moduleResolution": "node" } },
   "exclude": ["src/__tests__", "release", "dev"]
 }

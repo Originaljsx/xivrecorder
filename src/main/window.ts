@@ -1,4 +1,6 @@
 import type { BrowserWindow } from 'electron';
+import type { Settings } from '../config/settings';
+import type { GameKit, GameResults } from 'ccstats/data/results';
 import type {
   DiskStatus,
   ErrorReport,
@@ -10,6 +12,7 @@ import type {
 
 /** Sent to the window, with their arguments. */
 export type Events = {
+  settings: [Settings];
   status: [RecorderStatus];
   micStatus: [MicStatus];
   saving: [boolean];
@@ -17,6 +20,8 @@ export type Events = {
   diskStatus: [DiskStatus];
   videos: [RendererVideo[]];
   updateAvailable: [];
+  /** From ACT, for the stats. */
+  gameSeen: [GameResults | GameKit];
   playAudio: [SoundAlerts];
   focus: [boolean];
   pausePlayer: [];

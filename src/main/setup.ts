@@ -9,11 +9,16 @@ import { ENCODERS } from './obsEnums';
 import { getDefaultEncoder } from './recorder';
 import { parseJson } from '../utils/trust';
 
-const hasNetworkLogs = (dir: string) => {
+/** When the newest log was written to, 0 if there's none. */
+const lastLogged = (dir: string) => {
   try {
-    return fs.readdirSync(dir).some((f) => /^Network_.*\.log$/.test(f));
+    const logs = fs
+      .readdirSync(dir)
+      .filter((f) => /^Network_.*\.log$/.test(f))
+      .map((f) => fs.statSync(path.join(dir, f)).mtimeMs);
+    return Math.max(0, ...logs);
   } catch {
-    return false;
+    return 0;
   }
 };
 
@@ -33,7 +38,7 @@ const configuredLogPath = (): string[] => {
   }
 };
 
-/** Documents may be redirected to OneDrive. Folders with logs come first. */
+/** Documents may be redirected to OneDrive. The one in use comes first. */
 const detectLogPath = () => {
   const home = app.getPath('home');
   const found = [
@@ -41,14 +46,20 @@ const detectLogPath = () => {
     path.join(app.getPath('documents'), 'IINACT'),
     path.join(home, 'Documents', 'IINACT'),
     path.join(home, 'OneDrive', 'Documents', 'IINACT'),
+    path.join(app.getPath('appData'), 'Advanced Combat Tracker/FFXIVLogs'),
   ].filter((dir) => fs.existsSync(dir));
-  return found.find(hasNetworkLogs) ?? found[0];
+  return found
+    .map((dir) => ({ dir, time: lastLogged(dir) }))
+    .sort((a, b) => b.time - a.time)[0]?.dir;
 };
 
-export const setDefaultPaths = () => {
+export const setDefaultLogPath = () => {
   if (!getSetting('iinactLogPath')) {
     setSetting('iinactLogPath', detectLogPath() ?? '');
   }
+};
+
+export const setDefaultStoragePath = () => {
   if (!getSetting('storagePath')) {
     const dir = path.join(app.getPath('videos'), 'XIV Recorder');
     fs.mkdirSync(dir, { recursive: true });
@@ -86,14 +97,14 @@ const checkLogPath = async (dir: string) => {
   if (!dir) return;
   if (!(await exists(dir))) {
     throw new Error(
-      `IINACT log directory not found: ${dir}. Make sure IINACT is installed and the log path is correct.`,
+      `Log folder not found: ${dir}. Make sure ACT or IINACT is installed and the log path is correct.`,
     );
   }
-  if (hasNetworkLogs(dir)) return;
+  if (lastLogged(dir)) return;
   const detected = detectLogPath();
-  if (detected && detected !== dir && hasNetworkLogs(detected)) {
+  if (detected && detected !== dir && lastLogged(detected)) {
     throw new Error(
-      `No IINACT logs found in ${dir}, but IINACT appears to be writing to ${detected}. Update the IINACT Log Path setting.`,
+      `No logs found in ${dir}, but there are some in ${detected}. Update the log path setting.`,
     );
   }
 };

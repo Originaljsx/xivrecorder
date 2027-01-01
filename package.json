@@ -1,7 +1,7 @@
 {
   "name": "XIVRecorder",
   "version": "0.2.86",
-  "description": "Automatic FFXIV PvP gameplay recorder using IINACT logs",
+  "description": "CC Stats and automatic recording for FFXIV PvP, from ACT or IINACT logs",
   "keywords": [
     "ffxiv",
     "final fantasy",
@@ -84,11 +84,18 @@
     },
     "modulePaths": [
       "<rootDir>/src"
-    ]
+    ],
+    "setupFiles": [
+      "<rootDir>/src/__mocks__/setup.ts"
+    ],
+    "moduleNameMapper": {
+      "\\.css$": "<rootDir>/src/__mocks__/style.ts"
+    }
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.6.0",
     "@fortawesome/free-brands-svg-icons": "^6.6.0",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^0.2.2",
     "@radix-ui/react-dialog": "^1.1.1",
     "@radix-ui/react-hover-card": "^1.1.1",
@@ -133,6 +140,7 @@
     "@types/source-map-support": "^0.5.10",
     "@types/three": "^0.187.0",
     "concurrently": "^9.1.2",
+    "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.2",
     "css-minimizer-webpack-plugin": "^7.0.2",
     "electron": "^38.1.2",

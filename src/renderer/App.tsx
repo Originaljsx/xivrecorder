@@ -1,17 +1,19 @@
 import { t } from 'localisation/translations';
 import { RefreshCcw } from 'lucide-react';
+import { useEffect } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import icon from '../../assets/icon.png';
 import './App.css';
 import CategoryPage from './CategoryPage';
-import CCStatsPage from './stats/StatsPage';
+import { startReader } from 'ccstats/reader';
+import CCStatsPage from 'ccstats/stats/StatsPage';
 import { Button, TooltipProvider } from './components/ui';
 import { api, useEvent } from './ipc';
 import SceneEditor from './SceneEditor';
 import SettingsPage from './SettingsPage';
 import SideMenu from './SideMenu';
 import { playSound } from './sounds';
-import { getApp, setApp, useApp, useSettings } from './store';
+import { getApp, loadSettings, setApp, useApp, useSettings } from './store';
 import { showToast, ToastClose, Toasts } from './toasts';
 
 const PAGES = {
@@ -46,6 +48,7 @@ const offerUpdate = () => {
 };
 
 const useMainEvents = () => {
+  useEvent('settings', loadSettings);
   useEvent('status', (status) => setApp({ status }));
   useEvent('micStatus', (micStatus) => setApp({ micStatus }));
   useEvent('saving', (saving) => setApp({ saving }));
@@ -111,6 +114,7 @@ const Window = () => {
   useMainEvents();
   const { page } = useApp();
   const { language } = useSettings();
+  useEffect(() => void startReader(), []);
   return (
     <div className="flex flex-col w-full h-full">
       <Toasts />

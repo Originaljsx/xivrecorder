@@ -35,8 +35,8 @@ src/main/osn-data/*
 *__pycache__*
 
 # Cloud storage dirs
-upload
-buffer
+/upload
+/buffer
 
 # Some stuff OBS window capture creates at runtime?
 win-capture/

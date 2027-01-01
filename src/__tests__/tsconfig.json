@@ -2,7 +2,14 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "baseUrl": "..",
-    "noUncheckedIndexedAccess": false
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noUncheckedIndexedAccess": false,
+    "paths": {
+      "meshoptimizer/decoder": [
+        "../node_modules/meshoptimizer/meshopt_decoder.d.ts"
+      ]
+    }
   },
   "include": [".", "../types", "../renderer/ipc.ts"],
   "exclude": []

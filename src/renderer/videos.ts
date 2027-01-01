@@ -1,12 +1,9 @@
 import type { Settings } from 'config/settings';
 import { t, type Phrase } from 'localisation/translations';
 import { arenas, ffxivJobs } from 'main/constants';
-import type {
-  PvpStatsMatch,
-  PvpStatsPlayer,
-  RawCombatant,
-  RendererVideo,
-} from 'main/types';
+import { matchPlayers } from 'ccstats/stats/match';
+import type { Match, MatchPlayer, MatchTimeline } from 'ccstats/types';
+import type { RawCombatant, RendererVideo } from 'main/types';
 import { VideoCategory } from 'types/VideoCategory';
 import { trust } from 'utils/trust';
 
@@ -184,8 +181,7 @@ const LIMIT_BREAKS: Partial<Record<number, string>> = {
   39215: 'Advent of Chocobastion',
 };
 
-export const limitBreakName = (id: number) =>
-  LIMIT_BREAKS[id] ?? `Limit Break #${id}`;
+const limitBreakName = (id: number) => LIMIT_BREAKS[id] ?? `Limit Break #${id}`;
 
 const SPECIAL_EVENTS: Partial<Record<string, string>> = {
   VolcanicHeart: 'Igneous matter spews forth!',
@@ -194,7 +190,7 @@ const SPECIAL_EVENTS: Partial<Record<string, string>> = {
   RedSands: 'The desert heat intensifies!',
 };
 
-export const specialEventName = (arena = '') =>
+const specialEventName = (arena = '') =>
   SPECIAL_EVENTS[arena] ?? 'Special map event occurred';
 
 export type Side = 'own' | 'friendly' | 'enemy' | 'neutral';
@@ -243,10 +239,7 @@ const deathMarkers = (video: RendererVideo, shown: number): Marker[] => {
 
 const TEAMS = ['Astra', 'Umbra'] as const;
 
-const findPlayer = (
-  match: PvpStatsMatch,
-  name: string,
-): PvpStatsPlayer | undefined =>
+const findPlayer = (match: Match, name: string): MatchPlayer | undefined =>
   TEAMS.flatMap((team) => match.teams[team]?.players ?? []).find(
     (p) => p.name === name,
   );
@@ -259,12 +252,13 @@ const SHOWN_SIDES: Record<(typeof LIMIT_BREAK_MARKERS)[number], Side[]> = {
 };
 
 const limitBreakMarkers = (
-  match: PvpStatsMatch,
+  match: Match,
+  timeline: MatchTimeline,
   own: string,
   shown: number,
 ): Marker[] => {
   const sides = SHOWN_SIDES[LIMIT_BREAK_MARKERS[shown] ?? 'None'];
-  return (match.timeline?.limitBreaks ?? [])
+  return timeline.limitBreaks
     .map((lb) => {
       const actor = findPlayer(match, lb.actor);
       const friendly = match.localTeam && actor?.team === match.localTeam;
@@ -288,9 +282,9 @@ const limitBreakMarkers = (
 /** Seconds of regular time. */
 const OVERTIME = 300;
 
-const eventMarkers = (match: PvpStatsMatch): Marker[] => {
-  const { timeline, matchStart, duration: length = 0 } = match;
-  const events = (timeline?.mapEvents ?? []).map(
+const eventMarkers = (match: Match, timeline: MatchTimeline): Marker[] => {
+  const { matchStart, duration: length = 0 } = match;
+  const events = timeline.mapEvents.map(
     ({ timestamp, type }): Marker => ({
       at: timestamp,
       text: type === 'SpecialEvent' ? specialEventName(match.arena) : type,
@@ -299,7 +293,7 @@ const eventMarkers = (match: PvpStatsMatch): Marker[] => {
     }),
   );
   for (const team of TEAMS) {
-    const breach = timeline?.teamMidProgress[team]?.find(({ p }) => p >= 100);
+    const breach = timeline.teamMidProgress[team]?.find(({ p }) => p >= 100);
     if (!breach) continue;
     events.push({
       at: breach.t,
@@ -321,39 +315,85 @@ const eventMarkers = (match: PvpStatsMatch): Marker[] => {
 
 type MarkerSettings = Pick<
   Settings,
-  'deathMarkers' | 'limitBreakMarkers' | 'matchEventMarkers' | 'linkPvpStats'
+  'deathMarkers' | 'limitBreakMarkers' | 'matchEventMarkers'
 >;
 
 /** What the settings show below the progress bar of a video. */
 export const markersOf = (
   video: RendererVideo,
   settings: MarkerSettings,
+  timeline?: MatchTimeline,
 ): Marker[] => {
   if (video.category === VideoCategory.Clips || !startOf(video)) return [];
   const markers = deathMarkers(video, settings.deathMarkers);
-  const match = settings.linkPvpStats ? video.pvpStats : undefined;
-  if (!match?.timeline) return markers;
+  const match = video.pvpStats;
+  if (!match || !timeline) return markers;
   return [
     ...markers,
-    ...limitBreakMarkers(match, nameOf(video), settings.limitBreakMarkers),
-    ...(settings.matchEventMarkers ? eventMarkers(match) : []),
+    ...limitBreakMarkers(
+      match,
+      timeline,
+      nameOf(video),
+      settings.limitBreakMarkers,
+    ),
+    ...(settings.matchEventMarkers ? eventMarkers(match, timeline) : []),
   ];
 };
 
 /** Max difference in start time. */
 const MATCH_WINDOW = 2 * 60 * 1000;
 
-/** The recording of a match, by id or by territory and start time. */
-export const findVideo = (match: PvpStatsMatch, videos: RendererVideo[]) => {
-  const linked = videos.find((v) => v.pvpStats?.id === match.id);
-  const start = match.matchStart ?? match.dutyStart;
-  if (linked || !start) return linked;
-  const difference = (v: RendererVideo) => Math.abs(startOf(v) - start);
-  return videos
-    .filter(
-      (v) =>
-        difference(v) <= MATCH_WINDOW &&
-        (!v.zoneID || !match.territoryId || v.zoneID === match.territoryId),
-    )
-    .sort((a, b) => difference(a) - difference(b))[0];
+const closest = <T>(all: T[], differenceOf: (item: T) => number) =>
+  all
+    .map((item) => ({ item, difference: differenceOf(item) }))
+    .filter(({ difference }) => difference <= MATCH_WINDOW)
+    .sort((a, b) => a.difference - b.difference)[0]?.item;
+
+const isSameZone = (match: Match, { zoneID }: RendererVideo) =>
+  !zoneID || !match.territoryId || zoneID === match.territoryId;
+
+const difference = (match: Match, video: RendererVideo) =>
+  Math.abs(startOf(video) - (match.matchStart ?? match.dutyStart ?? 0));
+
+/** The recording of a match. */
+export const findVideo = (match: Match, videos: RendererVideo[]) =>
+  closest(
+    videos.filter((video) => isSameZone(match, video)),
+    (video) => difference(match, video),
+  );
+
+/** With the match it's of, which knows the result and the teams for sure. */
+export const withMatch = (
+  video: RendererVideo,
+  matches: Match[],
+): RendererVideo => {
+  if (!isCC(video) || !startOf(video)) return video;
+  const { pvpStats, player } = video;
+  const saved = pvpStats && {
+    ...pvpStats,
+    plugin: { timelineId: undefined, isAlone: true },
+  };
+  const found = closest(
+    matches.filter((m) => isSameZone(m, video)),
+    (m) => difference(m, video),
+  );
+  const match = found?.estimated ? (saved ?? found) : (found ?? saved);
+  if (!match) return video;
+  const { localTeam, winner } = match;
+  const isKnown = localTeam && winner !== 'Unknown';
+  const numbers = { Astra: 1, Umbra: 2 };
+  const teamOf = new Map(
+    matchPlayers(match).map((p) => [p.name, numbers[p.team]]),
+  );
+  const withTeam = (c: RawCombatant): RawCombatant => ({
+    ...c,
+    _teamId: teamOf.get(c._name ?? '') ?? c._teamId,
+  });
+  return {
+    ...video,
+    pvpStats: match,
+    combatants: video.combatants.map(withTeam),
+    ...(player && { player: withTeam(player) }),
+    ...(isKnown && { result: winner === localTeam }),
+  };
 };

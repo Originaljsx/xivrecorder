@@ -4,7 +4,7 @@ const { fontFamily } = require('tailwindcss/defaultTheme');
 
 module.exports = {
   content: [
-    './src/renderer/**/*.tsx',
+    './src/{ccstats,renderer}/**/*.tsx',
     './node_modules/react-tailwindcss-datepicker/dist/index.esm.{js,ts}',
   ],
   theme: {

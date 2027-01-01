@@ -1,5 +1,6 @@
 import 'webpack-dev-server';
 import path from 'path';
+import CopyPlugin from 'copy-webpack-plugin';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
@@ -78,6 +79,7 @@ const config = (
       plugins: [
         new MiniCssExtractPlugin({ filename: 'style.css' }),
         new HtmlWebpackPlugin({ template: './src/renderer/index.ejs' }),
+        new CopyPlugin({ patterns: ['src/ccstats/public'] }),
       ],
       devServer: { port: 1212 },
     },

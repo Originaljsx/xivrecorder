@@ -36,6 +36,8 @@ setLanguage(settings.get().language);
 
 export const getSettings = settings.get;
 export const useSettings = settings.use;
+/** Changed by the app itself. */
+export const loadSettings = settings.set;
 export const saveSettings = (changes: Partial<Settings>) => {
   if (changes.language) setLanguage(changes.language);
   settings.set(changes);
@@ -70,7 +72,7 @@ type AppState = {
 export const categories = Object.values(VideoCategory);
 
 const app = createStore<AppState>({
-  page: 'videos',
+  page: 'ccStats',
   category:
     categories[settings.get().selectedCategory] ??
     VideoCategory.CrystallineConflict,

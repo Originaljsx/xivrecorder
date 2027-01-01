@@ -14,7 +14,7 @@ const translations: Translations = {
   BufferStoragePathDescription:
     '存储临时录制文件的位置。如果未设置，默认为存储路径下的一个文件夹。',
   IINACTLogPathDescription:
-    'IINACT 日志文件夹的位置，例如 "C:\\Users\\你的用户名\\Documents\\IINACT"。',
+    'ACT 或 IINACT 日志文件夹的位置，例如 "C:\\Users\\你的用户名\\Documents\\IINACT"。',
   MaxStorageDescription:
     '应用程序可用于视频文件的最大存储容量。为了保持在此限制内，旧视频将按顺序被删除，但录制不会停止。如果设置为 0，则表示不限制。',
   MonitorIndexDescription: '需要录制的显示器序号，仅在选择屏幕捕获模式时有效。',
@@ -67,10 +67,10 @@ const translations: Translations = {
   LanguageLabel: '语言',
   GameSettingsLabel: '游戏设置',
   RecordCrystallineConflictLabel: '录制水晶冲突',
-  IINACTLogPathLabel: 'IINACT 日志路径',
+  IINACTLogPathLabel: 'ACT 或 IINACT 日志路径',
   RecordRaidsLabel: '录制团队副本',
   SettingsDisabledText: '在录制进行时，无法修改这些设置。',
-  InvalidIINACTLogPathText: '无效的 IINACT 日志路径',
+  InvalidIINACTLogPathText: '无效的 ACT 或 IINACT 日志路径',
   SourceHeading: '来源',
   VideoHeading: '视频',
   AudioHeading: '音频',
@@ -119,6 +119,15 @@ const translations: Translations = {
   StatusTitleInvalid: '无效',
   StatusTitleReady: '已就绪',
   StatusTitleOverrunning: '额外录制中',
+  StatusTitleOff: '关闭',
+  StatusDescriptionOff: '录制已关闭',
+  StatusDescriptionOffText:
+    'CC Stats 仍会从日志中读取比赛。可以在设置中开启录制。',
+  RecordingLabel: '录制视频',
+  RecordingDescription: '将游戏录制为视频。不录制也可以使用 CC Stats。',
+  LinkPvpStatsLabel: '导入 PvP Tracker 的比赛',
+  LinkPvpStatsDescription:
+    '将 PvP Tracker 插件的比赛加入 CC Stats。日志中也有的比赛只显示一次。',
   StatusTitleReconfiguring: '重新配置中',
   StatusDescriptionRecording: 'XIV Recorder 当前正在录制',
   StatusDescriptionForceEnd:
@@ -128,10 +137,10 @@ const translations: Translations = {
   StatusDescriptionMisconfigured: 'XIV Recorder 配置错误',
   StatusDescriptionDetectedRunning: '检测到最终幻想14 正在运行',
   StatusDescriptionWatchingLogs:
-    'XIV Recorder 正在等待 IINACT 日志中出现可录制的事件。监控的日志路径',
+    'XIV Recorder 正在等待 ACT 或 IINACT 日志中出现可录制的事件。监控的日志路径',
   StatusDescriptionTip: '提示',
   StatusDescriptionIfNoRecording:
-    '如果录制没有开始，请检查 IINACT 是否正在运行并写入日志，并确认日志路径设置正确。',
+    '如果录制没有开始，请检查 ACT 或 IINACT 是否正在运行并写入日志，并确认日志路径设置正确。',
   StatusDescriptionPleaseResolve: '请尝试解决以下错误，然后重启应用程序。',
   StatusDescriptionOverrunning:
     'XIV Recorder 检测到活动已完成，正在额外录制几秒钟以捕捉收尾。',
@@ -217,7 +226,7 @@ const translations: Translations = {
   ManualRecordSwitchLabel: '手动录制',
   ManualRecordHotKeyLabel: '开始/停止热键',
   ManualRecordDescription:
-    '启用手动录制，用户可以按需开始和停止，录制那些无法通过 IINACT 日志自动检测的内容。',
+    '启用手动录制，用户可以按需开始和停止，录制那些无法通过 ACT 或 IINACT 日志自动检测的内容。',
   ManualRecordHotKeyDescription: '设置一个热键来手动开始和停止录制。',
   ManualRecordSoundAlertLabel: '声音提醒',
   ManualRecordSoundAlertDescription: '当手动录制开始或停止时播放声音提醒。',

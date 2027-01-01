@@ -1,9 +1,8 @@
 /**
  * Matches from the PvpStats plugin (https://github.com/wrath16/PvpStats).
  * Its database is LiteDB, which Node can't read, so tools/pvpstats-export
- * turns it into JSON.
- * CC recordings are linked to a match by start time and territory. The match
- * is saved in the metadata, and replaces the result and teams.
+ * turns it into JSON. ccstats/data/plugin.ts puts them together with the ones
+ * from the logs.
  */
 import { execFile } from 'child_process';
 import { randomUUID } from 'crypto';
@@ -12,24 +11,9 @@ import path from 'path';
 import { promisify } from 'util';
 import { app } from 'electron';
 import { getSetting } from '../config/settings';
-import { VideoCategory } from '../types/VideoCategory';
-import { sleep } from '../utils/async';
-import { getSortedVideos, readMetadata, writeMetadata } from './files';
 import { getAssetPath } from './paths';
-import type {
-  Metadata,
-  PvpStatsMatch,
-  PvpStatsTimeline,
-  RawCombatant,
-} from './types';
-import { refreshVideos } from './videos';
+import type { PvpStatsMatch, PvpStatsTimeline } from './types';
 import { parseJson } from '../utils/trust';
-
-/** Max difference in start time. */
-export const MATCH_WINDOW_MS = 2 * 60 * 1000;
-
-/** PvpStats may not have written the match yet. */
-const RETRY_DELAYS_MS = [5_000, 20_000, 60_000, 180_000];
 
 const modified = (file: string) =>
   fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
@@ -38,7 +22,7 @@ const modified = (file: string) =>
  * The official plugin and PvP Tracker Plus each have their own database. Uses
  * the one written to last. Writes go to the log file first.
  */
-const databaseDir = () => {
+const findDatabase = () => {
   if (process.platform !== 'win32') return undefined;
   const root = path.join(app.getPath('appData'), 'XIVLauncher/pluginConfigs');
   return ['PvpStats', 'PvpStatsPlus']
@@ -51,29 +35,25 @@ const databaseDir = () => {
         modified(path.join(dir, 'data-log.db')),
       ),
     }))
-    .sort((a, b) => b.time - a.time)[0]?.dir;
+    .sort((a, b) => b.time - a.time)[0];
 };
 
 const helper = () => getAssetPath('pvpstats-export', 'pvpstats-export.exe');
 
 /** Undefined if it can't be used. */
-const availableDir = () =>
+const availableDatabase = () =>
   getSetting('linkPvpStats') && fs.existsSync(helper())
-    ? databaseDir()
+    ? findDatabase()
     : undefined;
 
-/** Undefined if it can't be used. `args` gets the database and output file. */
-const exportJson = async (
-  args: (dir: string, out: string) => string[],
-): Promise<string | undefined> => {
-  const dir = availableDir();
-  if (!dir) return undefined;
+/** Undefined if it fails. `args` gets the output file. */
+const exportJson = async (args: (out: string) => string[]) => {
   const out = path.join(
     app.getPath('temp'),
     `xivrecorder-${randomUUID()}.json`,
   );
   try {
-    await promisify(execFile)(helper(), args(dir, out), {
+    await promisify(execFile)(helper(), args(out), {
       timeout: 60_000,
       windowsHide: true,
     });
@@ -86,142 +66,32 @@ const exportJson = async (
   }
 };
 
-const exportMatches = async (since: number, timelines: boolean) => {
-  const json = await exportJson((dir, out) => [
-    dir,
-    out,
-    String(Math.max(0, Math.floor(since))),
-    ...(timelines ? ['--include-timelines'] : []),
-  ]);
-  return json === undefined ? undefined : parseJson<PvpStatsMatch[]>(json);
-};
-
-const startOf = (m: PvpStatsMatch) => m.matchStart ?? m.dutyStart ?? 0;
-
-/** For the CC Stats page, without timelines. */
-let allMatches: PvpStatsMatch[] | undefined;
-const timelines = new Map<string, PvpStatsTimeline>();
-
-const getMatches = async (refresh: boolean): Promise<PvpStatsMatch[]> => {
-  if (!availableDir()) return [];
-  if (refresh || !allMatches) {
-    const matches = await exportMatches(0, false);
-    allMatches = matches?.sort((a, b) => startOf(b) - startOf(a)) ?? allMatches;
-  }
-  return allMatches ?? [];
-};
-
-const getTimeline = async (id: string) => {
-  const known = timelines.get(id);
-  if (known) return known;
-  const json = await exportJson((dir, out) => ['--timeline', dir, id, out]);
-  const timeline = parseJson<PvpStatsTimeline | null>(json ?? 'null');
-  if (timeline) timelines.set(id, timeline);
-  return timeline;
-};
-
-const startOfVideo = (metadata: Metadata) => metadata.date ?? metadata.start;
-
-/** The closest match in the same arena. */
-export const findMatch = (metadata: Metadata, matches: PvpStatsMatch[]) => {
-  const start = startOfVideo(metadata);
-  if (!start) return undefined;
-  const { zoneID } = metadata;
-  const distance = (m: PvpStatsMatch) => Math.abs(startOf(m) - start);
-  return matches
-    .filter((m) => !zoneID || !m.territoryId || m.territoryId === zoneID)
-    .filter((m) => distance(m) <= MATCH_WINDOW_MS)
-    .sort((a, b) => distance(a) - distance(b))[0];
-};
-
-/** The match or its timeline is missing. */
-export const needsLink = (metadata: Metadata) => {
-  const { category, pvpStats } = metadata;
-  if (category !== VideoCategory.CrystallineConflict) return false;
-  if (!startOfVideo(metadata)) return false;
-  // Null means that PvpStats has no timeline for this match.
-  return !pvpStats || (!pvpStats.timeline && pvpStats.timelineId !== null);
-};
-
-export const applyMatch = (
-  metadata: Metadata,
-  match: PvpStatsMatch,
-): Metadata => {
-  const teamIds = new Map([
-    ...(match.teams.Astra?.players ?? []).map((p) => [p.name, 1] as const),
-    ...(match.teams.Umbra?.players ?? []).map((p) => [p.name, 2] as const),
-  ]);
-  const withTeam = (c: RawCombatant) => ({
-    ...c,
-    _teamId: teamIds.get(c._name ?? '') ?? c._teamId,
-  });
-  const { localTeam, winner } = match;
-  return {
-    ...metadata,
-    pvpStats: match,
-    combatants: metadata.combatants.map(withTeam),
-    player: metadata.player && withTeam(metadata.player),
-    winner,
-    localTeam,
-    ...(localTeam &&
-      winner !== 'Unknown' && {
-        result: winner === localTeam,
-        resultSource: 'pvpstats',
-      }),
-  };
-};
-
-/** Uses a single export. Returns how many were linked. */
-const link = async (videos: string[]) => {
-  const pending: { video: string; metadata: Metadata }[] = [];
-  for (const video of videos) {
-    const metadata = await readMetadata(video).catch(() => undefined);
-    if (metadata && needsLink(metadata)) pending.push({ video, metadata });
-  }
-  if (pending.length === 0) return 0;
-  const starts = pending.map((p) => startOfVideo(p.metadata) ?? Infinity);
-  const since = Math.min(...starts) - MATCH_WINDOW_MS;
-  const matches = (await exportMatches(since, true)) ?? [];
-  let linked = 0;
-  for (const { video, metadata } of pending) {
-    const match = findMatch(metadata, matches);
-    if (!match) continue;
-    await writeMetadata(video, applyMatch(metadata, match));
-    linked++;
-  }
-  console.info('[PvpStats] Linked', linked, 'of', pending.length);
-  if (linked > 0) {
-    allMatches = undefined;
-    await refreshVideos();
-  }
-  return linked;
-};
-
-export const linkVideo = async (video: string) => {
-  for (const delay of [0, ...RETRY_DELAYS_MS]) {
-    await sleep(delay);
-    if (!availableDir() || (await link([video])) > 0) return;
-  }
-  console.warn('[PvpStats] No match found for', path.basename(video));
-};
-
-export const linkAllVideos = async () => {
-  const dir = getSetting('storagePath');
-  if (!dir || !availableDir()) return 0;
-  const videos = await getSortedVideos(dir).catch(() => []);
-  return link(videos.map((v) => v.name));
-};
+/** Without timelines. */
+let exported: { version: string; matches: PvpStatsMatch[] } | undefined;
 
 export const pvpStatsApi = {
-  getPvpStatsStatus: () => {
-    const dir = databaseDir();
-    return {
-      enabled: getSetting('linkPvpStats'),
-      available: Boolean(availableDir()),
-      databasePath: dir && path.join(dir, 'data.db'),
-    };
+  /** Undefined if nothing changed since the version `known`. */
+  getPluginMatches: async (known: string) => {
+    const database = availableDatabase();
+    const version = database ? `${database.dir} ${database.time}` : '';
+    if (version === known) return undefined;
+    if (!database) return { version, matches: [] };
+    if (exported?.version !== version) {
+      const json = await exportJson((out) => [database.dir, out, '0']);
+      if (json === undefined) return undefined;
+      exported = { version, matches: parseJson(json) };
+    }
+    return exported;
   },
-  getMatches,
-  getTimeline,
-  linkAllVideos,
+  getPluginTimeline: async (id: string) => {
+    const database = availableDatabase();
+    if (!database) return null;
+    const json = await exportJson((out) => [
+      '--timeline',
+      database.dir,
+      id,
+      out,
+    ]);
+    return parseJson<PvpStatsTimeline | null>(json ?? 'null');
+  },
 };

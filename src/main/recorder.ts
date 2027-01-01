@@ -56,6 +56,7 @@ const onSignal = (signal: Signal) => {
 
 /** The window must exist, for the preview. */
 export const initObs = () => {
+  if (initialized) return;
   const window = getWindow();
   if (!window) throw new Error('No window');
   const dev = process.env.NODE_ENV === 'development';
@@ -304,15 +305,19 @@ const captureName = (mode: string) => {
   return 'XIVRecorder Game Capture';
 };
 
+export const removeVideo = () => {
+  stopWindowSearch();
+  const source = sources[SceneItem.GAME];
+  if (!source) return;
+  noobs.RemoveSourceFromScene(source);
+  noobs.DeleteSource(source);
+  sources[SceneItem.GAME] = undefined;
+};
+
 export function configureVideo() {
   const { videoSourceXPosition, videoSourceYPosition, ...settings } =
     getSettings();
-  stopWindowSearch();
-  const old = sources[SceneItem.GAME];
-  if (old) {
-    noobs.RemoveSourceFromScene(old);
-    noobs.DeleteSource(old);
-  }
+  removeVideo();
   const mode = settings.obsCaptureMode;
   const source = noobs.CreateSource(captureName(mode), mode);
   sources[SceneItem.GAME] = source;

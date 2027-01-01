@@ -12,7 +12,7 @@ export default {
   BufferStoragePathDescription:
     'Location to store temporary recordings. If left unset this will default to a folder inside the Storage Path.',
   IINACTLogPathDescription:
-    'Location of the IINACT log directory, e.g. "C:\\Users\\YourName\\Documents\\IINACT".',
+    'Location of the ACT or IINACT log directory, e.g. "C:\\Users\\YourName\\Documents\\IINACT".',
   MaxStorageDescription:
     'Maximum allowed storage that the application will consume for video files. The oldest unlocked videos will be deleted one by one to remain under the limit. Recording will not stop. Set to 0 to signify unlimited.',
   MonitorIndexDescription:
@@ -73,11 +73,11 @@ export default {
   LanguageLabel: 'Language',
   GameSettingsLabel: 'Game Settings',
   RecordCrystallineConflictLabel: 'Record Crystalline Conflict',
-  IINACTLogPathLabel: 'IINACT Log Path',
+  IINACTLogPathLabel: 'ACT or IINACT Log Path',
   RecordRaidsLabel: 'Record Raids',
   SettingsDisabledText:
     'These settings cannot be modified while a recording is active.',
-  InvalidIINACTLogPathText: 'Invalid IINACT log path',
+  InvalidIINACTLogPathText: 'Invalid ACT or IINACT log path',
   SourceHeading: 'Source',
   VideoHeading: 'Video',
   AudioHeading: 'Audio',
@@ -127,6 +127,16 @@ export default {
   StatusTitleInvalid: 'Invalid',
   StatusTitleReady: 'Ready',
   StatusTitleOverrunning: 'Overrunning',
+  StatusTitleOff: 'Off',
+  StatusDescriptionOff: 'Recording is off',
+  StatusDescriptionOffText:
+    'CC Stats still reads your matches from the log. Recording can be turned on in the settings.',
+  RecordingLabel: 'Record Videos',
+  RecordingDescription:
+    'Records your games as videos. CC Stats works without it.',
+  LinkPvpStatsLabel: 'Import PvP Tracker matches',
+  LinkPvpStatsDescription:
+    'Adds the matches of the PvP Tracker plugin to CC Stats. A match that is also in the log is shown once.',
   StatusTitleReconfiguring: 'Reconfiguring',
   StatusDescriptionRecording: 'XIV Recorder is currently recording',
   StatusDescriptionForceEnd:
@@ -136,10 +146,10 @@ export default {
   StatusDescriptionMisconfigured: 'XIV Recorder is misconfigured',
   StatusDescriptionDetectedRunning: 'Detected Final Fantasy XIV is running',
   StatusDescriptionWatchingLogs:
-    'XIV Recorder is waiting for a recordable event to appear in the IINACT log. Watching log path',
+    'XIV Recorder is waiting for a recordable event to appear in the ACT or IINACT log. Watching log path',
   StatusDescriptionTip: 'Tip',
   StatusDescriptionIfNoRecording:
-    'If recordings do not start, check IINACT is running and logging, and confirm your log path configuration is correct.',
+    'If recordings do not start, check ACT or IINACT is running and logging, and confirm your log path configuration is correct.',
   StatusDescriptionPleaseResolve:
     'Please try to resolve the error below, then restart the application.',
   StatusDescriptionOverrunning:
@@ -229,7 +239,7 @@ export default {
   ManualRecordSwitchLabel: 'Manual Recording',
   ManualRecordHotKeyLabel: 'Start/Stop Hotkey',
   ManualRecordDescription:
-    'Enables manual recording, which a user can start and stop on demand to record things not detected automatically from the IINACT log.',
+    'Enables manual recording, which a user can start and stop on demand to record things not detected automatically from the ACT or IINACT log.',
   ManualRecordHotKeyDescription:
     'Set a hotkey to manually start and stop recording.',
   ManualRecordSoundAlertLabel: 'Sound Alert',

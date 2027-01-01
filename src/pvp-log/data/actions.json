@@ -1,0 +1,3151 @@
+{
+  "9971": {
+    "en": "Optical Sight",
+    "ja": "照準",
+    "icon": 19653,
+    "cast": 1.5,
+    "recast": 5.0,
+    "radius": 10
+  },
+  "9973": {
+    "en": "Spin Crusher",
+    "ja": "スピンクラッシャー",
+    "icon": 19651,
+    "recast": 3.0,
+    "radius": 5
+  },
+  "9974": {
+    "en": "Laser X Sword",
+    "ja": "レーザーエックススウォード",
+    "icon": 19652,
+    "cast": 1.5,
+    "recast": 10.0,
+    "radius": 15
+  },
+  "9975": {
+    "en": "3000-tonze Missile",
+    "ja": "超大型ミサイル",
+    "icon": 19655,
+    "cast": 2.5,
+    "recast": 15.0,
+    "radius": 10
+  },
+  "9977": {
+    "en": "Steam Release",
+    "ja": "蒸気噴射",
+    "icon": 19654,
+    "recast": 5.0,
+    "radius": 10
+  },
+  "9978": {
+    "en": "Flarethrower",
+    "ja": "大火炎放射",
+    "icon": 19657,
+    "cast": 2.0,
+    "recast": 10.0,
+    "radius": 31
+  },
+  "9979": {
+    "en": "Double Rocket Punch",
+    "ja": "ダブルロケットパンチ",
+    "icon": 19656,
+    "recast": 3.0,
+    "radius": 3
+  },
+  "9980": {
+    "en": "Mega Beam",
+    "ja": "メガビーム",
+    "icon": 19658,
+    "cast": 2.0,
+    "recast": 15.0,
+    "radius": 70
+  },
+  "9981": {
+    "en": "Ceruleum Refill",
+    "ja": "青燐水充填",
+    "icon": 19659,
+    "recast": 30.0
+  },
+  "9982": {
+    "en": "Cannonfire",
+    "ja": "砲撃",
+    "icon": 19660,
+    "cast": 1.5,
+    "recast": 1.0,
+    "radius": 6
+  },
+  "10057": { "en": "Dismount", "ja": "降りる", "icon": 19661, "recast": 3.0 },
+  "18923": { "en": "Throwing Dagger", "ja": "投刃", "icon": 405, "job": -1 },
+  "18924": {
+    "en": "Death Blossom",
+    "ja": "血花五月雨",
+    "icon": 405,
+    "job": -1,
+    "radius": 5
+  },
+  "18925": {
+    "en": "Hakke Mujinsatsu",
+    "ja": "八卦無刃殺",
+    "icon": 405,
+    "job": -1,
+    "radius": 5
+  },
+  "28725": {
+    "en": "Elemental Impact",
+    "ja": "着弾",
+    "icon": 405,
+    "job": -1,
+    "cast": 3.0,
+    "radius": 5
+  },
+  "28726": {
+    "en": "Self-destruct",
+    "ja": "自爆",
+    "icon": 405,
+    "job": -1,
+    "cast": 3.0,
+    "radius": 70
+  },
+  "28727": { "en": "Turbulence", "ja": "乱気流", "icon": 405, "job": -1 },
+  "28728": { "en": "Turbulence", "ja": "乱気流", "icon": 405, "job": -1 },
+  "28729": {
+    "en": "Biting Wind",
+    "ja": "烈風",
+    "icon": 405,
+    "job": -1,
+    "radius": 5
+  },
+  "29054": { "en": "Guard", "ja": "防御", "icon": 9581, "recast": 30.0 },
+  "29055": {
+    "en": "Standard-issue Elixir",
+    "ja": "軍用エリクサー",
+    "icon": 9582,
+    "cast": 4.5,
+    "recast": 5.0
+  },
+  "29056": { "en": "Purify", "ja": "浄化", "icon": 9112, "recast": 4.0 },
+  "29057": { "en": "Sprint", "ja": "スプリント", "icon": 9583, "recast": 1.5 },
+  "29058": {
+    "en": "Fast Blade",
+    "ja": "ファストブレード",
+    "icon": 9119,
+    "job": 19,
+    "recast": 2.5
+  },
+  "29059": {
+    "en": "Riot Blade",
+    "ja": "ライオットソード",
+    "icon": 9122,
+    "job": 19,
+    "recast": 2.5
+  },
+  "29060": {
+    "en": "Royal Authority",
+    "ja": "ロイヤルアソリティ",
+    "icon": 9123,
+    "job": 19,
+    "recast": 2.5
+  },
+  "29061": {
+    "en": "Atonement",
+    "ja": "ロイエ",
+    "icon": 9370,
+    "job": 19,
+    "recast": 2.5
+  },
+  "29062": {
+    "en": "Holy Spirit",
+    "ja": "ホーリースピリット",
+    "icon": 9125,
+    "job": 19,
+    "recast": 12.0
+  },
+  "29065": {
+    "en": "Intervene",
+    "ja": "インターヴィーン",
+    "icon": 9369,
+    "job": 19,
+    "recast": 15.0
+  },
+  "29066": {
+    "en": "Guardian",
+    "ja": "ガーディアン",
+    "icon": 9584,
+    "job": 19,
+    "recast": 30.0
+  },
+  "29067": {
+    "en": "Holy Sheltron",
+    "ja": "ホーリーシェルトロン",
+    "icon": 9585,
+    "job": 19,
+    "recast": 16.0
+  },
+  "29068": {
+    "en": "Holy Sheltron",
+    "ja": "ホーリーシェルトロン",
+    "icon": 405,
+    "job": 19,
+    "radius": 6
+  },
+  "29069": {
+    "en": "Phalanx",
+    "ja": "ファランクス",
+    "icon": 9586,
+    "job": 19,
+    "recast": 10.0,
+    "radius": 15,
+    "limitBreak": true
+  },
+  "29071": {
+    "en": "Blade of Faith",
+    "ja": "ブレード・オブ・フェイス",
+    "icon": 9587,
+    "job": 19,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29072": {
+    "en": "Blade of Truth",
+    "ja": "ブレード・オブ・トゥルース",
+    "icon": 9588,
+    "job": 19,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29073": {
+    "en": "Blade of Valor",
+    "ja": "ブレード・オブ・ヴァラー",
+    "icon": 9589,
+    "job": 19,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29074": {
+    "en": "Heavy Swing",
+    "ja": "ヘヴィスウィング",
+    "icon": 9131,
+    "job": 21,
+    "recast": 2.5
+  },
+  "29075": {
+    "en": "Maim",
+    "ja": "メイム",
+    "icon": 9134,
+    "job": 21,
+    "recast": 2.5
+  },
+  "29076": {
+    "en": "Storm's Path",
+    "ja": "シュトルムヴィント",
+    "icon": 9135,
+    "job": 21,
+    "recast": 2.5
+  },
+  "29077": {
+    "en": "Inner Chaos",
+    "ja": "インナーカオス",
+    "icon": 9429,
+    "job": 21,
+    "recast": 2.5
+  },
+  "29078": {
+    "en": "Fell Cleave",
+    "ja": "フェルクリーヴ",
+    "icon": 9136,
+    "job": 21,
+    "recast": 2.5
+  },
+  "29079": {
+    "en": "Onslaught",
+    "ja": "オンスロート",
+    "icon": 9138,
+    "job": 21,
+    "recast": 10.0
+  },
+  "29080": {
+    "en": "Orogeny",
+    "ja": "オロジェネシス",
+    "icon": 9694,
+    "job": 21,
+    "recast": 20.0,
+    "radius": 6
+  },
+  "29081": {
+    "en": "Blota",
+    "ja": "ブロート",
+    "icon": 9590,
+    "job": 21,
+    "recast": 16.0
+  },
+  "29082": {
+    "en": "Bloodwhetting",
+    "ja": "原初の血気",
+    "icon": 9591,
+    "job": 21,
+    "recast": 20.0
+  },
+  "29083": {
+    "en": "Primal Scream",
+    "ja": "原初の怒号",
+    "icon": 9592,
+    "job": 21,
+    "recast": 10.0,
+    "radius": 12,
+    "limitBreak": true
+  },
+  "29084": {
+    "en": "Primal Rend",
+    "ja": "プライマルレンド",
+    "icon": 9593,
+    "job": 21,
+    "recast": 20.0,
+    "radius": 5
+  },
+  "29085": {
+    "en": "Hard Slash",
+    "ja": "ヘヴィスラッシュ",
+    "icon": 9142,
+    "job": 32,
+    "recast": 2.5
+  },
+  "29086": {
+    "en": "Syphon Strike",
+    "ja": "サイフォンストライク",
+    "icon": 9145,
+    "job": 32,
+    "recast": 2.5
+  },
+  "29087": {
+    "en": "Souleater",
+    "ja": "ソウルイーター",
+    "icon": 9146,
+    "job": 32,
+    "recast": 2.5
+  },
+  "29088": {
+    "en": "Bloodspiller",
+    "ja": "ブラッドスピラー",
+    "icon": 784,
+    "job": 32,
+    "recast": 2.5
+  },
+  "29089": {
+    "en": "●アビサルドレイン",
+    "ja": "●アビサルドレイン",
+    "icon": 405,
+    "job": -1,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29090": {
+    "en": "●漆黒の剣",
+    "ja": "●漆黒の剣",
+    "icon": 9468,
+    "job": -1,
+    "recast": 1.0
+  },
+  "29091": {
+    "en": "Shadowbringer",
+    "ja": "シャドウブリンガー",
+    "icon": 9594,
+    "job": 32,
+    "recast": 1.0,
+    "radius": 10
+  },
+  "29092": {
+    "en": "Plunge",
+    "ja": "プランジカット",
+    "icon": 9150,
+    "job": 32,
+    "recast": 12.0
+  },
+  "29093": {
+    "en": "the Blackest Night",
+    "ja": "ブラックナイト",
+    "icon": 9152,
+    "job": 32,
+    "recast": 16.0
+  },
+  "29094": {
+    "en": "Salted Earth",
+    "ja": "ソルトアース",
+    "icon": 9595,
+    "job": 32,
+    "recast": 28.0,
+    "radius": 10
+  },
+  "29095": {
+    "en": "Salt and Darkness",
+    "ja": "ソルト・アンド・ダーク",
+    "icon": 9596,
+    "job": 32,
+    "recast": 10.0
+  },
+  "29096": {
+    "en": "Salt and Darkness",
+    "ja": "ソルト・アンド・ダーク",
+    "icon": 405,
+    "job": 32,
+    "radius": 5
+  },
+  "29097": {
+    "en": "Eventide",
+    "ja": "イーブンタイド",
+    "icon": 9597,
+    "job": 32,
+    "recast": 10.0,
+    "radius": 30,
+    "limitBreak": true
+  },
+  "29098": {
+    "en": "Keen Edge",
+    "ja": "キーンエッジ",
+    "icon": 9352,
+    "job": 37,
+    "recast": 2.5
+  },
+  "29099": {
+    "en": "Brutal Shell",
+    "ja": "ブルータルシェル",
+    "icon": 9353,
+    "job": 37,
+    "recast": 2.5
+  },
+  "29100": {
+    "en": "Solid Barrel",
+    "ja": "ソリッドバレル",
+    "icon": 9354,
+    "job": 37,
+    "recast": 2.5
+  },
+  "29101": {
+    "en": "Burst Strike",
+    "ja": "バーストストライク",
+    "icon": 9357,
+    "job": 37,
+    "recast": 2.5
+  },
+  "29102": {
+    "en": "Gnashing Fang",
+    "ja": "ビートファング",
+    "icon": 9364,
+    "job": 37,
+    "recast": 16.0
+  },
+  "29103": {
+    "en": "Savage Claw",
+    "ja": "サベッジクロウ",
+    "icon": 9365,
+    "job": 37,
+    "recast": 2.5
+  },
+  "29104": {
+    "en": "Wicked Talon",
+    "ja": "ウィケッドタロン",
+    "icon": 9366,
+    "job": 37,
+    "recast": 2.5
+  },
+  "29106": {
+    "en": "Continuation",
+    "ja": "コンティニュエーション",
+    "icon": 9361,
+    "job": 37,
+    "recast": 1.0
+  },
+  "29107": {
+    "en": "Hypervelocity",
+    "ja": "ハイパーヴェロシティ",
+    "icon": 9599,
+    "job": 37,
+    "recast": 1.0
+  },
+  "29108": {
+    "en": "Jugular Rip",
+    "ja": "ジャギュラーリップ",
+    "icon": 9358,
+    "job": 37,
+    "recast": 1.0
+  },
+  "29109": {
+    "en": "Abdomen Tear",
+    "ja": "アブドメンテアー",
+    "icon": 9359,
+    "job": 37,
+    "recast": 1.0
+  },
+  "29110": {
+    "en": "Eye Gouge",
+    "ja": "アイガウジ",
+    "icon": 9360,
+    "job": 37,
+    "recast": 1.0
+  },
+  "29123": {
+    "en": "Rough Divide",
+    "ja": "ラフディバイド",
+    "icon": 9355,
+    "job": 37,
+    "recast": 14.0
+  },
+  "29124": {
+    "en": "Draw and Junction",
+    "ja": "ブラッドドロー",
+    "icon": 784,
+    "job": -1,
+    "recast": 24.0
+  },
+  "29128": {
+    "en": "Blasting Zone",
+    "ja": "ブラスティングゾーン",
+    "icon": 9602,
+    "job": 37,
+    "recast": 16.0
+  },
+  "29130": {
+    "en": "Relentless Rush",
+    "ja": "連続剣",
+    "icon": 9603,
+    "job": 37,
+    "recast": 10.0,
+    "radius": 6,
+    "limitBreak": true
+  },
+  "29131": {
+    "en": "Terminal Trigger",
+    "ja": "フィニッシュトリガー",
+    "icon": 9604,
+    "job": 37,
+    "recast": 1.0,
+    "radius": 6,
+    "limitBreak": true
+  },
+  "29223": {
+    "en": "Glare III",
+    "ja": "グレアガ",
+    "icon": 9605,
+    "job": 24,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29224": {
+    "en": "Cure II",
+    "ja": "ケアルラ",
+    "icon": 9274,
+    "job": 24,
+    "cast": 1.5,
+    "recast": 12.0
+  },
+  "29225": {
+    "en": "Cure III",
+    "ja": "ケアルガ",
+    "icon": 9606,
+    "job": 24,
+    "recast": 2.5,
+    "radius": 10
+  },
+  "29226": {
+    "en": "Afflatus Misery",
+    "ja": "ハート・オブ・ミゼリ",
+    "icon": 9436,
+    "job": 24,
+    "recast": 16.0,
+    "radius": 5
+  },
+  "29227": {
+    "en": "Aquaveil",
+    "ja": "アクアヴェール",
+    "icon": 9607,
+    "job": 24,
+    "recast": 18.0
+  },
+  "29228": {
+    "en": "Miracle of Nature",
+    "ja": "ミラクル・オブ・ネイチャー",
+    "icon": 9608,
+    "job": 24,
+    "recast": 24.0
+  },
+  "29229": {
+    "en": "Seraph Strike",
+    "ja": "セラフストライク",
+    "icon": 9609,
+    "job": 24,
+    "recast": 20.0,
+    "radius": 10
+  },
+  "29230": {
+    "en": "Afflatus Purgation",
+    "ja": "ハート・オブ・パーゲーション",
+    "icon": 9610,
+    "job": 24,
+    "recast": 10.0,
+    "radius": 40,
+    "limitBreak": true
+  },
+  "29231": {
+    "en": "Broil IV",
+    "ja": "極炎法",
+    "icon": 9611,
+    "job": 28,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29232": {
+    "en": "Adloquium",
+    "ja": "鼓舞激励の策",
+    "icon": 9283,
+    "job": 28,
+    "recast": 12.0
+  },
+  "29233": {
+    "en": "Biolysis",
+    "ja": "蠱毒法",
+    "icon": 9390,
+    "job": 28,
+    "recast": 16.0
+  },
+  "29234": {
+    "en": "Deployment Tactics",
+    "ja": "展開戦術",
+    "icon": 9612,
+    "job": 28,
+    "recast": 12.0,
+    "radius": 15
+  },
+  "29236": {
+    "en": "Expedient",
+    "ja": "疾風怒濤の計",
+    "icon": 9613,
+    "job": 28,
+    "recast": 30.0,
+    "radius": 15
+  },
+  "29237": {
+    "en": "Summon Seraph",
+    "ja": "サモン・セラフィム",
+    "icon": 9080,
+    "job": 28,
+    "recast": 60.0,
+    "radius": 1
+  },
+  "29240": {
+    "en": "Seraphic Veil",
+    "ja": "セラフィックヴェール",
+    "icon": 9388,
+    "job": -1,
+    "recast": 2.5
+  },
+  "29241": {
+    "en": "Consolation",
+    "ja": "コンソレイション",
+    "icon": 784,
+    "job": -1,
+    "recast": 20.0,
+    "radius": 20
+  },
+  "29242": {
+    "en": "Fall Malefic",
+    "ja": "フォールマレフィク",
+    "icon": 9616,
+    "job": 33,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29243": {
+    "en": "Aspected Benefic",
+    "ja": "アスペクト・ベネフィク",
+    "icon": 9420,
+    "job": 33,
+    "recast": 12.0
+  },
+  "29244": {
+    "en": "Gravity II",
+    "ja": "グラビラ",
+    "icon": 9617,
+    "job": 33,
+    "recast": 16.0,
+    "radius": 8
+  },
+  "29245": {
+    "en": "Double Cast",
+    "ja": "ダブルキャスト",
+    "icon": 9618,
+    "job": 33,
+    "recast": 12.0
+  },
+  "29246": {
+    "en": "Fall Malefic",
+    "ja": "フォールマレフィク",
+    "icon": 9616,
+    "job": 33,
+    "recast": 12.0
+  },
+  "29247": {
+    "en": "Aspected Benefic",
+    "ja": "アスペクト・ベネフィク",
+    "icon": 9420,
+    "job": 33,
+    "recast": 12.0
+  },
+  "29248": {
+    "en": "Gravity II",
+    "ja": "グラビラ",
+    "icon": 9617,
+    "job": 33,
+    "recast": 12.0,
+    "radius": 8
+  },
+  "29253": {
+    "en": "Macrocosmos",
+    "ja": "マクロコスモス",
+    "icon": 9619,
+    "job": 33,
+    "recast": 30.0,
+    "radius": 20
+  },
+  "29254": {
+    "en": "Microcosmos",
+    "ja": "ミクロコスモス",
+    "icon": 9620,
+    "job": 33,
+    "recast": 1.0,
+    "radius": 20
+  },
+  "29255": {
+    "en": "Celestial River",
+    "ja": "星河一天",
+    "icon": 9621,
+    "job": 33,
+    "recast": 10.0,
+    "radius": 15,
+    "limitBreak": true
+  },
+  "29256": {
+    "en": "Dosis III",
+    "ja": "ドシスIII",
+    "icon": 9567,
+    "job": 40,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29257": {
+    "en": "Eukrasian Dosis III",
+    "ja": "エウクラシア・ドシスIII",
+    "icon": 9568,
+    "job": 40,
+    "recast": 1.5
+  },
+  "29258": {
+    "en": "Eukrasia",
+    "ja": "エウクラシア",
+    "icon": 9573,
+    "job": 40,
+    "recast": 12.0
+  },
+  "29259": {
+    "en": "Phlegma III",
+    "ja": "フレグマIII",
+    "icon": 9574,
+    "job": 40,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "29260": {
+    "en": "Pneuma",
+    "ja": "プネウマ",
+    "icon": 9575,
+    "job": 40,
+    "cast": 1.5,
+    "recast": 28.0,
+    "radius": 25
+  },
+  "29261": {
+    "en": "Icarus",
+    "ja": "イカロス",
+    "icon": 9579,
+    "job": 40,
+    "recast": 10.0
+  },
+  "29262": {
+    "en": "Toxikon",
+    "ja": "トキシコン",
+    "icon": 9622,
+    "job": 40,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "29263": {
+    "en": "Toxikon II",
+    "ja": "トキシコンII",
+    "icon": 9623,
+    "job": 40,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "29264": {
+    "en": "Kardia",
+    "ja": "カルディア",
+    "icon": 9580,
+    "job": 40,
+    "recast": 1.0
+  },
+  "29265": { "en": "カルディア", "ja": "カルディア", "icon": 405, "job": 40 },
+  "29266": {
+    "en": "Mesotes",
+    "ja": "メソテース",
+    "icon": 9624,
+    "job": 40,
+    "recast": 10.0,
+    "radius": 5,
+    "limitBreak": true
+  },
+  "29267": {
+    "en": "Mesotes",
+    "ja": "メソテース",
+    "icon": 9624,
+    "job": 40,
+    "recast": 20.0,
+    "radius": 5,
+    "limitBreak": true
+  },
+  "29391": {
+    "en": "Powerful Shot",
+    "ja": "パワーショット",
+    "icon": 9625,
+    "job": 23,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29392": {
+    "en": "Pitch Perfect",
+    "ja": "ピッチパーフェクト",
+    "icon": 9218,
+    "job": 23,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29393": {
+    "en": "Apex Arrow",
+    "ja": "エイペックスアロー",
+    "icon": 9402,
+    "job": 23,
+    "recast": 20.0,
+    "radius": 25
+  },
+  "29394": {
+    "en": "Blast Arrow",
+    "ja": "ブラストアロー",
+    "icon": 9626,
+    "job": 23,
+    "recast": 2.5,
+    "radius": 25
+  },
+  "29395": {
+    "en": "Silent Nocturne",
+    "ja": "黙者のノクターン",
+    "icon": 9627,
+    "job": 23,
+    "recast": 20.0
+  },
+  "29399": {
+    "en": "Repelling Shot",
+    "ja": "リペリングショット",
+    "icon": 9215,
+    "job": 23,
+    "recast": 10.0
+  },
+  "29400": {
+    "en": "the Warden's Paean",
+    "ja": "時神のピーアン",
+    "icon": 9628,
+    "job": 23,
+    "recast": 24.0
+  },
+  "29401": {
+    "en": "Final Fantasia",
+    "ja": "英雄のファンタジア",
+    "icon": 9629,
+    "job": 23,
+    "recast": 10.0,
+    "limitBreak": true
+  },
+  "29402": {
+    "en": "Blast Charge",
+    "ja": "チャージブラスト",
+    "icon": 9630,
+    "job": 31,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29403": {
+    "en": "Heat Blast",
+    "ja": "ヒートブラスト",
+    "icon": 784,
+    "job": 31,
+    "recast": 1.5
+  },
+  "29404": {
+    "en": "Scattergun",
+    "ja": "スキャッターガン",
+    "icon": 9631,
+    "job": 31,
+    "recast": 16.0,
+    "radius": 12
+  },
+  "29405": {
+    "en": "Drill",
+    "ja": "ドリル",
+    "icon": 9394,
+    "job": 31,
+    "recast": 10.0
+  },
+  "29406": {
+    "en": "Bioblaster",
+    "ja": "バイオブラスト",
+    "icon": 9395,
+    "job": 31,
+    "recast": 10.0,
+    "radius": 12
+  },
+  "29407": {
+    "en": "Air Anchor",
+    "ja": "エアアンカー",
+    "icon": 9392,
+    "job": 31,
+    "recast": 10.0
+  },
+  "29408": {
+    "en": "Chain Saw",
+    "ja": "回転のこぎり",
+    "icon": 9632,
+    "job": 31,
+    "recast": 10.0,
+    "radius": 25
+  },
+  "29409": {
+    "en": "Wildfire",
+    "ja": "ワイルドファイア",
+    "icon": 9231,
+    "job": 31,
+    "recast": 24.0
+  },
+  "29410": {
+    "en": "Wildfire",
+    "ja": "ワイルドファイア",
+    "icon": 405,
+    "job": 31,
+    "radius": 5
+  },
+  "29411": {
+    "en": "Wildfire",
+    "ja": "ワイルドファイア",
+    "icon": 405,
+    "job": 31,
+    "radius": 5
+  },
+  "29412": {
+    "en": "Bishop Autoturret",
+    "ja": "オートタレット・ビショップ",
+    "icon": 9633,
+    "job": 31,
+    "recast": 30.0,
+    "radius": 5
+  },
+  "29413": {
+    "en": "Aether Mortar",
+    "ja": "エーテルモーター",
+    "icon": 9634,
+    "job": -1,
+    "cast": 1.0,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "29414": {
+    "en": "Analysis",
+    "ja": "アナライズ",
+    "icon": 9635,
+    "job": 31,
+    "recast": 20.0
+  },
+  "29415": {
+    "en": "Marksman's Spite",
+    "ja": "魔弾の射手",
+    "icon": 9636,
+    "job": 31,
+    "recast": 10.0,
+    "limitBreak": true
+  },
+  "29416": {
+    "en": "Cascade",
+    "ja": "カスケード",
+    "icon": 9442,
+    "job": 38,
+    "recast": 2.5
+  },
+  "29417": {
+    "en": "Fountain",
+    "ja": "ファウンテン",
+    "icon": 9443,
+    "job": 38,
+    "recast": 2.5
+  },
+  "29418": {
+    "en": "Reverse Cascade",
+    "ja": "リバースカスケード",
+    "icon": 9444,
+    "job": 38,
+    "recast": 2.5
+  },
+  "29419": {
+    "en": "Fountainfall",
+    "ja": "ファウンテンフォール",
+    "icon": 9445,
+    "job": 38,
+    "recast": 2.5
+  },
+  "29420": {
+    "en": "Saber Dance",
+    "ja": "剣の舞い",
+    "icon": 9457,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29421": {
+    "en": "Starfall Dance",
+    "ja": "流星の舞い",
+    "icon": 9637,
+    "job": 38,
+    "recast": 20.0,
+    "radius": 25
+  },
+  "29422": {
+    "en": "Honing Dance",
+    "ja": "刃の舞い",
+    "icon": 9638,
+    "job": 38,
+    "recast": 20.0,
+    "radius": 6
+  },
+  "29423": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 9639,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 15
+  },
+  "29424": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 9639,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 15
+  },
+  "29425": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 9639,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 15
+  },
+  "29426": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 9639,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 15
+  },
+  "29427": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 9639,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 15
+  },
+  "29428": {
+    "en": "Fan Dance",
+    "ja": "扇の舞い",
+    "icon": 9640,
+    "job": 38,
+    "recast": 20.0,
+    "radius": 15
+  },
+  "29429": {
+    "en": "Curing Waltz",
+    "ja": "癒やしのワルツ",
+    "icon": 9455,
+    "job": 38,
+    "recast": 20.0,
+    "radius": 5
+  },
+  "29430": {
+    "en": "En Avant",
+    "ja": "アン・アヴァン",
+    "icon": 9450,
+    "job": 38,
+    "recast": 10.0
+  },
+  "29431": {
+    "en": "Closed Position",
+    "ja": "クローズドポジション",
+    "icon": 9456,
+    "job": 38,
+    "recast": 1.0
+  },
+  "29432": {
+    "en": "Contradance",
+    "ja": "コントラダンス",
+    "icon": 9641,
+    "job": 38,
+    "recast": 10.0,
+    "radius": 15,
+    "limitBreak": true
+  },
+  "29469": {
+    "en": "Terminal Trigger",
+    "ja": "フィニッシュトリガー",
+    "icon": 9604,
+    "job": 37,
+    "recast": 1.0,
+    "radius": 6,
+    "limitBreak": true
+  },
+  "29470": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 9639,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 15
+  },
+  "29475": {
+    "en": "Dragon Kick",
+    "ja": "双竜脚",
+    "icon": 9156,
+    "job": 20,
+    "recast": 2.5
+  },
+  "29476": {
+    "en": "Twin Snakes",
+    "ja": "双掌打",
+    "icon": 9157,
+    "job": 20,
+    "recast": 2.5
+  },
+  "29477": {
+    "en": "Demolish",
+    "ja": "破砕拳",
+    "icon": 9158,
+    "job": 20,
+    "recast": 2.5
+  },
+  "29478": {
+    "en": "Phantom Rush",
+    "ja": "夢幻闘舞",
+    "icon": 9642,
+    "job": 20,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29481": {
+    "en": "Rising Phoenix",
+    "ja": "鳳凰の舞",
+    "icon": 9643,
+    "job": 20,
+    "recast": 12.0,
+    "radius": 6
+  },
+  "29482": {
+    "en": "Riddle of Earth",
+    "ja": "金剛の極意",
+    "icon": 9161,
+    "job": 20,
+    "recast": 24.0
+  },
+  "29483": {
+    "en": "Earth's Reply",
+    "ja": "金剛転輪",
+    "icon": 9644,
+    "job": 20,
+    "recast": 1.0,
+    "radius": 6
+  },
+  "29484": {
+    "en": "Thunderclap",
+    "ja": "抜重歩法",
+    "icon": 9645,
+    "job": 20,
+    "recast": 8.0
+  },
+  "29485": {
+    "en": "Meteodrive",
+    "ja": "メテオドライヴ",
+    "icon": 9646,
+    "job": 20,
+    "recast": 10.0,
+    "limitBreak": true
+  },
+  "29486": {
+    "en": "Raiden Thrust",
+    "ja": "竜眼雷電",
+    "icon": 9461,
+    "job": 22,
+    "recast": 2.5
+  },
+  "29487": {
+    "en": "Fang and Claw",
+    "ja": "竜牙竜爪",
+    "icon": 9167,
+    "job": 22,
+    "recast": 2.5
+  },
+  "29488": {
+    "en": "Wheeling Thrust",
+    "ja": "竜尾大車輪",
+    "icon": 9171,
+    "job": 22,
+    "recast": 2.5
+  },
+  "29489": {
+    "en": "Heavens' Thrust",
+    "ja": "ヘヴンスラスト",
+    "icon": 9647,
+    "job": 22,
+    "recast": 2.5
+  },
+  "29490": {
+    "en": "Chaotic Spring",
+    "ja": "桜華繚乱",
+    "icon": 9648,
+    "job": 22,
+    "recast": 16.0
+  },
+  "29491": {
+    "en": "Geirskogul",
+    "ja": "ゲイルスコグル",
+    "icon": 9178,
+    "job": 22,
+    "recast": 20.0,
+    "radius": 15
+  },
+  "29492": {
+    "en": "Nastrond",
+    "ja": "ナーストレンド",
+    "icon": 9179,
+    "job": 22,
+    "recast": 1.0,
+    "radius": 15
+  },
+  "29493": {
+    "en": "High Jump",
+    "ja": "ハイジャンプ",
+    "icon": 9649,
+    "job": 22,
+    "recast": 10.0
+  },
+  "29494": {
+    "en": "Elusive Jump",
+    "ja": "イルーシブジャンプ",
+    "icon": 9176,
+    "job": 22,
+    "recast": 20.0
+  },
+  "29495": {
+    "en": "Wyrmwind Thrust",
+    "ja": "天竜点睛",
+    "icon": 9650,
+    "job": 22,
+    "recast": 2.5,
+    "radius": 20
+  },
+  "29496": {
+    "en": "Horrid Roar",
+    "ja": "ホリッドロア",
+    "icon": 9651,
+    "job": 22,
+    "recast": 20.0,
+    "radius": 10
+  },
+  "29497": {
+    "en": "Sky High",
+    "ja": "スカイハイ",
+    "icon": 9652,
+    "job": 22,
+    "recast": 10.0,
+    "limitBreak": true
+  },
+  "29498": {
+    "en": "Sky Shatter",
+    "ja": "スカイシャッター",
+    "icon": 9653,
+    "job": 22,
+    "recast": 1.0,
+    "radius": 10,
+    "limitBreak": true
+  },
+  "29499": {
+    "en": "Sky Shatter",
+    "ja": "スカイシャッター",
+    "icon": 9653,
+    "job": 22,
+    "recast": 1.0,
+    "radius": 10,
+    "limitBreak": true
+  },
+  "29500": {
+    "en": "Spinning Edge",
+    "ja": "双刃旋",
+    "icon": 9180,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29501": {
+    "en": "Gust Slash",
+    "ja": "風断ち",
+    "icon": 9181,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29502": {
+    "en": "Aeolian Edge",
+    "ja": "旋風刃",
+    "icon": 9182,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29503": {
+    "en": "Assassinate",
+    "ja": "終撃",
+    "icon": 9187,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29504": {
+    "en": "Goka Mekkyaku",
+    "ja": "劫火滅却の術",
+    "icon": 9434,
+    "job": 30,
+    "recast": 2.5,
+    "radius": 8
+  },
+  "29505": {
+    "en": "Fuma Shuriken",
+    "ja": "風魔手裏剣",
+    "icon": 9654,
+    "job": 30,
+    "recast": 10.0
+  },
+  "29506": {
+    "en": "Hyosho Ranryu",
+    "ja": "氷晶乱流の術",
+    "icon": 9435,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29507": {
+    "en": "Three Mudra",
+    "ja": "三印自在",
+    "icon": 9189,
+    "job": 30,
+    "recast": 15.0
+  },
+  "29508": {
+    "en": "Meisui",
+    "ja": "命水",
+    "icon": 9655,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29510": {
+    "en": "Forked Raiju",
+    "ja": "月影雷獣爪",
+    "icon": 9656,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29511": {
+    "en": "Bunshin",
+    "ja": "分身の術",
+    "icon": 9657,
+    "job": 30,
+    "recast": 30.0
+  },
+  "29512": {
+    "en": "Huton",
+    "ja": "風遁の術",
+    "icon": 9658,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29513": {
+    "en": "Shukuchi",
+    "ja": "縮地",
+    "icon": 9185,
+    "job": 30,
+    "recast": 20.0,
+    "radius": 1
+  },
+  "29514": {
+    "en": "Doton",
+    "ja": "土遁の術",
+    "icon": 9659,
+    "job": 30,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29515": {
+    "en": "Seiton Tenchu",
+    "ja": "星遁天誅",
+    "icon": 9661,
+    "job": 30,
+    "recast": 10.0,
+    "limitBreak": true
+  },
+  "29516": {
+    "en": "Seiton Tenchu",
+    "ja": "星遁天誅",
+    "icon": 9661,
+    "job": 30,
+    "recast": 1.0,
+    "limitBreak": true
+  },
+  "29517": { "en": "Spinning Edge", "ja": "双刃旋", "icon": 405, "job": -1 },
+  "29518": { "en": "Gust Slash", "ja": "風断ち", "icon": 405, "job": -1 },
+  "29519": { "en": "Aeolian Edge", "ja": "旋風刃", "icon": 405, "job": -1 },
+  "29520": { "en": "Assassinate", "ja": "終撃", "icon": 405, "job": -1 },
+  "29521": {
+    "en": "Fuma Shuriken",
+    "ja": "風魔手裏剣",
+    "icon": 405,
+    "job": -1
+  },
+  "29522": { "en": "Forked Raiju", "ja": "月影雷獣爪", "icon": 405, "job": -1 },
+  "29523": {
+    "en": "Yukikaze",
+    "ja": "雪風",
+    "icon": 9197,
+    "job": 34,
+    "recast": 2.5
+  },
+  "29524": {
+    "en": "Gekko",
+    "ja": "月光",
+    "icon": 9198,
+    "job": 34,
+    "recast": 2.5
+  },
+  "29525": {
+    "en": "Kasha",
+    "ja": "花車",
+    "icon": 9199,
+    "job": 34,
+    "recast": 2.5
+  },
+  "29526": {
+    "en": "Hyosetsu",
+    "ja": "氷雪",
+    "icon": 9662,
+    "job": 34,
+    "recast": 2.0,
+    "radius": 6
+  },
+  "29527": {
+    "en": "Mangetsu",
+    "ja": "満月",
+    "icon": 9494,
+    "job": 34,
+    "recast": 2.0,
+    "radius": 6
+  },
+  "29528": {
+    "en": "Oka",
+    "ja": "桜花",
+    "icon": 9495,
+    "job": 34,
+    "recast": 2.0,
+    "radius": 6
+  },
+  "29530": {
+    "en": "Ogi Namikiri",
+    "ja": "奥義波切",
+    "icon": 9663,
+    "job": 34,
+    "cast": 1.5,
+    "recast": 16.0,
+    "radius": 8
+  },
+  "29531": {
+    "en": "Kaeshi: Namikiri",
+    "ja": "返し波切",
+    "icon": 9664,
+    "job": 34,
+    "recast": 2.5,
+    "radius": 8
+  },
+  "29532": {
+    "en": "Hissatsu: Soten",
+    "ja": "必殺剣・早天",
+    "icon": 9209,
+    "job": 34,
+    "recast": 10.0
+  },
+  "29533": {
+    "en": "Hissatsu: Chiten",
+    "ja": "必殺剣・地天",
+    "icon": 9207,
+    "job": 34,
+    "recast": 24.0
+  },
+  "29534": { "en": "Chiten-gaeshi", "ja": "地天返し", "icon": 405, "job": -1 },
+  "29535": {
+    "en": "Mineuchi",
+    "ja": "峰打ち",
+    "icon": 9665,
+    "job": 34,
+    "recast": 16.0
+  },
+  "29536": {
+    "en": "Meikyo Shisui",
+    "ja": "明鏡止水",
+    "icon": 9206,
+    "job": 34,
+    "recast": 20.0
+  },
+  "29537": {
+    "en": "Zantetsuken",
+    "ja": "斬鉄剣",
+    "icon": 9666,
+    "job": 34,
+    "recast": 10.0,
+    "radius": 5,
+    "limitBreak": true
+  },
+  "29538": {
+    "en": "Slice",
+    "ja": "スライス",
+    "icon": 9540,
+    "job": 39,
+    "recast": 2.5
+  },
+  "29539": {
+    "en": "Waxing Slice",
+    "ja": "ワクシングスライス",
+    "icon": 9541,
+    "job": 39,
+    "recast": 2.5
+  },
+  "29540": {
+    "en": "Infernal Slice",
+    "ja": "インファナルスライス",
+    "icon": 9542,
+    "job": 39,
+    "recast": 2.5
+  },
+  "29543": {
+    "en": "Void Reaping",
+    "ja": "ヴォイドリーパー",
+    "icon": 9545,
+    "job": 39,
+    "recast": 1.5
+  },
+  "29544": {
+    "en": "Cross Reaping",
+    "ja": "クロスリーパー",
+    "icon": 9546,
+    "job": 39,
+    "recast": 1.5
+  },
+  "29545": {
+    "en": "Harvest Moon",
+    "ja": "ハーベストムーン",
+    "icon": 9667,
+    "job": 39,
+    "recast": 16.0,
+    "radius": 5
+  },
+  "29546": {
+    "en": "Plentiful Harvest",
+    "ja": "プレンティフルハーベスト",
+    "icon": 9668,
+    "job": 39,
+    "recast": 60.0,
+    "radius": 15
+  },
+  "29547": {
+    "en": "Grim Swathe",
+    "ja": "シーフスウェーズ",
+    "icon": 9558,
+    "job": 39,
+    "recast": 12.0,
+    "radius": 8
+  },
+  "29548": {
+    "en": "Lemure's Slice",
+    "ja": "レムールサイズ",
+    "icon": 9561,
+    "job": 39,
+    "recast": 20.0,
+    "radius": 8
+  },
+  "29549": {
+    "en": "Death Warrant",
+    "ja": "デスワラント",
+    "icon": 9669,
+    "job": 39,
+    "recast": 24.0
+  },
+  "29550": {
+    "en": "Hell's Ingress",
+    "ja": "ヘルズイングレス",
+    "icon": 9562,
+    "job": 39,
+    "recast": 10.0
+  },
+  "29551": {
+    "en": "Regress",
+    "ja": "リターン",
+    "icon": 9564,
+    "job": 39,
+    "recast": 1.0
+  },
+  "29552": {
+    "en": "Arcane Crest",
+    "ja": "アルケインクレスト",
+    "icon": 9565,
+    "job": 39,
+    "recast": 20.0
+  },
+  "29553": {
+    "en": "Tenebrae Lemurum",
+    "ja": "レムール・テネブレー",
+    "icon": 9670,
+    "job": 39,
+    "recast": 10.0,
+    "radius": 10,
+    "limitBreak": true
+  },
+  "29554": {
+    "en": "Communio",
+    "ja": "コムニオ",
+    "icon": 9552,
+    "job": 39,
+    "cast": 1.5,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29557": {
+    "en": "Relentless Rush",
+    "ja": "連続剣",
+    "icon": 405,
+    "job": 37,
+    "radius": 6
+  },
+  "29558": {
+    "en": "Honing Dance",
+    "ja": "刃の舞い",
+    "icon": 405,
+    "job": 38,
+    "radius": 6
+  },
+  "29559": {
+    "en": "Hollow Nozuchi",
+    "ja": "幻影野槌",
+    "icon": 9660,
+    "job": 30,
+    "radius": 5
+  },
+  "29603": {
+    "en": "Death Warrant",
+    "ja": "デスワラント",
+    "icon": 405,
+    "job": 39
+  },
+  "29649": {
+    "en": "Fire",
+    "ja": "ファイア",
+    "icon": 9234,
+    "job": 25,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29650": {
+    "en": "Fire IV",
+    "ja": "ファイジャ",
+    "icon": 9239,
+    "job": 25,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29651": {
+    "en": "Flare",
+    "ja": "フレア",
+    "icon": 9242,
+    "job": 25,
+    "cast": 1.5,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29653": {
+    "en": "Blizzard",
+    "ja": "ブリザド",
+    "icon": 9235,
+    "job": 25,
+    "recast": 2.5
+  },
+  "29654": {
+    "en": "Blizzard IV",
+    "ja": "ブリザジャ",
+    "icon": 9240,
+    "job": 25,
+    "recast": 2.5
+  },
+  "29655": {
+    "en": "Freeze",
+    "ja": "フリーズ",
+    "icon": 9243,
+    "job": 25,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29657": {
+    "en": "Burst",
+    "ja": "バースト",
+    "icon": 9671,
+    "job": 25,
+    "recast": 20.0,
+    "radius": 6
+  },
+  "29658": {
+    "en": "Xenoglossy",
+    "ja": "ゼノグロシー",
+    "icon": 9404,
+    "job": 25,
+    "recast": 15.0
+  },
+  "29660": {
+    "en": "Aetherial Manipulation",
+    "ja": "エーテリアルステップ",
+    "icon": 9245,
+    "job": 25,
+    "recast": 8.0
+  },
+  "29662": {
+    "en": "Soul Resonance",
+    "ja": "ソウルレゾナンス",
+    "icon": 9673,
+    "job": 25,
+    "recast": 10.0,
+    "limitBreak": true
+  },
+  "29663": {
+    "en": "Paradox",
+    "ja": "パラドックス",
+    "icon": 9674,
+    "job": 25,
+    "recast": 2.5
+  },
+  "29664": {
+    "en": "Ruin III",
+    "ja": "ルインガ",
+    "icon": 9248,
+    "job": 27,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29665": {
+    "en": "Astral Impulse",
+    "ja": "アストラルインパルス",
+    "icon": 9675,
+    "job": 27,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "29666": {
+    "en": "Fountain of Fire",
+    "ja": "霊泉の炎",
+    "icon": 9415,
+    "job": 27,
+    "recast": 2.5
+  },
+  "29667": {
+    "en": "Crimson Cyclone",
+    "ja": "クリムゾンサイクロン",
+    "icon": 9676,
+    "job": 27,
+    "recast": 16.0,
+    "radius": 5
+  },
+  "29668": {
+    "en": "Crimson Strike",
+    "ja": "クリムゾンストライク",
+    "icon": 9677,
+    "job": 27,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "29669": {
+    "en": "Slipstream",
+    "ja": "スリップストリーム",
+    "icon": 9678,
+    "job": 27,
+    "cast": 1.5,
+    "recast": 24.0,
+    "radius": 10
+  },
+  "29670": {
+    "en": "Radiant Aegis",
+    "ja": "守りの光",
+    "icon": 9679,
+    "job": 27,
+    "recast": 20.0
+  },
+  "29671": {
+    "en": "Mountain Buster",
+    "ja": "マウンテンバスター",
+    "icon": 9680,
+    "job": 27,
+    "recast": 20.0,
+    "radius": 8
+  },
+  "29673": {
+    "en": "Summon Bahamut",
+    "ja": "サモン・バハムート",
+    "icon": 9681,
+    "job": 27,
+    "recast": 10.0,
+    "radius": 15,
+    "limitBreak": true
+  },
+  "29675": {
+    "en": "Megaflare",
+    "ja": "メガフレア",
+    "icon": 9682,
+    "job": -1,
+    "recast": 1.0,
+    "radius": 15
+  },
+  "29676": {
+    "en": "Wyrmwave",
+    "ja": "ウィルムウェーブ",
+    "icon": 9255,
+    "job": -1,
+    "recast": 2.5
+  },
+  "29678": {
+    "en": "Summon Phoenix",
+    "ja": "サモン・フェニックス",
+    "icon": 9683,
+    "job": 27,
+    "recast": 10.0,
+    "radius": 15,
+    "limitBreak": true
+  },
+  "29680": {
+    "en": "Everlasting Flight",
+    "ja": "不死鳥の翼",
+    "icon": 9412,
+    "job": -1,
+    "recast": 1.0,
+    "radius": 15
+  },
+  "29681": {
+    "en": "Scarlet Flame",
+    "ja": "火焔",
+    "icon": 9413,
+    "job": -1,
+    "recast": 2.5
+  },
+  "29699": {
+    "en": "Corps-a-corps",
+    "ja": "コル・ア・コル",
+    "icon": 9266,
+    "job": 35,
+    "recast": 16.0
+  },
+  "29700": {
+    "en": "Displacement",
+    "ja": "デプラスマン",
+    "icon": 9267,
+    "job": 35,
+    "recast": 16.0
+  },
+  "29706": {
+    "en": "Pneuma",
+    "ja": "プネウマ",
+    "icon": 405,
+    "job": -1,
+    "radius": 20
+  },
+  "29707": {
+    "en": "Fleeting Raiju",
+    "ja": "月影雷獣牙",
+    "icon": 9693,
+    "job": 30,
+    "recast": 2.5
+  },
+  "29708": {
+    "en": "Fleeting Raiju",
+    "ja": "月影雷獣牙",
+    "icon": 405,
+    "job": -1
+  },
+  "29711": { "en": "Recuperate", "ja": "快気", "icon": 9108, "recast": 1.0 },
+  "29716": {
+    "en": "Chain Stratagem",
+    "ja": "連環計",
+    "icon": 9284,
+    "job": 28,
+    "recast": 20.0
+  },
+  "29735": { "en": "Guard", "ja": "防御", "icon": 9581, "recast": 2.5 },
+  "29736": {
+    "en": "Chaotic Cyclone",
+    "ja": "カオティックサイクロン",
+    "icon": 9430,
+    "job": 21,
+    "recast": 2.5,
+    "radius": 6
+  },
+  "29738": {
+    "en": "Shadowbringer",
+    "ja": "シャドウブリンガー",
+    "icon": 9594,
+    "job": 32,
+    "recast": 1.0,
+    "radius": 10
+  },
+  "30896": {
+    "en": "Fire III",
+    "ja": "ファイガ",
+    "icon": 9695,
+    "job": 25,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "30897": {
+    "en": "Blizzard III",
+    "ja": "ブリザガ",
+    "icon": 9696,
+    "job": 25,
+    "recast": 2.5
+  },
+  "32364": {
+    "en": "Tatami Twist",
+    "ja": "畳返し",
+    "icon": 405,
+    "job": -1,
+    "radius": 10
+  },
+  "32365": {
+    "en": "Tsujigiri",
+    "ja": "からくり辻斬",
+    "icon": 405,
+    "job": -1,
+    "cast": 3.0,
+    "radius": 15
+  },
+  "32366": {
+    "en": "Onmyojutsu",
+    "ja": "からくり陰陽術",
+    "icon": 405,
+    "job": -1,
+    "cast": 3.0,
+    "radius": 30
+  },
+  "32367": { "en": "Well Paid", "ja": "心づけ", "icon": 405, "job": -1 },
+  "35751": {
+    "en": "Devour",
+    "ja": "捕食",
+    "icon": 405,
+    "job": -1,
+    "cast": 7.0,
+    "radius": 6
+  },
+  "35752": {
+    "en": "100,000 Needles",
+    "ja": "針十万本",
+    "icon": 405,
+    "job": -1,
+    "cast": 5.0,
+    "radius": 22
+  },
+  "35753": {
+    "en": "Therapeutic Needles",
+    "ja": "鍼十万本",
+    "icon": 405,
+    "job": -1,
+    "cast": 5.0,
+    "radius": 22
+  },
+  "35754": {
+    "en": "Landslip",
+    "ja": "地滑り",
+    "icon": 405,
+    "job": -1,
+    "cast": 5.0,
+    "radius": 22
+  },
+  "35755": {
+    "en": "Sandpearl Shroud",
+    "ja": "砂漠の光",
+    "icon": 405,
+    "job": -1,
+    "cast": 3.0,
+    "radius": 2
+  },
+  "35756": {
+    "en": "Geyser",
+    "ja": "噴出",
+    "icon": 405,
+    "job": -1,
+    "radius": 2
+  },
+  "39157": {
+    "en": "Steel Fangs",
+    "ja": "壱の牙【咬創】",
+    "icon": 9698,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39158": {
+    "en": "Piercing Fangs",
+    "ja": "壱の牙【切創】",
+    "icon": 9699,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39159": {
+    "en": "Hunter's Sting",
+    "ja": "弐の牙【猛襲】",
+    "icon": 9700,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39160": {
+    "en": "Swiftskin's Sting",
+    "ja": "弐の牙【疾速】",
+    "icon": 9701,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39161": {
+    "en": "Barbarous Bite",
+    "ja": "参の牙【咬撃】",
+    "icon": 9702,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39163": {
+    "en": "Ravenous Bite",
+    "ja": "参の牙【噛砕】",
+    "icon": 9704,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39166": {
+    "en": "Bloodcoil",
+    "ja": "壱の蛇【血宴】",
+    "icon": 9707,
+    "job": 41,
+    "recast": 10.0
+  },
+  "39167": {
+    "en": "Sanguine Feast",
+    "ja": "弐の蛇【血宴】",
+    "icon": 9708,
+    "job": 41,
+    "recast": 2.5
+  },
+  "39168": {
+    "en": "Uncoiled Fury",
+    "ja": "飛蛇の尾",
+    "icon": 9714,
+    "job": 41,
+    "recast": 20.0,
+    "radius": 5
+  },
+  "39169": {
+    "en": "First Generation",
+    "ja": "祖霊の牙【壱】",
+    "icon": 9709,
+    "job": 41,
+    "recast": 1.5,
+    "radius": 5
+  },
+  "39170": {
+    "en": "Second Generation",
+    "ja": "祖霊の牙【弐】",
+    "icon": 9710,
+    "job": 41,
+    "recast": 1.5,
+    "radius": 5
+  },
+  "39171": {
+    "en": "Third Generation",
+    "ja": "祖霊の牙【参】",
+    "icon": 9711,
+    "job": 41,
+    "recast": 1.5,
+    "radius": 5
+  },
+  "39172": {
+    "en": "Fourth Generation",
+    "ja": "祖霊の牙【肆】",
+    "icon": 9712,
+    "job": 41,
+    "recast": 1.5,
+    "radius": 5
+  },
+  "39173": {
+    "en": "Ouroboros",
+    "ja": "祖霊の大蛇牙",
+    "icon": 9713,
+    "job": 41,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "39174": {
+    "en": "Death Rattle",
+    "ja": "蛇尾撃",
+    "icon": 9715,
+    "job": 41,
+    "recast": 1.0
+  },
+  "39175": {
+    "en": "Twinfang Bite",
+    "ja": "双牙連撃",
+    "icon": 9716,
+    "job": 41,
+    "recast": 1.0
+  },
+  "39176": {
+    "en": "Twinblood Bite",
+    "ja": "双牙乱撃",
+    "icon": 9717,
+    "job": 41,
+    "recast": 1.0
+  },
+  "39177": {
+    "en": "Uncoiled Twinfang",
+    "ja": "飛蛇連尾撃",
+    "icon": 9722,
+    "job": 41,
+    "recast": 0.7,
+    "radius": 5
+  },
+  "39178": {
+    "en": "Uncoiled Twinblood",
+    "ja": "飛蛇乱尾撃",
+    "icon": 9723,
+    "job": 41,
+    "recast": 0.7,
+    "radius": 5
+  },
+  "39179": {
+    "en": "First Legacy",
+    "ja": "祖霊の蛇【壱】",
+    "icon": 9718,
+    "job": 41,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "39180": {
+    "en": "Second Legacy",
+    "ja": "祖霊の蛇【弐】",
+    "icon": 9719,
+    "job": 41,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "39181": {
+    "en": "Third Legacy",
+    "ja": "祖霊の蛇【参】",
+    "icon": 9720,
+    "job": 41,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "39182": {
+    "en": "Fourth Legacy",
+    "ja": "祖霊の蛇【肆】",
+    "icon": 9721,
+    "job": 41,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "39183": {
+    "en": "Serpent's Tail",
+    "ja": "追の牙",
+    "icon": 9726,
+    "job": 41,
+    "recast": 1.0
+  },
+  "39184": {
+    "en": "Slither",
+    "ja": "蛇行",
+    "icon": 9724,
+    "job": 41,
+    "recast": 12.0
+  },
+  "39185": {
+    "en": "Snake Scales",
+    "ja": "蛇鱗術",
+    "icon": 9727,
+    "job": 41,
+    "recast": 30.0
+  },
+  "39186": {
+    "en": "Backlash",
+    "ja": "蛇鱗撃",
+    "icon": 9728,
+    "job": 41,
+    "recast": 2.0,
+    "radius": 6
+  },
+  "39187": {
+    "en": "Backlash",
+    "ja": "蛇鱗撃",
+    "icon": 9729,
+    "job": 41,
+    "recast": 2.0,
+    "radius": 6
+  },
+  "39188": {
+    "en": "Furious Backlash",
+    "ja": "血気蛇鱗撃",
+    "icon": 9730,
+    "job": 41,
+    "recast": 2.0,
+    "radius": 15
+  },
+  "39189": {
+    "en": "Rattling Coil",
+    "ja": "飛蛇の魂",
+    "icon": 9725,
+    "job": 41,
+    "recast": 45.0
+  },
+  "39190": {
+    "en": "World-swallower",
+    "ja": "大空喰らう蛇",
+    "icon": 9731,
+    "job": 41,
+    "recast": 10.0,
+    "radius": 5,
+    "limitBreak": true
+  },
+  "39191": {
+    "en": "Fire in Red",
+    "ja": "レッドファイア",
+    "icon": 9732,
+    "job": 42,
+    "recast": 2.5
+  },
+  "39192": {
+    "en": "Aero in Green",
+    "ja": "グリーンエアロ",
+    "icon": 9733,
+    "job": 42,
+    "recast": 2.5
+  },
+  "39193": {
+    "en": "Water in Blue",
+    "ja": "ブルーウォータ",
+    "icon": 9734,
+    "job": 42,
+    "recast": 2.5
+  },
+  "39194": {
+    "en": "Blizzard in Cyan",
+    "ja": "シアンブリザド",
+    "icon": 9735,
+    "job": 42,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "39195": {
+    "en": "Stone in Yellow",
+    "ja": "イエローストーン",
+    "icon": 9736,
+    "job": 42,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "39196": {
+    "en": "Thunder in Magenta",
+    "ja": "マゼンタサンダー",
+    "icon": 9737,
+    "job": 42,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "39198": {
+    "en": "Holy in White",
+    "ja": "ホワイトホーリー",
+    "icon": 9738,
+    "job": 42,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "39199": {
+    "en": "Comet in Black",
+    "ja": "ブラックコメット",
+    "icon": 9739,
+    "job": 42,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "39200": {
+    "en": "Pom Motif",
+    "ja": "ピクトポンポン",
+    "icon": 9740,
+    "job": 42,
+    "cast": 1.8,
+    "recast": 2.8
+  },
+  "39201": {
+    "en": "Wing Motif",
+    "ja": "ピクトウィング",
+    "icon": 9741,
+    "job": 42,
+    "cast": 1.8,
+    "recast": 2.8
+  },
+  "39202": {
+    "en": "Claw Motif",
+    "ja": "ピクトクロー",
+    "icon": 9742,
+    "job": 42,
+    "cast": 1.8,
+    "recast": 2.8
+  },
+  "39203": {
+    "en": "Maw Motif",
+    "ja": "ピクトファング",
+    "icon": 9743,
+    "job": 42,
+    "cast": 1.8,
+    "recast": 2.8
+  },
+  "39204": {
+    "en": "Creature Motif",
+    "ja": "ピクトアニマル",
+    "icon": 9754,
+    "job": 42,
+    "cast": 1.8,
+    "recast": 2.8
+  },
+  "39205": {
+    "en": "Pom Muse",
+    "ja": "イマジンポンポン",
+    "icon": 9744,
+    "job": 42,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "39206": {
+    "en": "Winged Muse",
+    "ja": "イマジンウィング",
+    "icon": 9745,
+    "job": 42,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "39207": {
+    "en": "Clawed Muse",
+    "ja": "イマジンクロー",
+    "icon": 9746,
+    "job": 42,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "39208": {
+    "en": "Fanged Muse",
+    "ja": "イマジンファング",
+    "icon": 9747,
+    "job": 42,
+    "recast": 15.0,
+    "radius": 5
+  },
+  "39209": {
+    "en": "Living Muse",
+    "ja": "イマジンアニマル",
+    "icon": 9755,
+    "job": 42,
+    "recast": 15.0
+  },
+  "39210": {
+    "en": "Smudge",
+    "ja": "スマッジ",
+    "icon": 9750,
+    "job": 42,
+    "recast": 15.0
+  },
+  "39211": {
+    "en": "Tempera Coat",
+    "ja": "テンペラコート",
+    "icon": 9751,
+    "job": 42,
+    "recast": 20.0
+  },
+  "39212": {
+    "en": "Tempera Grassa",
+    "ja": "テンペラグラッサ",
+    "icon": 9752,
+    "job": 42,
+    "recast": 2.0,
+    "radius": 30
+  },
+  "39213": {
+    "en": "Subtractive Palette",
+    "ja": "サブトラクティブパレット",
+    "icon": 9749,
+    "job": 42,
+    "recast": 1.0
+  },
+  "39214": {
+    "en": "Release Subtractive Palette",
+    "ja": "サブトラクティブパレット解除",
+    "icon": 9756,
+    "job": 42,
+    "recast": 1.0
+  },
+  "39215": {
+    "en": "Advent of Chocobastion",
+    "ja": "ウォール・オブ・ファット",
+    "icon": 9757,
+    "job": 42,
+    "recast": 10.0,
+    "radius": 8,
+    "limitBreak": true
+  },
+  "39216": {
+    "en": "Star Prism",
+    "ja": "スタープリズム",
+    "icon": 9748,
+    "job": 42,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "39217": {
+    "en": "Star Prism",
+    "ja": "スタープリズム",
+    "icon": 405,
+    "job": 42,
+    "radius": 30
+  },
+  "39782": {
+    "en": "Mog of the Ages",
+    "ja": "モーグリストリーム",
+    "icon": 9758,
+    "job": 42,
+    "recast": 2.5,
+    "radius": 25
+  },
+  "39783": {
+    "en": "Retribution of the Madeen",
+    "ja": "マディーンレトリビューション",
+    "icon": 9759,
+    "job": 42,
+    "recast": 2.5,
+    "radius": 25
+  },
+  "41428": {
+    "en": "Supplication",
+    "ja": "ゲベート",
+    "icon": 9760,
+    "job": 19,
+    "recast": 2.5
+  },
+  "41429": {
+    "en": "Sepulchre",
+    "ja": "グラブカッマー",
+    "icon": 9761,
+    "job": 19,
+    "recast": 2.5
+  },
+  "41430": {
+    "en": "Shield Smite",
+    "ja": "シールドスマイト",
+    "icon": 9762,
+    "job": 19,
+    "recast": 24.0,
+    "radius": 8
+  },
+  "41431": {
+    "en": "Imperator",
+    "ja": "インペラトル",
+    "icon": 9763,
+    "job": 19,
+    "recast": 20.0,
+    "radius": 5
+  },
+  "41432": {
+    "en": "Primal Ruination",
+    "ja": "ルイネーター",
+    "icon": 9764,
+    "job": 21,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41433": {
+    "en": "Primal Wrath",
+    "ja": "原初の激震",
+    "icon": 9765,
+    "job": 21,
+    "recast": 1.0,
+    "radius": 10
+  },
+  "41434": {
+    "en": "Scarlet Delirium",
+    "ja": "レッドデリリアム",
+    "icon": 9766,
+    "job": 32,
+    "recast": 2.5
+  },
+  "41435": {
+    "en": "Comeuppance",
+    "ja": "カマパンス",
+    "icon": 9767,
+    "job": 32,
+    "recast": 2.5
+  },
+  "41436": {
+    "en": "Torcleaver",
+    "ja": "トアクリーバー",
+    "icon": 9768,
+    "job": 32,
+    "recast": 2.5
+  },
+  "41437": {
+    "en": "Disesteem",
+    "ja": "ディセスティーム",
+    "icon": 9770,
+    "job": 32,
+    "recast": 2.5,
+    "radius": 10
+  },
+  "41438": {
+    "en": "Impalement",
+    "ja": "インペイルメント",
+    "icon": 9769,
+    "job": 32,
+    "recast": 14.0,
+    "radius": 6
+  },
+  "41442": {
+    "en": "Fated Brand",
+    "ja": "フェイテッドブランド",
+    "icon": 9771,
+    "job": 37,
+    "recast": 1.0,
+    "radius": 6
+  },
+  "41443": {
+    "en": "Heart of Corundum",
+    "ja": "ハート・オブ・コランダム",
+    "icon": 9775,
+    "job": 37,
+    "recast": 20.0
+  },
+  "41444": {
+    "en": "Leaping Opo",
+    "ja": "猿舞連撃",
+    "icon": 9776,
+    "job": 20,
+    "recast": 2.5
+  },
+  "41445": {
+    "en": "Rising Raptor",
+    "ja": "竜頷正拳撃",
+    "icon": 9777,
+    "job": 20,
+    "recast": 2.5
+  },
+  "41446": {
+    "en": "Pouncing Coeurl",
+    "ja": "虎襲崩拳",
+    "icon": 9778,
+    "job": 20,
+    "recast": 2.5
+  },
+  "41448": {
+    "en": "Fire's Reply",
+    "ja": "乾坤闘気弾",
+    "icon": 9781,
+    "job": 20,
+    "recast": 16.0,
+    "radius": 5
+  },
+  "41449": {
+    "en": "Drakesbane",
+    "ja": "雲蒸竜変",
+    "icon": 9782,
+    "job": 22,
+    "recast": 2.5
+  },
+  "41450": {
+    "en": "Starcross",
+    "ja": "スタークロッサー",
+    "icon": 9783,
+    "job": 22,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41451": {
+    "en": "Dokumori",
+    "ja": "毒盛の術",
+    "icon": 9785,
+    "job": 30,
+    "recast": 24.0,
+    "radius": 8
+  },
+  "41452": {
+    "en": "Zesho Meppo",
+    "ja": "是生滅法",
+    "icon": 9784,
+    "job": 30,
+    "recast": 2.5
+  },
+  "41453": { "en": "Zesho Meppo", "ja": "是生滅法", "icon": 405, "job": -1 },
+  "41454": {
+    "en": "Tendo Setsugekka",
+    "ja": "天道雪月花",
+    "icon": 9786,
+    "job": 34,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "41455": {
+    "en": "Tendo Kaeshi Setsugekka",
+    "ja": "天道返し雪月花",
+    "icon": 9787,
+    "job": 34,
+    "recast": 2.5
+  },
+  "41456": {
+    "en": "Executioner's Guillotine",
+    "ja": "エクスギロティン",
+    "icon": 9788,
+    "job": 39,
+    "recast": 2.5,
+    "radius": 8
+  },
+  "41457": {
+    "en": "Fate Sealed",
+    "ja": "フェイトシール",
+    "icon": 9790,
+    "job": 39,
+    "recast": 2.0
+  },
+  "41458": {
+    "en": "Perfectio",
+    "ja": "ペルフェクティオ",
+    "icon": 9791,
+    "job": 39,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41464": {
+    "en": "Harmonic Arrow",
+    "ja": "ハーモニックアロー",
+    "icon": 9792,
+    "job": 23,
+    "recast": 12.0
+  },
+  "41465": {
+    "en": "Harmonic Arrow",
+    "ja": "ハーモニックアロー",
+    "icon": 9792,
+    "job": 23,
+    "recast": 12.0
+  },
+  "41466": {
+    "en": "Harmonic Arrow",
+    "ja": "ハーモニックアロー",
+    "icon": 9792,
+    "job": 23,
+    "recast": 12.0
+  },
+  "41467": {
+    "en": "Encore of Light",
+    "ja": "英雄のアンコール",
+    "icon": 9793,
+    "job": 23,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "41468": {
+    "en": "Blazing Shot",
+    "ja": "ブレイズショット",
+    "icon": 9794,
+    "job": 31,
+    "recast": 1.5
+  },
+  "41469": {
+    "en": "Full Metal Field",
+    "ja": "フルメタルバースト",
+    "icon": 9795,
+    "job": 31,
+    "recast": 30.0,
+    "radius": 5
+  },
+  "41470": {
+    "en": "Detonator",
+    "ja": "デトネーター",
+    "icon": 9796,
+    "job": 31,
+    "recast": 1.0
+  },
+  "41472": {
+    "en": "Dance of the Dawn",
+    "ja": "暁の舞い",
+    "icon": 9798,
+    "job": 38,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41473": {
+    "en": "High Fire II",
+    "ja": "ハイファイラ",
+    "icon": 9799,
+    "job": 25,
+    "cast": 1.5,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41474": {
+    "en": "High Blizzard II",
+    "ja": "ハイブリザラ",
+    "icon": 9050,
+    "job": 25,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41475": {
+    "en": "Elemental Weave",
+    "ja": "エレメントギフト",
+    "icon": 9051,
+    "job": 25,
+    "recast": 20.0
+  },
+  "41476": {
+    "en": "Wreath of Fire",
+    "ja": "リース・オブ・ファイア",
+    "icon": 9052,
+    "job": 25,
+    "recast": 20.0
+  },
+  "41477": {
+    "en": "Wreath of Fire",
+    "ja": "リース・オブ・ファイア",
+    "icon": 405,
+    "job": 25,
+    "radius": 5
+  },
+  "41478": {
+    "en": "Wreath of Ice",
+    "ja": "リース・オブ・アイス",
+    "icon": 9053,
+    "job": 25,
+    "recast": 20.0
+  },
+  "41480": {
+    "en": "Flare Star",
+    "ja": "フレアスター",
+    "icon": 9055,
+    "job": 25,
+    "cast": 1.5,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41481": {
+    "en": "Frost Star",
+    "ja": "グレイシャルスター",
+    "icon": 9056,
+    "job": 25,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41482": {
+    "en": "Ruin IV",
+    "ja": "ルインジャ",
+    "icon": 9309,
+    "job": 27,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41483": {
+    "en": "Necrotize",
+    "ja": "ミアズマノヴァ",
+    "icon": 9059,
+    "job": 27,
+    "recast": 10.0
+  },
+  "41484": {
+    "en": "Deathflare",
+    "ja": "デスフレア",
+    "icon": 9307,
+    "job": 27,
+    "recast": 20.0,
+    "radius": 5
+  },
+  "41485": {
+    "en": "Brand of Purgatory",
+    "ja": "煉獄の炎",
+    "icon": 9416,
+    "job": 27,
+    "recast": 20.0,
+    "radius": 5
+  },
+  "41486": {
+    "en": "Jolt III",
+    "ja": "ジョルガ",
+    "icon": 9060,
+    "job": 35,
+    "cast": 1.5,
+    "recast": 2.5
+  },
+  "41487": {
+    "en": "Grand Impact",
+    "ja": "ノーブルインパクト",
+    "icon": 9061,
+    "job": 35,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41488": {
+    "en": "Enchanted Riposte",
+    "ja": "エンリポスト",
+    "icon": 9263,
+    "job": 35,
+    "recast": 16.0
+  },
+  "41489": {
+    "en": "Enchanted Zwerchhau",
+    "ja": "エンツヴェルクハウ",
+    "icon": 9264,
+    "job": 35,
+    "recast": 1.5
+  },
+  "41490": {
+    "en": "Enchanted Redoublement",
+    "ja": "エンルドゥブルマン",
+    "icon": 9265,
+    "job": 35,
+    "recast": 2.5
+  },
+  "41491": {
+    "en": "Scorch",
+    "ja": "スコーチ",
+    "icon": 9417,
+    "job": 35,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41492": {
+    "en": "Resolution",
+    "ja": "レゾリューション",
+    "icon": 9686,
+    "job": 35,
+    "recast": 20.0,
+    "radius": 25
+  },
+  "41493": {
+    "en": "Vice of Thorns",
+    "ja": "ブライヤー・クロゼ",
+    "icon": 9063,
+    "job": 35,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "41494": {
+    "en": "Embolden",
+    "ja": "エンボルデン",
+    "icon": 9539,
+    "job": 35,
+    "recast": 24.0,
+    "radius": 30
+  },
+  "41495": {
+    "en": "Prefulgence",
+    "ja": "プリフルジェンス",
+    "icon": 9062,
+    "job": 35,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41496": {
+    "en": "Forte",
+    "ja": "フォルテ",
+    "icon": 9064,
+    "job": 35,
+    "recast": 20.0
+  },
+  "41498": {
+    "en": "Southern Cross",
+    "ja": "サザンクロス",
+    "icon": 9692,
+    "job": 35,
+    "recast": 10.0,
+    "radius": 15,
+    "limitBreak": true
+  },
+  "41499": {
+    "en": "Glare IV",
+    "ja": "グレアジャ",
+    "icon": 9065,
+    "job": 24,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41500": {
+    "en": "Seraphic Halo",
+    "ja": "セラフィックヘイロー",
+    "icon": 9066,
+    "job": 28,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41501": {
+    "en": "Accession",
+    "ja": "アクセッション",
+    "icon": 9079,
+    "job": 28,
+    "recast": 20.0,
+    "radius": 15
+  },
+  "41502": {
+    "en": "Seraphism",
+    "ja": "セラフィズム",
+    "icon": 9068,
+    "job": 28,
+    "recast": 10.0,
+    "radius": 30,
+    "limitBreak": true
+  },
+  "41503": {
+    "en": "Minor Arcana",
+    "ja": "マイナーアルカナ",
+    "icon": 9327,
+    "job": 33,
+    "recast": 20.0
+  },
+  "41504": {
+    "en": "Lady of Crowns",
+    "ja": "クラウンレディ",
+    "icon": 9329,
+    "job": 33,
+    "recast": 1.0,
+    "radius": 20
+  },
+  "41505": {
+    "en": "Lord of Crowns",
+    "ja": "クラウンロード",
+    "icon": 9330,
+    "job": 33,
+    "recast": 1.0,
+    "radius": 20
+  },
+  "41506": {
+    "en": "Epicycle",
+    "ja": "エピサイクル",
+    "icon": 9069,
+    "job": 33,
+    "recast": 24.0
+  },
+  "41507": {
+    "en": "Retrograde",
+    "ja": "レトログレード",
+    "icon": 9070,
+    "job": 33,
+    "recast": 1.0
+  },
+  "41508": {
+    "en": "Oracle",
+    "ja": "オラクル",
+    "icon": 9071,
+    "job": 33,
+    "recast": 1.0,
+    "radius": 5
+  },
+  "41509": {
+    "en": "Wind's Reply",
+    "ja": "絶空拳",
+    "icon": 9779,
+    "job": 20,
+    "recast": 16.0,
+    "radius": 10
+  },
+  "41510": {
+    "en": "Lethargy",
+    "ja": "レサージー",
+    "icon": 9054,
+    "job": 25,
+    "recast": 15.0
+  },
+  "41511": {
+    "en": "Fated Circle",
+    "ja": "フェイテッドサークル",
+    "icon": 9363,
+    "job": 37,
+    "recast": 20.0,
+    "radius": 6
+  },
+  "41577": {
+    "en": "Zanshin",
+    "ja": "残心",
+    "icon": 9078,
+    "job": 34,
+    "recast": 1.0,
+    "radius": 8
+  },
+  "41658": {
+    "en": "Psyche",
+    "ja": "プシュケー",
+    "icon": 9081,
+    "job": 40,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "41964": {
+    "en": "Harmonic Arrow",
+    "ja": "ハーモニックアロー",
+    "icon": 9792,
+    "job": 23,
+    "recast": 12.0
+  },
+  "42194": {
+    "en": "Confiteor",
+    "ja": "コンフィテオル",
+    "icon": 9371,
+    "job": 19,
+    "recast": 2.5,
+    "radius": 5
+  },
+  "43243": {
+    "en": "Rampage",
+    "ja": "ランページ",
+    "icon": 9082,
+    "job": -1,
+    "recast": 45.0,
+    "radius": 10
+  },
+  "43244": {
+    "en": "Rampart",
+    "ja": "ランパート",
+    "icon": 9351,
+    "job": -1,
+    "recast": 60.0
+  },
+  "43245": {
+    "en": "Full Swing",
+    "ja": "フルスイング",
+    "icon": 9350,
+    "job": -1,
+    "recast": 30.0
+  },
+  "43246": {
+    "en": "Bloodbath",
+    "ja": "ブラッドバス",
+    "icon": 9342,
+    "job": -1,
+    "recast": 45.0
+  },
+  "43247": {
+    "en": "Swift",
+    "ja": "スウィフト",
+    "icon": 9083,
+    "job": -1,
+    "recast": 30.0
+  },
+  "43248": {
+    "en": "Smite",
+    "ja": "スマイト",
+    "icon": 9525,
+    "job": -1,
+    "recast": 15.0
+  },
+  "43249": {
+    "en": "Dervish",
+    "ja": "スピードスター",
+    "icon": 9084,
+    "job": -1,
+    "recast": 45.0,
+    "radius": 15
+  },
+  "43250": {
+    "en": "Bravery",
+    "ja": "ブレイブ",
+    "icon": 9085,
+    "job": -1,
+    "recast": 30.0
+  },
+  "43251": {
+    "en": "Eagle Eye Shot",
+    "ja": "イーグルアイ",
+    "icon": 9086,
+    "job": -1,
+    "recast": 15.0
+  },
+  "43252": {
+    "en": "Comet",
+    "ja": "コメット",
+    "icon": 9087,
+    "job": -1,
+    "cast": 2.5,
+    "recast": 45.0,
+    "radius": 10
+  },
+  "43254": {
+    "en": "Rust",
+    "ja": "ダルウェポン",
+    "icon": 9088,
+    "job": -1,
+    "recast": 30.0,
+    "radius": 5
+  },
+  "43255": {
+    "en": "Haelan",
+    "ja": "ヒール",
+    "icon": 9089,
+    "job": -1,
+    "recast": 2.5
+  },
+  "43256": {
+    "en": "Stoneskin II",
+    "ja": "ストンラスキン",
+    "icon": 9090,
+    "job": -1,
+    "recast": 30.0,
+    "radius": 15
+  },
+  "43257": {
+    "en": "Diabrosis",
+    "ja": "ディアブロシス",
+    "icon": 9091,
+    "job": -1,
+    "recast": 45.0,
+    "radius": 10
+  },
+  "43259": {
+    "en": "PvP Role Action",
+    "ja": "PvPロールアクション",
+    "icon": 9058,
+    "job": -1
+  },
+  "43291": {
+    "en": "Phantom Dart",
+    "ja": "ファントムダート",
+    "icon": 9337,
+    "job": -1,
+    "recast": 15.0
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "19": { "abbr": "PLD", "en": "paladin", "ja": "ナイト" },
+  "20": { "abbr": "MNK", "en": "monk", "ja": "モンク" },
+  "21": { "abbr": "WAR", "en": "warrior", "ja": "戦士" },
+  "22": { "abbr": "DRG", "en": "dragoon", "ja": "竜騎士" },
+  "23": { "abbr": "BRD", "en": "bard", "ja": "吟遊詩人" },
+  "24": { "abbr": "WHM", "en": "white mage", "ja": "白魔道士" },
+  "25": { "abbr": "BLM", "en": "black mage", "ja": "黒魔道士" },
+  "27": { "abbr": "SMN", "en": "summoner", "ja": "召喚士" },
+  "28": { "abbr": "SCH", "en": "scholar", "ja": "学者" },
+  "30": { "abbr": "NIN", "en": "ninja", "ja": "忍者" },
+  "31": { "abbr": "MCH", "en": "machinist", "ja": "機工士" },
+  "32": { "abbr": "DRK", "en": "dark knight", "ja": "暗黒騎士" },
+  "33": { "abbr": "AST", "en": "astrologian", "ja": "占星術師" },
+  "34": { "abbr": "SAM", "en": "samurai", "ja": "侍" },
+  "35": { "abbr": "RDM", "en": "red mage", "ja": "赤魔道士" },
+  "37": { "abbr": "GNB", "en": "gunbreaker", "ja": "ガンブレイカー" },
+  "38": { "abbr": "DNC", "en": "dancer", "ja": "踊り子" },
+  "39": { "abbr": "RPR", "en": "reaper", "ja": "リーパー" },
+  "40": { "abbr": "SGE", "en": "sage", "ja": "賢者" },
+  "41": { "abbr": "VPR", "en": "viper", "ja": "ヴァイパー" },
+  "42": { "abbr": "PCT", "en": "pictomancer", "ja": "ピクトマンサー" }
+}

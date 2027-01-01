@@ -1,3 +1,4 @@
+import { api as ccstats } from 'ccstats/api';
 import { languages, t } from 'localisation/translations';
 import { HardDrive } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -14,10 +15,6 @@ import {
   ScrollArea,
   Select,
   Separator,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
   TextBanner,
   Tooltip,
 } from './components/ui';
@@ -160,7 +157,7 @@ const LocaleSettings = () => (
   </div>
 );
 
-const GameSettings = () => (
+const StatsSettings = () => (
   <div className="flex flex-col gap-y-6">
     <PathSetting
       className="flex flex-col w-[500px]"
@@ -170,26 +167,32 @@ const GameSettings = () => (
       infoSide="top"
       missing={t('InvalidIINACTLogPathText')}
     />
-    <div className="flex gap-x-8">
-      <SwitchSetting
-        className="flex flex-col w-[200px]"
-        setting="recordCrystallineConflict"
-        label={t('RecordCrystallineConflictLabel')}
-        info={t('RecordCrystallineConflictDescription')}
-      />
-      <SwitchSetting
-        className="flex flex-col w-[200px]"
-        setting="recordRaids"
-        label={t('RecordRaidsLabel')}
-        info={t('RecordRaidsDescription')}
-      />
-      <SwitchSetting
-        className="flex flex-col w-[220px]"
-        setting="linkPvpStats"
-        label="Import PvpStats results"
-        info="If the PvpStats Dalamud plugin is installed, pull the real match result, teams and scoreboard into each Crystalline Conflict recording."
-      />
-    </div>
+    <SwitchSetting
+      setting="linkPvpStats"
+      label={t('LinkPvpStatsLabel')}
+      info={t('LinkPvpStatsDescription')}
+      onChange={(linkPvpStats) => {
+        saveSettings({ linkPvpStats });
+        void ccstats.refreshPlugin();
+      }}
+    />
+  </div>
+);
+
+const RecordingSettings = () => (
+  <div className="flex gap-x-8">
+    <SwitchSetting
+      className="flex flex-col w-[200px]"
+      setting="recordCrystallineConflict"
+      label={t('RecordCrystallineConflictLabel')}
+      info={t('RecordCrystallineConflictDescription')}
+    />
+    <SwitchSetting
+      className="flex flex-col w-[200px]"
+      setting="recordRaids"
+      label={t('RecordRaidsLabel')}
+      info={t('RecordRaidsDescription')}
+    />
   </div>
 );
 
@@ -248,42 +251,43 @@ const Section = ({
   </div>
 );
 
-const SettingsPage = () => (
-  <div className="w-full h-full bg-background-higher pt-[32px] px-4">
-    <Tabs defaultValue="application" className="w-full">
-      <TabsList>
-        <TabsTrigger value="application">
-          {t('SettingsPageApplicationHeader')}
-        </TabsTrigger>
-        <TabsTrigger value="game">{t('SettingsPageGameHeader')}</TabsTrigger>
-      </TabsList>
-      <ScrollArea className="h-[calc(100svh-48px)] pb-8">
-        <TabsContent value="application">
-          <div className="p-4 flex flex-col gap-y-8">
-            <Section title={t('GeneralSettingsLabel')}>
-              <GeneralSettings />
-            </Section>
-            <Section title={t('WindowsSettingsLabel')}>
-              <WindowsSettings />
-            </Section>
-            <Section title={t('LocaleSettingsLabel')}>
-              <LocaleSettings />
-            </Section>
-          </div>
-        </TabsContent>
-        <TabsContent value="game">
-          <div className="p-4 flex flex-col gap-y-8">
-            <Section title={t('GameSettingsLabel')}>
-              <GameSettings />
-            </Section>
+const SettingsPage = () => {
+  const { recording } = useSettings();
+  return (
+    <div className="w-full h-full bg-background-higher pt-[32px] px-4">
+      <ScrollArea className="h-[calc(100svh-32px)] pb-8">
+        <div className="p-4 flex flex-col gap-y-8">
+          <Section title="CC Stats">
+            <StatsSettings />
+          </Section>
+          <Section title={t('RecordingsHeading')}>
+            <SwitchSetting
+              setting="recording"
+              label={t('RecordingLabel')}
+              info={t('RecordingDescription')}
+            />
+            {recording && (
+              <div className="mt-6 flex flex-col gap-y-8">
+                <RecordingSettings />
+                <GeneralSettings />
+              </div>
+            )}
+          </Section>
+          {recording && (
             <Section title={t('ManualRecordSettingsLabel')}>
               <ManualSettings />
             </Section>
-          </div>
-        </TabsContent>
+          )}
+          <Section title={t('WindowsSettingsLabel')}>
+            <WindowsSettings />
+          </Section>
+          <Section title={t('LocaleSettingsLabel')}>
+            <LocaleSettings />
+          </Section>
+        </div>
       </ScrollArea>
-    </Tabs>
-  </div>
-);
+    </div>
+  );
+};
 
 export default SettingsPage;

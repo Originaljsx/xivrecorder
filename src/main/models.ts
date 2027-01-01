@@ -6,7 +6,6 @@
 import fs from 'fs';
 import path from 'path';
 import { app, net } from 'electron';
-import { arenas, replayModels } from './constants';
 
 const SITE = 'https://ccstats.vercel.app';
 const TIMEOUT_MS = 2 * 60_000;
@@ -54,23 +53,19 @@ const download = async (url: string, file: string) => {
 
 const running = new Map<string, Promise<Uint8Array | null>>();
 
-const load = (folder: 'arenas' | 'models', name: string) => {
+/**
+ * Like "arenas/Palaistra" or "models/crystal". Null if it was never downloaded
+ * and can't be now.
+ */
+export const getModel = (name: string) => {
   const known = running.get(name);
   if (known) return known;
+  const file = /^(?:arenas|models)\/(\w+)$/.exec(name)?.[1];
+  if (!file) throw new Error(`Not a model: ${name}`);
   const loading = download(
-    `${SITE}/${folder}/${name}.glb`,
-    path.join(modelDir(), `${name}.glb`),
+    `${SITE}/${name}.glb`,
+    path.join(modelDir(), `${file}.glb`),
   ).finally(() => running.delete(name));
   running.set(name, loading);
   return loading;
 };
-
-/** Null if it was never downloaded and can't be now. */
-export const getArenaModel = async (zone: number) => {
-  const arena = arenas[zone];
-  return arena ? load('arenas', arena.model) : null;
-};
-
-/** The crystal, a creature or an animation. */
-export const getReplayModel = async (name: string) =>
-  replayModels.includes(name) ? load('models', name) : null;

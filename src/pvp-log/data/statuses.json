@@ -1,0 +1,1452 @@
+{
+  "45": {
+    "en": "Crafter's Grace",
+    "ja": "経験値アップ（クラフター専用）",
+    "icon": 216106,
+    "kind": "buff"
+  },
+  "46": {
+    "en": "Gatherer's Grace",
+    "ja": "経験値アップ（ギャザラー専用）",
+    "icon": 216006,
+    "kind": "buff"
+  },
+  "355": {
+    "en": "What You See",
+    "ja": "カンパニーアクション：技術力アップ",
+    "icon": 216503,
+    "kind": "buff"
+  },
+  "357": {
+    "en": "In Control",
+    "ja": "カンパニーアクション：加工精度アップ",
+    "icon": 216505,
+    "kind": "buff"
+  },
+  "413": {
+    "en": "Mark Up",
+    "ja": "カンパニーアクション：対人戦績アップ",
+    "icon": 216517,
+    "kind": "buff"
+  },
+  "414": {
+    "en": "Seal Sweetener",
+    "ja": "カンパニーアクション：軍票アップ",
+    "icon": 216518,
+    "kind": "buff"
+  },
+  "895": {
+    "en": "Invincibility",
+    "ja": "無敵",
+    "icon": 215024,
+    "kind": "buff"
+  },
+  "1061": {
+    "en": "Priority Aetheryte Pass",
+    "ja": "テレポ割引",
+    "icon": 216512,
+    "kind": "buff"
+  },
+  "1079": {
+    "en": "Gold Saucer VIP Card",
+    "ja": "MGPアップ",
+    "icon": 216519,
+    "kind": "buff"
+  },
+  "1084": {
+    "en": "Rationing",
+    "ja": "食事効果時間延長",
+    "icon": 216508,
+    "kind": "buff"
+  },
+  "1086": {
+    "en": "Squadron Enlistment Manual",
+    "ja": "志願兵出現率アップ",
+    "icon": 216223,
+    "kind": "buff"
+  },
+  "1240": { "en": "Chiten", "ja": "必殺剣・地天", "icon": 214820, "kind": "" },
+  "1300": { "en": "Cover", "ja": "かばう", "icon": 212501, "kind": "" },
+  "1301": { "en": "Covered", "ja": "かばう［被］", "icon": 212502, "kind": "" },
+  "1302": {
+    "en": "Hallowed Ground",
+    "ja": "インビンシブル",
+    "icon": 212504,
+    "kind": ""
+  },
+  "1303": {
+    "en": "Inner Release",
+    "ja": "原初の解放",
+    "icon": 212556,
+    "kind": ""
+  },
+  "1306": {
+    "en": "Sole Survivor",
+    "ja": "ソウルサバイバー",
+    "icon": 213105,
+    "kind": ""
+  },
+  "1308": {
+    "en": "Blackest Night",
+    "ja": "ブラックナイト",
+    "icon": 213118,
+    "kind": ""
+  },
+  "1316": { "en": "Hidden", "ja": "かくれる", "icon": 210607, "kind": "" },
+  "1317": { "en": "Three Mudra", "ja": "三印自在", "icon": 212902, "kind": "" },
+  "1318": {
+    "en": "Zanshin Ready",
+    "ja": "残心実行可",
+    "icon": 213318,
+    "kind": ""
+  },
+  "1320": {
+    "en": "Meikyo Shisui",
+    "ja": "明鏡止水",
+    "icon": 214955,
+    "kind": ""
+  },
+  "1323": {
+    "en": "Wildfire",
+    "ja": "ワイルドファイア",
+    "icon": 213011,
+    "kind": ""
+  },
+  "1342": {
+    "en": "Sprint",
+    "ja": "スプリント",
+    "icon": 210101,
+    "kind": "buff"
+  },
+  "1343": { "en": "Stun", "ja": "スタン", "icon": 215004, "kind": "buff" },
+  "1344": { "en": "Heavy", "ja": "ヘヴィ", "icon": 215002, "kind": "buff" },
+  "1345": { "en": "Bind", "ja": "バインド", "icon": 215003, "kind": "buff" },
+  "1347": { "en": "Silence", "ja": "沈黙", "icon": 215005, "kind": "buff" },
+  "1348": { "en": "Sleep", "ja": "睡眠", "icon": 215013, "kind": "" },
+  "1393": { "en": "Dualcast", "ja": "連続魔", "icon": 213406, "kind": "" },
+  "1406": {
+    "en": "Chain Stratagem",
+    "ja": "連環計",
+    "icon": 212809,
+    "kind": ""
+  },
+  "1415": { "en": "Protect", "ja": "プロテス", "icon": 210405, "kind": "" },
+  "1451": {
+    "en": "Lord of Crowns",
+    "ja": "クラウンロード",
+    "icon": 214841,
+    "kind": ""
+  },
+  "1452": {
+    "en": "Lady of Crowns",
+    "ja": "クラウンレディ",
+    "icon": 213244,
+    "kind": ""
+  },
+  "1991": { "en": "Sword Oath", "ja": "忠義の剣", "icon": 212505, "kind": "" },
+  "1992": {
+    "en": "Chaotic Cyclone Ready",
+    "ja": "カオティックサイクロン実行可",
+    "icon": 214718,
+    "kind": ""
+  },
+  "2002": {
+    "en": "Ready to Rip",
+    "ja": "ジャギュラーリップ実行可",
+    "icon": 213611,
+    "kind": ""
+  },
+  "2003": {
+    "en": "Ready to Tear",
+    "ja": "アブドメンテアー実行可",
+    "icon": 213612,
+    "kind": ""
+  },
+  "2004": {
+    "en": "Ready to Gouge",
+    "ja": "アイガウジ実行可",
+    "icon": 213613,
+    "kind": ""
+  },
+  "2007": {
+    "en": "Wind Resonance",
+    "ja": "疾風の神髄",
+    "icon": 212537,
+    "kind": ""
+  },
+  "2010": {
+    "en": "Bunshin",
+    "ja": "分身の術",
+    "icon": 219681,
+    "kind": "",
+    "stacks": 5
+  },
+  "2011": { "en": "Shade Shift", "ja": "残影", "icon": 210605, "kind": "" },
+  "2015": {
+    "en": "Atonement Ready",
+    "ja": "ロイエ実行可",
+    "icon": 212522,
+    "kind": ""
+  },
+  "2018": {
+    "en": "Wildfire",
+    "ja": "ワイルドファイア",
+    "icon": 213019,
+    "kind": "buff"
+  },
+  "2019": {
+    "en": "Bioblaster",
+    "ja": "バイオブラスト",
+    "icon": 213020,
+    "kind": ""
+  },
+  "2022": { "en": "Saber Dance", "ja": "剣の舞い", "icon": 214859, "kind": "" },
+  "2026": {
+    "en": "Closed Position",
+    "ja": "クローズドポジション",
+    "icon": 213712,
+    "kind": ""
+  },
+  "2027": {
+    "en": "Dance Partner",
+    "ja": "クローズドポジション［被］",
+    "icon": 213713,
+    "kind": ""
+  },
+  "2037": {
+    "en": "Temperance",
+    "ja": "テンパランス",
+    "icon": 212634,
+    "kind": ""
+  },
+  "2038": {
+    "en": "Temperance",
+    "ja": "テンパランス：効果",
+    "icon": 212633,
+    "kind": ""
+  },
+  "2048": {
+    "en": "En Avant",
+    "ja": "アン・アヴァン",
+    "icon": 214860,
+    "kind": ""
+  },
+  "2052": { "en": "Fan Dance", "ja": "扇の舞い", "icon": 214861, "kind": "" },
+  "2178": {
+    "en": "Warden's Grace",
+    "ja": "時神の護り",
+    "icon": 212618,
+    "kind": ""
+  },
+  "2282": {
+    "en": "Embolden",
+    "ja": "エンボルデン",
+    "icon": 213409,
+    "kind": ""
+  },
+  "2604": { "en": "Kardia", "ja": "カルディア", "icon": 212951, "kind": "" },
+  "2858": {
+    "en": "Ripe for Reaping",
+    "ja": "クロスリーパー実行可",
+    "icon": 212930,
+    "kind": ""
+  },
+  "2860": {
+    "en": "Threshold",
+    "ja": "リターン実行可",
+    "icon": 212933,
+    "kind": ""
+  },
+  "2861": {
+    "en": "Crest of Time Borrowed",
+    "ja": "守護のクレスト",
+    "icon": 212934,
+    "kind": ""
+  },
+  "2862": {
+    "en": "Crest of Time Returned",
+    "ja": "活性のクレスト",
+    "icon": 212935,
+    "kind": ""
+  },
+  "2863": {
+    "en": "Enshrouded",
+    "ja": "レムール",
+    "icon": 219308,
+    "kind": "",
+    "stacks": 5
+  },
+  "2871": { "en": "Kardia", "ja": "カルディア", "icon": 212951, "kind": "" },
+  "2872": {
+    "en": "Kardion",
+    "ja": "カルディア［被］",
+    "icon": 212952,
+    "kind": ""
+  },
+  "2994": {
+    "en": "Hardcore",
+    "ja": "ボムの魂",
+    "icon": 217670,
+    "kind": "buff",
+    "stacks": 10
+  },
+  "2995": {
+    "en": "Blackfeather Boost",
+    "ja": "黒チョコボの羽根",
+    "icon": 214981,
+    "kind": "buff"
+  },
+  "2996": {
+    "en": "Swift Sprint",
+    "ja": "スーパースプリント",
+    "icon": 214980,
+    "kind": "buff"
+  },
+  "2997": {
+    "en": "Swift Sprint",
+    "ja": "スーパースプリント",
+    "icon": 214980,
+    "kind": "buff"
+  },
+  "3021": {
+    "en": "Unguarded",
+    "ja": "防御不可",
+    "icon": 214887,
+    "kind": "buff"
+  },
+  "3023": { "en": "Hysteria", "ja": "恐慌", "icon": 215552, "kind": "buff" },
+  "3024": { "en": "Seduced", "ja": "誘惑", "icon": 214889, "kind": "buff" },
+  "3025": { "en": "Sacred Claim", "ja": "聖刻", "icon": 214892, "kind": "" },
+  "3026": {
+    "en": "Holy Sheltron",
+    "ja": "ホーリーシェルトロン",
+    "icon": 212515,
+    "kind": ""
+  },
+  "3028": {
+    "en": "Confiteor Ready",
+    "ja": "コンフィテオル実行可",
+    "icon": 212520,
+    "kind": ""
+  },
+  "3029": {
+    "en": "Onslaught",
+    "ja": "オンスロート",
+    "icon": 214895,
+    "kind": ""
+  },
+  "3030": {
+    "en": "Bloodwhetting",
+    "ja": "原初の血気",
+    "icon": 212562,
+    "kind": ""
+  },
+  "3031": {
+    "en": "Stem the Tide",
+    "ja": "原初の血煙",
+    "icon": 212564,
+    "kind": ""
+  },
+  "3033": {
+    "en": "Blackblood",
+    "ja": "ブラックブラッド",
+    "icon": 213106,
+    "kind": ""
+  },
+  "3034": {
+    "en": "Dark Arts",
+    "ja": "ダークアーツ",
+    "icon": 213107,
+    "kind": ""
+  },
+  "3036": {
+    "en": "Salted Earth",
+    "ja": "ソルトアース",
+    "icon": 213104,
+    "kind": ""
+  },
+  "3037": {
+    "en": "Salted Earth",
+    "ja": "ソルトアース",
+    "icon": 214896,
+    "kind": ""
+  },
+  "3038": {
+    "en": "Salt's Bane",
+    "ja": "ソルトアース［害］",
+    "icon": 214897,
+    "kind": ""
+  },
+  "3039": {
+    "en": "Undead Redemption",
+    "ja": "アンデッド・リデンプション",
+    "icon": 213124,
+    "kind": ""
+  },
+  "3041": {
+    "en": "Ready to Blast",
+    "ja": "ハイパーヴェロシティ実行可",
+    "icon": 213618,
+    "kind": ""
+  },
+  "3042": {
+    "en": "No Mercy",
+    "ja": "ノー・マーシー",
+    "icon": 213601,
+    "kind": ""
+  },
+  "3047": {
+    "en": "Hypervelocity",
+    "ja": "ハイパーヴェロシティ",
+    "icon": 214900,
+    "kind": ""
+  },
+  "3048": {
+    "en": "Jugular Rip",
+    "ja": "ジャギュラーリップ",
+    "icon": 214901,
+    "kind": ""
+  },
+  "3049": {
+    "en": "Abdomen Tear",
+    "ja": "アブドメンテアー",
+    "icon": 214902,
+    "kind": ""
+  },
+  "3050": { "en": "Eye Gouge", "ja": "アイガウジ", "icon": 214903, "kind": "" },
+  "3051": { "en": "Nebula", "ja": "ネビュラ", "icon": 213604, "kind": "" },
+  "3052": {
+    "en": "Relentless Rush",
+    "ja": "連続剣",
+    "icon": 214904,
+    "kind": ""
+  },
+  "3053": {
+    "en": "Relentless Shrapnel",
+    "ja": "連続剣［被］",
+    "icon": 218046,
+    "kind": "",
+    "stacks": 5
+  },
+  "3054": { "en": "Guard", "ja": "防御", "icon": 214890, "kind": "buff" },
+  "3079": {
+    "en": "Doton Corruption",
+    "ja": "土遁の術［害］",
+    "icon": 212905,
+    "kind": ""
+  },
+  "3083": {
+    "en": "Cure III Ready",
+    "ja": "ケアルガ実行可",
+    "icon": 214985,
+    "kind": ""
+  },
+  "3085": {
+    "en": "Miracle of Nature",
+    "ja": "ミラクル・オブ・ネイチャー",
+    "icon": 214979,
+    "kind": ""
+  },
+  "3086": {
+    "en": "Aquaveil",
+    "ja": "アクアヴェール",
+    "icon": 212638,
+    "kind": ""
+  },
+  "3087": { "en": "Galvanize", "ja": "鼓舞", "icon": 212801, "kind": "" },
+  "3088": { "en": "Catalyze", "ja": "激励", "icon": 212814, "kind": "" },
+  "3089": { "en": "Biolysis", "ja": "蠱毒法", "icon": 212812, "kind": "" },
+  "3090": { "en": "Biolytic", "ja": "蠱毒", "icon": 210506, "kind": "" },
+  "3092": { "en": "Expedience", "ja": "疾風の計", "icon": 212817, "kind": "" },
+  "3093": {
+    "en": "Desperate Measures",
+    "ja": "怒濤の計",
+    "icon": 212816,
+    "kind": ""
+  },
+  "3094": { "en": "Recitation", "ja": "秘策", "icon": 212813, "kind": "" },
+  "3095": {
+    "en": "Summon Seraph",
+    "ja": "サモン・セラフィム",
+    "icon": 214905,
+    "kind": ""
+  },
+  "3096": {
+    "en": "Seraph Flight",
+    "ja": "セラフィムウィング",
+    "icon": 214906,
+    "kind": ""
+  },
+  "3097": {
+    "en": "Seraphic Veil",
+    "ja": "セラフィックヴェール",
+    "icon": 212848,
+    "kind": ""
+  },
+  "3098": {
+    "en": "Consolation",
+    "ja": "コンソレイション",
+    "icon": 214907,
+    "kind": ""
+  },
+  "3099": {
+    "en": "Diurnal Benefic",
+    "ja": "アスペクト・ベネフィク［日］",
+    "icon": 213254,
+    "kind": ""
+  },
+  "3100": {
+    "en": "Nocturnal Benefic",
+    "ja": "アスペクト・ベネフィク［夜］",
+    "icon": 213255,
+    "kind": ""
+  },
+  "3104": {
+    "en": "Macrocosmos",
+    "ja": "マクロコスモス",
+    "icon": 213263,
+    "kind": ""
+  },
+  "3105": {
+    "en": "Celestial River",
+    "ja": "星河一天",
+    "icon": 218327,
+    "kind": "",
+    "stacks": 3
+  },
+  "3106": {
+    "en": "Celestial Tide",
+    "ja": "星河一天［害］",
+    "icon": 218351,
+    "kind": "",
+    "stacks": 3
+  },
+  "3107": {
+    "en": "Eukrasia",
+    "ja": "エウクラシア",
+    "icon": 212953,
+    "kind": ""
+  },
+  "3108": {
+    "en": "Eukrasian Dosis III",
+    "ja": "エウクラシア・ドシスIII",
+    "icon": 212962,
+    "kind": ""
+  },
+  "3109": {
+    "en": "Eukrasian Diagnosis",
+    "ja": "エウクラシア・ディアグノシス",
+    "icon": 212954,
+    "kind": ""
+  },
+  "3110": { "en": "Haima", "ja": "ハイマ", "icon": 212958, "kind": "" },
+  "3111": {
+    "en": "Haimatinon",
+    "ja": "ハイマの印",
+    "icon": 217585,
+    "kind": "",
+    "stacks": 3
+  },
+  "3113": { "en": "Toxikon", "ja": "トキシコン", "icon": 214908, "kind": "" },
+  "3115": {
+    "en": "Addersting",
+    "ja": "アダースティング",
+    "icon": 214909,
+    "kind": ""
+  },
+  "3118": { "en": "Mesotes", "ja": "メソテース", "icon": 214910, "kind": "" },
+  "3119": { "en": "Mesotes", "ja": "メソテース", "icon": 214911, "kind": "" },
+  "3120": { "en": "Lype", "ja": "リュペー", "icon": 214912, "kind": "" },
+  "3125": {
+    "en": "Swift Sprint",
+    "ja": "スーパースプリント",
+    "icon": 214980,
+    "kind": "buff"
+  },
+  "3137": { "en": "Repertoire", "ja": "詩心", "icon": 214913, "kind": "" },
+  "3138": {
+    "en": "Frontliner's March",
+    "ja": "進撃のマーチ",
+    "icon": 212603,
+    "kind": ""
+  },
+  "3139": {
+    "en": "Frontline March",
+    "ja": "進撃のマーチ［被］",
+    "icon": 212602,
+    "kind": ""
+  },
+  "3142": {
+    "en": "Blast Arrow Ready",
+    "ja": "ブラストアロー実行可",
+    "icon": 212621,
+    "kind": ""
+  },
+  "3143": {
+    "en": "The Warden's Paean",
+    "ja": "時神のピーアン",
+    "icon": 212611,
+    "kind": ""
+  },
+  "3144": {
+    "en": "Final Fantasia",
+    "ja": "英雄のファンタジア",
+    "icon": 214914,
+    "kind": ""
+  },
+  "3145": {
+    "en": "Heroes' Fantasia",
+    "ja": "英雄のファンタジア［被］",
+    "icon": 214915,
+    "kind": ""
+  },
+  "3148": {
+    "en": "Heat",
+    "ja": "ヒート",
+    "icon": 218066,
+    "kind": "",
+    "stacks": 3
+  },
+  "3149": {
+    "en": "Overheated",
+    "ja": "オーバーヒート",
+    "icon": 214918,
+    "kind": ""
+  },
+  "3150": {
+    "en": "Drill Primed",
+    "ja": "ドリル起動",
+    "icon": 214919,
+    "kind": ""
+  },
+  "3151": {
+    "en": "Bioblaster Primed",
+    "ja": "バイオブラスト起動",
+    "icon": 214920,
+    "kind": ""
+  },
+  "3152": {
+    "en": "Air Anchor Primed",
+    "ja": "エアアンカー起動",
+    "icon": 214921,
+    "kind": ""
+  },
+  "3153": {
+    "en": "Chain Saw Primed",
+    "ja": "回転のこぎり起動",
+    "icon": 214922,
+    "kind": ""
+  },
+  "3154": {
+    "en": "Chain Saw",
+    "ja": "回転のこぎり",
+    "icon": 214923,
+    "kind": ""
+  },
+  "3155": {
+    "en": "Bishop Active",
+    "ja": "ビショップ起動中",
+    "icon": 214924,
+    "kind": ""
+  },
+  "3156": {
+    "en": "Aether Mortar",
+    "ja": "エーテルモーター",
+    "icon": 214925,
+    "kind": ""
+  },
+  "3158": { "en": "Analysis", "ja": "アナライズ", "icon": 214927, "kind": "" },
+  "3159": {
+    "en": "Bladecatcher",
+    "ja": "飛剣",
+    "icon": 218357,
+    "kind": "",
+    "stacks": 2
+  },
+  "3160": {
+    "en": "Flourishing Saber Dance",
+    "ja": "剣の舞い実行可",
+    "icon": 214928,
+    "kind": ""
+  },
+  "3161": {
+    "en": "Starfall Dance",
+    "ja": "流星の舞い",
+    "icon": 214929,
+    "kind": ""
+  },
+  "3162": {
+    "en": "Honing Dance",
+    "ja": "刃の舞い",
+    "icon": 214930,
+    "kind": ""
+  },
+  "3163": {
+    "en": "Acclaim",
+    "ja": "喝采",
+    "icon": 218126,
+    "kind": "",
+    "stacks": 4
+  },
+  "3164": {
+    "en": "Honing Ovation",
+    "ja": "刃の舞い【終】",
+    "icon": 213721,
+    "kind": ""
+  },
+  "3170": {
+    "en": "Fire Resonance",
+    "ja": "紅蓮の神髄",
+    "icon": 212528,
+    "kind": ""
+  },
+  "3171": {
+    "en": "Earth Resonance",
+    "ja": "金剛の神髄",
+    "icon": 212527,
+    "kind": ""
+  },
+  "3172": {
+    "en": "Pressure Point",
+    "ja": "急所経穴",
+    "icon": 214931,
+    "kind": ""
+  },
+  "3173": { "en": "Thunderclap", "ja": "抜重歩法", "icon": 214932, "kind": "" },
+  "3174": {
+    "en": "Meteodrive",
+    "ja": "メテオドライヴ",
+    "icon": 214933,
+    "kind": ""
+  },
+  "3175": {
+    "en": "メテオドライヴ",
+    "ja": "メテオドライヴ",
+    "icon": 214934,
+    "kind": ""
+  },
+  "3176": {
+    "en": "Heavensent",
+    "ja": "ヘヴンスラスト実行可",
+    "icon": 212585,
+    "kind": ""
+  },
+  "3177": {
+    "en": "Life of the Dragon",
+    "ja": "紅の竜血",
+    "icon": 214935,
+    "kind": ""
+  },
+  "3178": {
+    "en": "Firstminds' Focus",
+    "ja": "天竜眼",
+    "icon": 214936,
+    "kind": ""
+  },
+  "3179": {
+    "en": "Horrid Roar",
+    "ja": "ホリッドロア",
+    "icon": 214938,
+    "kind": ""
+  },
+  "3180": { "en": "Sky High", "ja": "スカイハイ", "icon": 214939, "kind": "" },
+  "3181": {
+    "en": "Sky Shatter",
+    "ja": "スカイシャッター",
+    "icon": 214940,
+    "kind": ""
+  },
+  "3184": {
+    "en": "Goka Mekkyaku",
+    "ja": "劫火滅却の術",
+    "icon": 214943,
+    "kind": ""
+  },
+  "3185": {
+    "en": "Thrill of Battle",
+    "ja": "スリル・オブ・バトル",
+    "icon": 210254,
+    "kind": ""
+  },
+  "3186": { "en": "Huton", "ja": "風遁の術", "icon": 212903, "kind": "" },
+  "3187": { "en": "Doton", "ja": "土遁の術", "icon": 212904, "kind": "" },
+  "3188": { "en": "Shield Oath", "ja": "忠義の盾", "icon": 212506, "kind": "" },
+  "3189": { "en": "Meisui", "ja": "命水", "icon": 212914, "kind": "" },
+  "3191": { "en": "Death Link", "ja": "死の連鎖", "icon": 214944, "kind": "" },
+  "3192": {
+    "en": "Unsealed Seiton Tenchu",
+    "ja": "星遁天誅実行可",
+    "icon": 214945,
+    "kind": ""
+  },
+  "3193": {
+    "en": "Sealed Goka Mekkyaku",
+    "ja": "劫火滅却の術実行不可",
+    "icon": 214946,
+    "kind": ""
+  },
+  "3194": {
+    "en": "Sealed Hyosho Ranryu",
+    "ja": "氷晶乱流の術実行不可",
+    "icon": 214947,
+    "kind": ""
+  },
+  "3195": {
+    "en": "Sealed Forked Raiju",
+    "ja": "月影雷獣爪実行不可",
+    "icon": 214948,
+    "kind": ""
+  },
+  "3196": {
+    "en": "Sealed Huton",
+    "ja": "風遁の術実行不可",
+    "icon": 214949,
+    "kind": ""
+  },
+  "3197": {
+    "en": "Sealed Doton",
+    "ja": "土遁の術実行不可",
+    "icon": 214950,
+    "kind": ""
+  },
+  "3198": {
+    "en": "Sealed Meisui",
+    "ja": "命水実行不可",
+    "icon": 214951,
+    "kind": ""
+  },
+  "3199": {
+    "en": "Ogi Namikiri",
+    "ja": "奥義波切",
+    "icon": 214952,
+    "kind": ""
+  },
+  "3200": {
+    "en": "Kaeshi: Namikiri",
+    "ja": "返し波切",
+    "icon": 214953,
+    "kind": ""
+  },
+  "3201": { "en": "Kaiten", "ja": "回天", "icon": 213305, "kind": "" },
+  "3202": { "en": "Kuzushi", "ja": "崩し", "icon": 214954, "kind": "" },
+  "3203": {
+    "en": "Tendo Setsugekka Ready",
+    "ja": "天道雪月花実行可",
+    "icon": 213309,
+    "kind": ""
+  },
+  "3204": {
+    "en": "Immortal Sacrifice",
+    "ja": "死の供物",
+    "icon": 217287,
+    "kind": "",
+    "stacks": 8
+  },
+  "3206": {
+    "en": "Death Warrant",
+    "ja": "デスワラント",
+    "icon": 212926,
+    "kind": ""
+  },
+  "3207": {
+    "en": "Hell's Ingress",
+    "ja": "ヘルズイングレス",
+    "icon": 214957,
+    "kind": ""
+  },
+  "3209": {
+    "en": "Elusive Jump",
+    "ja": "イルーシブジャンプ",
+    "icon": 214937,
+    "kind": ""
+  },
+  "3210": { "en": "Phalanx", "ja": "ファランクス", "icon": 214982, "kind": "" },
+  "3211": {
+    "en": "Fleeting Raiju Ready",
+    "ja": "月影雷獣牙実行可",
+    "icon": 212916,
+    "kind": ""
+  },
+  "3212": {
+    "en": "Astral Fire",
+    "ja": "アストラルファイア",
+    "icon": 210463,
+    "kind": ""
+  },
+  "3213": {
+    "en": "Astral Fire II",
+    "ja": "アストラルファイアII",
+    "icon": 210464,
+    "kind": ""
+  },
+  "3214": {
+    "en": "Umbral Ice",
+    "ja": "アンブラルブリザード",
+    "icon": 210466,
+    "kind": ""
+  },
+  "3215": {
+    "en": "Umbral Ice II",
+    "ja": "アンブラルブリザードII",
+    "icon": 210467,
+    "kind": ""
+  },
+  "3218": { "en": "Burns", "ja": "火傷", "icon": 215524, "kind": "" },
+  "3219": { "en": "Deep Freeze", "ja": "氷結", "icon": 215637, "kind": "" },
+  "3221": { "en": "Burst", "ja": "バースト", "icon": 214959, "kind": "" },
+  "3222": {
+    "en": "Soul Resonance",
+    "ja": "ソウルレゾナンス",
+    "icon": 219314,
+    "kind": "",
+    "stacks": 6
+  },
+  "3223": {
+    "en": "Paradox",
+    "ja": "パラドックスシンボル",
+    "icon": 214961,
+    "kind": ""
+  },
+  "3224": {
+    "en": "Radiant Aegis",
+    "ja": "守りの光",
+    "icon": 212691,
+    "kind": ""
+  },
+  "3226": {
+    "en": "Slipstream",
+    "ja": "スリップストリーム",
+    "icon": 214962,
+    "kind": ""
+  },
+  "3227": {
+    "en": "Slipping",
+    "ja": "スリップストリーム［害］",
+    "icon": 214963,
+    "kind": ""
+  },
+  "3228": {
+    "en": "Dreadwyrm Trance",
+    "ja": "トランス・バハムート",
+    "icon": 214964,
+    "kind": ""
+  },
+  "3229": {
+    "en": "Firebird Trance",
+    "ja": "トランス・フェニックス",
+    "icon": 214965,
+    "kind": ""
+  },
+  "3230": {
+    "en": "Everlasting Flight",
+    "ja": "不死鳥の翼",
+    "icon": 212732,
+    "kind": ""
+  },
+  "3231": { "en": "Scarlet Flame", "ja": "火焔", "icon": 214966, "kind": "" },
+  "3232": {
+    "en": "Revelation",
+    "ja": "リヴァレーション",
+    "icon": 214967,
+    "kind": ""
+  },
+  "3234": {
+    "en": "Enchanted Riposte",
+    "ja": "エンリポスト",
+    "icon": 214969,
+    "kind": ""
+  },
+  "3235": {
+    "en": "Enchanted Zwerchhau",
+    "ja": "エンツヴェルクハウ",
+    "icon": 214970,
+    "kind": ""
+  },
+  "3236": {
+    "en": "Enchanted Redoublement",
+    "ja": "エンルドゥブルマン",
+    "icon": 214971,
+    "kind": ""
+  },
+  "3242": { "en": "Monomachy", "ja": "モノマキー", "icon": 214822, "kind": "" },
+  "3243": {
+    "en": "Displacement",
+    "ja": "デプラスマン",
+    "icon": 214883,
+    "kind": ""
+  },
+  "3248": { "en": "Resilience", "ja": "活性", "icon": 214891, "kind": "buff" },
+  "3250": {
+    "en": "Blade of Faith Ready",
+    "ja": "ブレード・オブ・フェイス実行可",
+    "icon": 212519,
+    "kind": ""
+  },
+  "3256": {
+    "en": "Orogeny",
+    "ja": "オロジェネシス",
+    "icon": 214983,
+    "kind": ""
+  },
+  "3381": {
+    "en": "Astral Fire III",
+    "ja": "アストラルファイアIII",
+    "icon": 210465,
+    "kind": ""
+  },
+  "3382": {
+    "en": "Umbral Ice III",
+    "ja": "アンブラルブリザードIII",
+    "icon": 210468,
+    "kind": ""
+  },
+  "3518": { "en": "Mini", "ja": "ミニマム", "icon": 215581, "kind": "buff" },
+  "3673": { "en": "Guard", "ja": "防御［弱］", "icon": 214715, "kind": "buff" },
+  "3730": {
+    "en": "Down for the Count",
+    "ja": "ノックダウン",
+    "icon": 215044,
+    "kind": "buff"
+  },
+  "3751": {
+    "en": "Needle Veil",
+    "ja": "鍼バリア",
+    "icon": 214988,
+    "kind": "buff"
+  },
+  "3752": {
+    "en": "Oasal Balm",
+    "ja": "憩いの水",
+    "icon": 214989,
+    "kind": "buff"
+  },
+  "3753": {
+    "en": "Oasal Balm",
+    "ja": "憩いの水",
+    "icon": 214989,
+    "kind": "buff"
+  },
+  "3754": { "en": "Heat Wave", "ja": "灼熱波", "icon": 214990, "kind": "buff" },
+  "4085": { "en": "", "ja": "", "icon": 0, "kind": "" },
+  "4090": { "en": "", "ja": "", "icon": 0, "kind": "" },
+  "4091": { "en": "", "ja": "", "icon": 0, "kind": "" },
+  "4092": { "en": "", "ja": "", "icon": 0, "kind": "" },
+  "4093": { "en": "", "ja": "", "icon": 0, "kind": "" },
+  "4094": {
+    "en": "Reawakened",
+    "ja": "祖霊降ろし",
+    "icon": 213776,
+    "kind": ""
+  },
+  "4095": { "en": "Slither", "ja": "蛇行", "icon": 214991, "kind": "" },
+  "4096": { "en": "Hardened Scales", "ja": "蛇鱗", "icon": 214992, "kind": "" },
+  "4097": {
+    "en": "Armored Scales",
+    "ja": "蛇鱗［バリア］",
+    "icon": 214993,
+    "kind": ""
+  },
+  "4098": { "en": "Snake's Bane", "ja": "蛇血", "icon": 214994, "kind": "" },
+  "4099": { "en": "Noxious Gnash", "ja": "惨毒", "icon": 214995, "kind": "" },
+  "4100": {
+    "en": "Aetherhues",
+    "ja": "色魔法2実行可",
+    "icon": 213801,
+    "kind": ""
+  },
+  "4101": {
+    "en": "Aetherhues II",
+    "ja": "色魔法3実行可",
+    "icon": 213802,
+    "kind": ""
+  },
+  "4102": {
+    "en": "Subtractive Palette",
+    "ja": "サブトラクティブパレット",
+    "icon": 214996,
+    "kind": ""
+  },
+  "4103": {
+    "en": "Moogle Portrait",
+    "ja": "モーグリシンボル",
+    "icon": 214713,
+    "kind": ""
+  },
+  "4104": {
+    "en": "Madeen Portrait",
+    "ja": "マディーンシンボル",
+    "icon": 214714,
+    "kind": ""
+  },
+  "4105": {
+    "en": "Pom Motif",
+    "ja": "ピクトポンポン",
+    "icon": 214701,
+    "kind": ""
+  },
+  "4106": {
+    "en": "Wing Motif",
+    "ja": "ピクトウィング",
+    "icon": 214702,
+    "kind": ""
+  },
+  "4107": {
+    "en": "Claw Motif",
+    "ja": "ピクトクロー",
+    "icon": 214703,
+    "kind": ""
+  },
+  "4108": {
+    "en": "Maw Motif",
+    "ja": "ピクトファング",
+    "icon": 214704,
+    "kind": ""
+  },
+  "4109": {
+    "en": "Pom Muse",
+    "ja": "イマジンポンポン",
+    "icon": 214705,
+    "kind": ""
+  },
+  "4110": {
+    "en": "Winged Muse",
+    "ja": "イマジンウィング",
+    "icon": 214706,
+    "kind": ""
+  },
+  "4111": {
+    "en": "Clawed Muse",
+    "ja": "イマジンクロー",
+    "icon": 214707,
+    "kind": ""
+  },
+  "4112": {
+    "en": "Fanged Muse",
+    "ja": "イマジンファング",
+    "icon": 214708,
+    "kind": ""
+  },
+  "4113": { "en": "Smudge", "ja": "スマッジ", "icon": 213807, "kind": "" },
+  "4114": {
+    "en": "Tempera Coat",
+    "ja": "テンペラコート",
+    "icon": 213809,
+    "kind": ""
+  },
+  "4115": {
+    "en": "Tempera Grassa",
+    "ja": "テンペラグラッサ",
+    "icon": 213810,
+    "kind": ""
+  },
+  "4116": {
+    "en": "Advent of Chocobastion",
+    "ja": "ウォール・オブ・ファット",
+    "icon": 214997,
+    "kind": ""
+  },
+  "4117": {
+    "en": "Chocobastion",
+    "ja": "ウォール・オブ・ファット［被］",
+    "icon": 214998,
+    "kind": ""
+  },
+  "4118": {
+    "en": "Starstruck",
+    "ja": "スタープリズム実行可",
+    "icon": 213806,
+    "kind": ""
+  },
+  "4119": {
+    "en": "Star Prism",
+    "ja": "スタープリズム",
+    "icon": 213812,
+    "kind": ""
+  },
+  "4124": {
+    "en": "Pom Sketch",
+    "ja": "ドラフトポンポン",
+    "icon": 214709,
+    "kind": ""
+  },
+  "4125": {
+    "en": "Wing Sketch",
+    "ja": "ドラフトウィング",
+    "icon": 214710,
+    "kind": ""
+  },
+  "4126": {
+    "en": "Claw Sketch",
+    "ja": "ドラフトクロー",
+    "icon": 214711,
+    "kind": ""
+  },
+  "4127": {
+    "en": "Maw Sketch",
+    "ja": "ドラフトファング",
+    "icon": 214712,
+    "kind": ""
+  },
+  "4281": {
+    "en": "Supplication Ready",
+    "ja": "ゲベート実行可",
+    "icon": 212523,
+    "kind": ""
+  },
+  "4282": {
+    "en": "Sepulchre Ready",
+    "ja": "グラブカッマー実行可",
+    "icon": 212524,
+    "kind": ""
+  },
+  "4283": {
+    "en": "Shield Smite",
+    "ja": "シールドスマイト",
+    "icon": 214716,
+    "kind": ""
+  },
+  "4284": {
+    "en": "Inner Chaos Ready",
+    "ja": "インナーカオス実行可",
+    "icon": 214717,
+    "kind": ""
+  },
+  "4285": {
+    "en": "Primal Ruination Ready",
+    "ja": "ルイネーター実行可",
+    "icon": 212569,
+    "kind": ""
+  },
+  "4286": {
+    "en": "Wrathful",
+    "ja": "原初の激震実行可",
+    "icon": 212571,
+    "kind": ""
+  },
+  "4287": {
+    "en": "Burgeoning Fury",
+    "ja": "原初の鼓動",
+    "icon": 218147,
+    "kind": "",
+    "stacks": 3
+  },
+  "4288": {
+    "en": "Comeuppance Ready",
+    "ja": "カマパンス実行可",
+    "icon": 214720,
+    "kind": ""
+  },
+  "4289": {
+    "en": "Torcleaver Ready",
+    "ja": "トアクリーバー実行可",
+    "icon": 214721,
+    "kind": ""
+  },
+  "4290": {
+    "en": "Scorn",
+    "ja": "ディセスティーム実行可",
+    "icon": 213126,
+    "kind": ""
+  },
+  "4293": {
+    "en": "Ready to Raze",
+    "ja": "フェイテッドブランド実行可",
+    "icon": 213620,
+    "kind": ""
+  },
+  "4294": {
+    "en": "Fated Brand",
+    "ja": "フェイテッドブランド",
+    "icon": 214723,
+    "kind": ""
+  },
+  "4295": {
+    "en": "Heart of Corundum",
+    "ja": "ハート・オブ・コランダム",
+    "icon": 213615,
+    "kind": ""
+  },
+  "4296": {
+    "en": "Catharsis of Corundum",
+    "ja": "カタルシス・オブ・コランダム",
+    "icon": 213617,
+    "kind": ""
+  },
+  "4302": {
+    "en": "Starcross Ready",
+    "ja": "スタークロッサー実行可",
+    "icon": 212588,
+    "kind": ""
+  },
+  "4303": { "en": "Dokumori", "ja": "毒盛の術", "icon": 214726, "kind": "" },
+  "4304": { "en": "Doton", "ja": "土遁の術", "icon": 214727, "kind": "" },
+  "4305": {
+    "en": "Zesho Meppo Ready",
+    "ja": "是生滅法実行可",
+    "icon": 214728,
+    "kind": ""
+  },
+  "4306": { "en": "Debana", "ja": "崩し［弱］", "icon": 214729, "kind": "" },
+  "4307": {
+    "en": "Executioner's Guillotine Ready",
+    "ja": "エクスギロティン実行可",
+    "icon": 214747,
+    "kind": ""
+  },
+  "4308": {
+    "en": "Death Warrant",
+    "ja": "デスワラント",
+    "icon": 214999,
+    "kind": ""
+  },
+  "4309": {
+    "en": "Perfectio Parata",
+    "ja": "ペルフェクティオ実行可",
+    "icon": 212943,
+    "kind": ""
+  },
+  "4312": {
+    "en": "Encore of Light Ready",
+    "ja": "英雄のアンコール実行可",
+    "icon": 213077,
+    "kind": ""
+  },
+  "4313": { "en": "Solo Step", "ja": "暁の絆", "icon": 214732, "kind": "" },
+  "4314": {
+    "en": "Dance of the Dawn",
+    "ja": "暁の舞い",
+    "icon": 213729,
+    "kind": ""
+  },
+  "4315": {
+    "en": "Wreath of Fire",
+    "ja": "リース・オブ・ファイア",
+    "icon": 214733,
+    "kind": ""
+  },
+  "4316": {
+    "en": "Wreath of Ice",
+    "ja": "リース・オブ・アイス",
+    "icon": 214734,
+    "kind": ""
+  },
+  "4317": {
+    "en": "Elemental Star",
+    "ja": "エレメントスター",
+    "icon": 214736,
+    "kind": ""
+  },
+  "4319": { "en": "Scorch", "ja": "スコーチ", "icon": 214743, "kind": "" },
+  "4320": { "en": "Forte", "ja": "フォルテ", "icon": 214739, "kind": "" },
+  "4321": {
+    "en": "Thorned Flourish",
+    "ja": "ブライヤー・クロゼ実行可",
+    "icon": 213411,
+    "kind": ""
+  },
+  "4322": {
+    "en": "Prefulgence Ready",
+    "ja": "プリフルジェンス実行可",
+    "icon": 213413,
+    "kind": ""
+  },
+  "4324": {
+    "en": "Quick Sketch",
+    "ja": "ラフドローイング",
+    "icon": 214740,
+    "kind": ""
+  },
+  "4326": {
+    "en": "Sacred Sight",
+    "ja": "グレアジャ実行可",
+    "icon": 218669,
+    "kind": "",
+    "stacks": 3
+  },
+  "4327": {
+    "en": "Seraphism",
+    "ja": "セラフィズム",
+    "icon": 212820,
+    "kind": ""
+  },
+  "4328": {
+    "en": "Lady of Crowns",
+    "ja": "クラウンレディ",
+    "icon": 214840,
+    "kind": ""
+  },
+  "4329": {
+    "en": "Lord of Crowns",
+    "ja": "クラウンロード",
+    "icon": 213256,
+    "kind": ""
+  },
+  "4330": {
+    "en": "Epicycle",
+    "ja": "エピサイクル",
+    "icon": 214741,
+    "kind": ""
+  },
+  "4331": {
+    "en": "Retrograde Ready",
+    "ja": "レトログレード実行可",
+    "icon": 214742,
+    "kind": ""
+  },
+  "4332": {
+    "en": "Divining",
+    "ja": "オラクル実行可",
+    "icon": 213264,
+    "kind": ""
+  },
+  "4333": { "en": "Lethargy", "ja": "レサージー", "icon": 214735, "kind": "" },
+  "4385": {
+    "en": "Swift Sprint",
+    "ja": "スーパースプリント",
+    "icon": 214980,
+    "kind": "buff"
+  },
+  "4399": {
+    "en": "Further Ruin",
+    "ja": "ルインジャ実行可",
+    "icon": 212690,
+    "kind": ""
+  },
+  "4400": {
+    "en": "Crimson Strike Ready",
+    "ja": "クリムゾンストライク実行可",
+    "icon": 212752,
+    "kind": ""
+  },
+  "4402": {
+    "en": "Seraphic Illumination",
+    "ja": "セラフィックイルミネーション",
+    "icon": 212847,
+    "kind": ""
+  },
+  "4404": {
+    "en": "Nastrond Ready",
+    "ja": "ナーストレンド実行可",
+    "icon": 212589,
+    "kind": ""
+  },
+  "4406": { "en": "", "ja": "", "icon": 0, "kind": "" },
+  "4481": {
+    "en": "Stoneskin II",
+    "ja": "ストンラスキン",
+    "icon": 214749,
+    "kind": ""
+  },
+  "5355": {
+    "en": "Healing Glyph",
+    "ja": "ヒーリングサークル",
+    "icon": 215119,
+    "kind": "buff"
+  },
+  "5531": {
+    "en": "Mountain Buster",
+    "ja": "マウンテンバスター",
+    "icon": 212698,
+    "kind": ""
+  }
+}

@@ -9,12 +9,14 @@ import {
   Trash,
   TvMinimal,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { RendererVideo } from 'main/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { VideoCategory } from 'types/VideoCategory';
-import MatchWindow from './stats/MatchWindow';
+import MatchWindow from 'ccstats/stats/MatchWindow';
+import { useMatches } from 'ccstats/stats/StatsPage';
 import { Button, Label, Separator, Toggles, Tooltip } from './components/ui';
 import { api } from './ipc';
-import MatchStats from './stats/MatchStats';
+import MatchStats from './MatchStats';
 import { DateRangePicker, SearchBar } from './SearchBar';
 import {
   player,
@@ -33,6 +35,7 @@ import {
   LIMIT_BREAK_MARKERS,
   matchesFilters,
   viewpoints,
+  withMatch,
 } from './videos';
 import VideoTable from './VideoTable';
 import ViewpointSelection from './ViewpointSelection';
@@ -95,25 +98,24 @@ const MarkerToggles = ({ category }: { category: VideoCategory }) => {
         value={settings.deathMarkers}
         onChange={(deathMarkers) => saveSettings({ deathMarkers })}
       />
-      {category === VideoCategory.CrystallineConflict &&
-        settings.linkPvpStats && (
-          <>
-            <IndexToggles
-              label="Limit Breaks"
-              names={LIMIT_BREAK_MARKERS}
-              value={settings.limitBreakMarkers}
-              onChange={(limitBreakMarkers) =>
-                saveSettings({ limitBreakMarkers })
-              }
-            />
-            <IndexToggles
-              label="Events"
-              names={['Off', 'On']}
-              value={Number(settings.matchEventMarkers)}
-              onChange={(on) => saveSettings({ matchEventMarkers: on === 1 })}
-            />
-          </>
-        )}
+      {category === VideoCategory.CrystallineConflict && (
+        <>
+          <IndexToggles
+            label="Limit Breaks"
+            names={LIMIT_BREAK_MARKERS}
+            value={settings.limitBreakMarkers}
+            onChange={(limitBreakMarkers) =>
+              saveSettings({ limitBreakMarkers })
+            }
+          />
+          <IndexToggles
+            label="Events"
+            names={['Off', 'On']}
+            value={Number(settings.matchEventMarkers)}
+            onChange={(on) => saveSettings({ matchEventMarkers: on === 1 })}
+          />
+        </>
+      )}
     </div>
   );
 };
@@ -144,10 +146,17 @@ const CategoryPage = () => {
   const [height, setHeight] = usePlayerHeight();
   const [chosen, setChosen] = useState<string[]>([]);
   const [statsOpen, setStatsOpen] = useState(false);
+  const closeStats = useCallback(() => setStatsOpen(false), []);
 
+  const matches = useMatches();
   const groups = useMemo(
-    () => groupVideos(app.videos.filter((v) => v.category === category)),
-    [app.videos, category],
+    () =>
+      groupVideos(
+        app.videos
+          .filter((v) => v.category === category)
+          .map((v) => withMatch(v, matches ?? [])),
+      ),
+    [app.videos, category, matches],
   );
   const shown = useMemo(() => {
     const { startDate: from, endDate: to } = dates ?? {};
@@ -172,7 +181,10 @@ const CategoryPage = () => {
 
   const povs = viewpoints(current);
   const [first = current] = povs;
-  const [playing = first, ...others] = selected;
+  const all = groups.flatMap(viewpoints);
+  const withStats = (video: RendererVideo) =>
+    all.find((v) => v.videoName === video.videoName) ?? video;
+  const [playing = first, ...others] = selected.map(withStats);
   const match = playing.pvpStats;
 
   const rows = chosenRows.length ? chosenRows : [current];
@@ -203,7 +215,7 @@ const CategoryPage = () => {
         <ViewpointSelection video={current} playing={playing} />
       </div>
       {category === VideoCategory.CrystallineConflict && (
-        <div className="w-full overflow-y-auto">
+        <div className="w-full overflow-y-auto scrollbar-thin">
           <MatchStats video={current} onOpen={() => setStatsOpen(true)} />
         </div>
       )}
@@ -253,9 +265,14 @@ const CategoryPage = () => {
         <MatchWindow
           key={match.id}
           match={match}
-          onClose={() => setStatsOpen(false)}
-          onSeek={seekTo}
-          getVideoTime={() => videoPlayer.current?.getTime()}
+          layer={0}
+          isOnTop
+          onFocus={() => undefined}
+          onClose={closeStats}
+          video={{
+            seekTo,
+            getTime: () => videoPlayer.current?.getTime(),
+          }}
         />
       )}
 

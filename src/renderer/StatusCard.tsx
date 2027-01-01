@@ -14,6 +14,7 @@ const TITLES = {
   ready: 'StatusTitleReady',
   overrunning: 'StatusTitleOverrunning',
   reconfiguring: 'StatusTitleReconfiguring',
+  off: 'StatusTitleOff',
 } as const;
 
 const GREEN = 'bg-success shadow-[0px_0px_4px_2px_rgba(45,216,127,0.5)]';
@@ -24,6 +25,7 @@ const LIGHTS = {
   overrunning: 'bg-orange-500 shadow-[0px_0px_4px_2px_rgba(249,115,22,0.66)]',
   waiting: 'bg-zinc-400',
   reconfiguring: 'bg-zinc-400',
+  off: 'bg-zinc-400',
 };
 
 const Text = ({ children }: { children: ReactNode }) => (
@@ -87,7 +89,6 @@ const StatusDetails = ({ status }: { status: RecorderStatus }) => {
           <ul className="text-xs text-popover-foreground/60 list-disc pl-4">
             {iinactLogPath && (
               <li>
-                <span className="font-bold">IINACT: </span>
                 <code>{iinactLogPath}</code>
               </li>
             )}
@@ -103,6 +104,12 @@ const StatusDetails = ({ status }: { status: RecorderStatus }) => {
       return (
         <Details title="Overrunning ...">
           <Text>{t('StatusDescriptionOverrunning')}</Text>
+        </Details>
+      );
+    case 'off':
+      return (
+        <Details title={t('StatusDescriptionOff')}>
+          <Text>{t('StatusDescriptionOffText')}</Text>
         </Details>
       );
     case 'reconfiguring':

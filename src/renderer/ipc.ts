@@ -27,7 +27,7 @@ export const api = new Proxy(trust<AsyncApi>({}), {
 type Listener<E extends keyof Events> = (...args: Events[E]) => void;
 
 /** Returns a function that stops listening. */
-const on = <E extends keyof Events>(event: E, listener: Listener<E>) =>
+export const on = <E extends keyof Events>(event: E, listener: Listener<E>) =>
   window.electron.on(event, (...args) => listener(...trust<Events[E]>(args)));
 
 export const useEvent = <E extends keyof Events>(

@@ -127,7 +127,7 @@ const Menu = ({ title, children }: { title: string; children: ReactNode }) => (
 
 const Categories = () => {
   const { page, category, videos, status } = useApp();
-  const { hideEmptyCategories, manualRecord } = useSettings();
+  const { hideEmptyCategories, manualRecord, recording } = useSettings();
   const canToggle =
     status.kind === 'ready' ||
     (status.kind === 'recording' && status.category === Manual);
@@ -135,7 +135,7 @@ const Categories = () => {
     <Menu title={t('RecordingsHeading')}>
       {categories.map((c) => {
         const count = videos.filter((v) => v.category === c).length;
-        const isManual = c === Manual && manualRecord;
+        const isManual = c === Manual && manualRecord && recording;
         if (hideEmptyCategories && videos.length > 0 && !count && !isManual) {
           return null;
         }
@@ -160,26 +160,23 @@ const Categories = () => {
   );
 };
 
-const Pages = () => {
-  const { page } = useApp();
-  const { linkPvpStats } = useSettings();
-  const item = (target: Page, icon: ReactNode, label: string) => (
-    <MenuItem
-      active={page === target}
-      icon={icon}
-      onClick={() => setApp({ page: target })}
-    >
-      {label}
-    </MenuItem>
-  );
-  return (
-    <Menu title={t('SettingsHeading')}>
-      {linkPvpStats && item('ccStats', <Trophy />, 'CC Stats')}
-      {item('settings', <Cog />, t('GeneralButtonText'))}
-      {item('scene', <MonitorCog />, t('SceneButtonText'))}
-    </Menu>
-  );
-};
+const PageItem = ({
+  target,
+  icon,
+  children,
+}: {
+  target: Page;
+  icon: ReactNode;
+  children: ReactNode;
+}) => (
+  <MenuItem
+    active={useApp().page === target}
+    icon={icon}
+    onClick={() => setApp({ page: target })}
+  >
+    {children}
+  </MenuItem>
+);
 
 const IconButton = ({
   tooltip,
@@ -198,7 +195,8 @@ const IconButton = ({
 );
 
 const SideMenu = () => {
-  const { updateAvailable } = useApp();
+  const { updateAvailable, videos } = useApp();
+  const { recording } = useSettings();
   const [version, setVersion] = useState('');
   useEffect(() => {
     void api.getVersion().then((v) => setVersion(v.split('v')[1] ?? ''));
@@ -208,9 +206,26 @@ const SideMenu = () => {
       <StatusCard />
       <Separator className="mb-4" />
       <ScrollArea className="w-full h-[calc(100%-80px)]">
-        <Categories />
+        <PageItem target="ccStats" icon={<Trophy />}>
+          CC Stats
+        </PageItem>
         <Separator className="my-5" />
-        <Pages />
+        {(recording || videos.length > 0) && (
+          <>
+            <Categories />
+            <Separator className="my-5" />
+          </>
+        )}
+        <Menu title={t('SettingsHeading')}>
+          <PageItem target="settings" icon={<Cog />}>
+            {t('GeneralButtonText')}
+          </PageItem>
+          {recording && (
+            <PageItem target="scene" icon={<MonitorCog />}>
+              {t('SceneButtonText')}
+            </PageItem>
+          )}
+        </Menu>
       </ScrollArea>
       <div className="mt-auto w-full">
         <Separator className="mb-4" />
@@ -225,7 +240,7 @@ const SideMenu = () => {
           <IconButton
             tooltip={t('LogsButtonLabel')}
             icon={<FileText size={20} />}
-            onClick={() => void api.openLogs()}
+            onClick={() => void api.openAppLogs()}
           />
           <IconButton
             tooltip={t('GitHubButtonLabel')}
