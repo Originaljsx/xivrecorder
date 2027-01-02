@@ -1,6 +1,6 @@
 {
   "name": "XIVRecorder",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "CC Stats and automatic recording for FFXIV PvP, from ACT or IINACT logs",
   "keywords": [
     "ffxiv",

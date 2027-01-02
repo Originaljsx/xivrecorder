@@ -1,11 +1,12 @@
 /**
- * Waits for the results screen and medicine kits in what ACT's FFXIV plugin
- * reads from the game. Many programs can listen to it.
+ * Waits for the results screen, medicine kits and the crystal in what ACT's
+ * FFXIV plugin reads from the game. Many programs can listen to it.
  */
 import fs from 'fs';
 import net from 'net';
 import { send } from '../window';
 import {
+  CrystalReader,
   dutyOf,
   handshake,
   kitTaker,
@@ -20,10 +21,14 @@ const RETRY_MS = 3000;
 
 const listen = (name: string, onEnd: () => void) => {
   const reader = new PacketReader();
+  // New every time, as it needs the whole match.
+  const crystal = new CrystalReader();
   let duty: number | undefined;
   const read = (packet: Packet) => {
     const kit = kitTaker(packet);
     if (kit) send('gameSeen', { kit, t: packet.time });
+    const seen = crystal.add(packet);
+    if (seen) send('gameSeen', seen);
     duty = dutyOf(packet) ?? duty;
     const results = resultsIn(packet);
     if (!results) return;

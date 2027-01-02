@@ -16,7 +16,7 @@ import {
   statusOf,
 } from './tracker';
 
-const VERSION = 11;
+export const REPLAY_VERSION = 12;
 /** Statuses to keep the stacks of: Relentless Shrapnel and Celestial River. */
 const STACKING = [3053, 3105];
 /** A zone change this long after the start ends the match. */
@@ -117,7 +117,7 @@ export class ReplayBuilder {
 
   private hasPlaces = false;
 
-  /** Set by OverlayPlugin's lines, which have the crystal all the time. */
+  /** Set by OverlayPlugin's lines. Others don't have all of its way. */
   hasCrystal = false;
 
   /** AoEs are logged as one line per target. Merge them. */
@@ -197,7 +197,10 @@ export class ReplayBuilder {
     if (!l) return undefined;
     const position = POSITION[type];
     const vitals = VITALS[type];
-    if (position) this.position(l, t, f.slice(position, position + 4));
+    // Other lines are behind where the game puts the crystal.
+    const isExact = l.actor.kind === 'player' || type === '03';
+    if (position && isExact)
+      this.position(l, t, f.slice(position, position + 4));
     if (vitals) this.vitals(l, t, f.slice(vitals, vitals + 3));
     return l;
   }
@@ -216,9 +219,9 @@ export class ReplayBuilder {
       if (f[i]) fields[f[i] ?? ''] = f[i + 1];
     }
     const l = this.get(f[3], fields.Name);
-    if (!l) return;
+    // The crystal's are behind and cut corners, unlike the ones in "moved".
+    if (!l || l.actor.kind === 'crystal') return;
     const { actor } = l;
-    if (actor.kind === 'crystal') this.hasCrystal = true;
     actor.job ??= Number(fields.Job) || undefined;
     const { PosX, PosY, PosZ, Heading } = fields;
     if (PosX ?? PosY ?? PosZ ?? Heading) {
@@ -247,11 +250,11 @@ export class ReplayBuilder {
     const src = this.get(f[2], f[3]);
     const tgt = this.get(f[6], f[7]);
     if (src) {
-      this.position(src, t, f.slice(40, 44));
+      if (src.actor.kind === 'player') this.position(src, t, f.slice(40, 44));
       this.vitals(src, t, f.slice(34, 37));
     }
     if (tgt && tgt !== src) {
-      this.position(tgt, t, f.slice(30, 34));
+      if (tgt.actor.kind === 'player') this.position(tgt, t, f.slice(30, 34));
       this.vitals(tgt, t, f.slice(24, 27));
     }
     if ((!src && !tgt) || src?.actor.kind === 'crystal') return;
@@ -367,6 +370,12 @@ export class ReplayBuilder {
     this.position(l, t, [f[6], f[7], f[8], f[3]]);
   }
 
+  /** After the end, only the crystal still counts. */
+  lastMove(f: LogLine, t: number) {
+    const isCrystal = this.live.get(f[2])?.actor.kind === 'crystal';
+    if (isCrystal && (f[0] === '270' || f[0] === '271')) this.moved(f, t);
+  }
+
   private updated(f: LogLine, t: number) {
     const l = this.state(f, t);
     if (l) this.shield(l, t, f[9]);
@@ -454,7 +463,7 @@ export class ReplayBuilder {
       return ['g' in e ? { ...e, s, g: kept(e.g) } : { ...e, s }];
     });
     return {
-      v: VERSION,
+      v: REPLAY_VERSION,
       zone: this.zone,
       t0: this.t0,
       length: this.last,

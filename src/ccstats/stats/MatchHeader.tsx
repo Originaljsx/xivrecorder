@@ -8,7 +8,9 @@ import {
   jobOrder,
   localDateTimeLong,
   matchDuration,
+  NO_CRYSTAL,
   matchResult,
+  percent,
   playerRankString,
   rankString,
   resultColor,
@@ -119,7 +121,7 @@ const MatchHeader = ({
           <div key={team} className="min-w-0">
             <div className="text-center">{t(team)}</div>
             <div className="text-center mb-1">
-              {(match.teams[team]?.progress ?? 0).toFixed(1)}%
+              {percent(match.teams[team]?.progress, '%')}
             </div>
             {sortedTeam(match, team).map((player) => (
               <PlayerRow
@@ -136,6 +138,9 @@ const MatchHeader = ({
       {match.estimated && (
         <div className="im-disabled text-center mt-2">
           {t('Scores are added up from the log and can be slightly off.')}
+          {match.teams.Astra?.progress === undefined && (
+            <div>{t(NO_CRYSTAL)}</div>
+          )}
         </div>
       )}
       <div className="my-4 whitespace-pre" style={{ minHeight: 18 }}>

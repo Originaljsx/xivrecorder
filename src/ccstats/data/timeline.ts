@@ -187,8 +187,15 @@ export const buildTimeline = (log: LogMatch): MatchTimeline | undefined => {
     };
   });
 
-  const moved = crystalProgress(arena, replay).filter(({ t }) => t <= log.end);
+  // The last move can come right after the end, but still counts.
+  const moved = crystalProgress(arena, replay).map(({ t, p }) => ({
+    t: Math.min(t, log.end),
+    p,
+  }));
+  const progress = (team: TeamName) =>
+    log.progress?.furthest[team] ?? furthest(moved, team === 'Astra' ? 1 : -1);
   const checkpoint = (team: TeamName) =>
+    log.progress?.checkpoint[team] ??
     checkpointProgress(
       arena,
       replay,
@@ -273,8 +280,8 @@ export const buildTimeline = (log: LogMatch): MatchTimeline | undefined => {
     })),
     crystalPosition: thin(moved),
     teamProgress: {
-      Astra: thin(furthest(moved, 1)),
-      Umbra: thin(furthest(moved, -1)),
+      Astra: thin(progress('Astra')),
+      Umbra: thin(progress('Umbra')),
     },
     teamMidProgress: { Astra: checkpoint('Astra'), Umbra: checkpoint('Umbra') },
     keyCasts,

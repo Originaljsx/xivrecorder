@@ -270,7 +270,12 @@ const columnsOf = (
       sort: (row) => (isShare(row) ? share(row) : row.values[key]),
       render: (row) => (
         <Hover tip={row.log && tip?.(row, row.log)}>
-          {text(row, isShare(row) ? pct(share(row)) : format(row.values[key]))}
+          {text(
+            row,
+            isShare(row) && !Number.isNaN(row.values[key])
+              ? pct(share(row))
+              : format(row.values[key]),
+          )}
         </Hover>
       ),
       ...options,

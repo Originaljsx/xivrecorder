@@ -182,8 +182,12 @@ Recording starts when the match does (ActorControl COMMENCE) and stops when it e
 your base when you zone in is on your team.
 
 The scoreboard comes from the results screen that the game sends ACT. Without it, for example in old logs,
-it's counted from the log, and the winner is the team that pushed the crystal furthest. That can be wrong
-when both teams' progress is within about 0.1.
+it's counted from the log. The Series EXP you got says who won. Custom matches don't give any, so there it's
+the team that got furthest, or that got there first. Matches are left out if their log doesn't say who won, like
+most old custom matches from ACT without OverlayPlugin.
+
+Where the crystal was comes from the game while XIV Recorder is open, or from OverlayPlugin's lines in the
+log. If neither has the whole match, the crystal and the progress aren't shown.
 
 A recording belongs to the closest match on the same arena that started within two minutes of it.
 

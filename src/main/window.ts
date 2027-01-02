@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import type { Settings } from '../config/settings';
-import type { GameKit, GameResults } from 'ccstats/data/results';
+import type { GameCrystal, GameKit, GameResults } from 'ccstats/data/results';
 import type {
   DiskStatus,
   ErrorReport,
@@ -21,7 +21,7 @@ export type Events = {
   videos: [RendererVideo[]];
   updateAvailable: [];
   /** From ACT, for the stats. */
-  gameSeen: [GameResults | GameKit];
+  gameSeen: [GameResults | GameKit | GameCrystal];
   playAudio: [SoundAlerts];
   focus: [boolean];
   pausePlayer: [];

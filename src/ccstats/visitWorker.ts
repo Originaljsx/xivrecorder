@@ -1,13 +1,14 @@
 /** Reads the match of one visit to an arena. */
 import { MatchReader } from 'pvp-log';
 import type { ReadMatch } from './api';
-import { buildMatch, packDetails } from './data/build';
+import { readMatch, type Seen } from './data/build';
 import { trust } from './trust';
 
 /** Nothing if the match has no start or end. */
-const readMatch = async (
+const readVisit = async (
   player: string,
   text: Uint8Array,
+  seen: Seen,
 ): Promise<ReadMatch | undefined> => {
   const reader = new MatchReader();
   reader.add(player);
@@ -16,11 +17,15 @@ const readMatch = async (
     log ??= reader.add(line);
   }
   log ??= reader.rest();
-  return log && { match: buildMatch(log), details: await packDetails(log) };
+  return log && readMatch(log, seen);
 };
 
 self.onmessage = async ({ data }: MessageEvent) => {
-  const { player, text } = trust<{ player: string; text: Uint8Array }>(data);
-  const found = await readMatch(player, text);
+  const { player, text, seen } = trust<{
+    player: string;
+    text: Uint8Array;
+    seen: Seen;
+  }>(data);
+  const found = await readVisit(player, text, seen);
   self.postMessage(found, { transfer: found ? [found.details] : [] });
 };

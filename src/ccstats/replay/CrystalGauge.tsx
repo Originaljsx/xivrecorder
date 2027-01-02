@@ -7,6 +7,7 @@ import type { Match, ProgressPoint, MatchTimeline } from '../types';
 import type { CSSProperties } from 'react';
 import { iconUrl } from '../stats/gameData';
 import { Hover } from '../stats/imgui';
+import { hasCrystal } from '../stats/match';
 import { arenaTimerAt } from './arena';
 import { loadImage } from './floorPlan';
 import type { ReplayModel } from './model';
@@ -171,11 +172,12 @@ const CrystalGauge = ({ model, match, timeline, time, showTimer }: Props) => {
   const left = match.localTeam ?? 'Astra';
   const right = left === 'Astra' ? 'Umbra' : 'Astra';
   const epoch = time - model.offset;
+  const isKnown = hasCrystal(timeline);
   const teams = ([left, right] as const).map((team) => {
     const progress = progressAt(timeline?.teamProgress[team], epoch);
     return {
       progress,
-      text: timeline ? `${progress.toFixed(1)}%` : '',
+      text: isKnown ? `${progress.toFixed(1)}%` : '',
     };
   });
   const [own, enemy] = teams;
@@ -222,7 +224,7 @@ const CrystalGauge = ({ model, match, timeline, time, showTimer }: Props) => {
         </span>
       </div>
 
-      {timeline && (
+      {isKnown && (
         <Track
           frame={art?.frame}
           left={own?.progress ?? 0}

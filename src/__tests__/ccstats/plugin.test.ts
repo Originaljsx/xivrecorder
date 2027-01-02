@@ -1,5 +1,11 @@
-import { mergeMatches } from 'ccstats/data/plugin';
-import type { Match, MatchPlayer, TeamName } from 'ccstats/types';
+import { mergeMatches, withPluginCrystal } from 'ccstats/data/plugin';
+import type {
+  Match,
+  MatchPlayer,
+  MatchTimeline,
+  Replay,
+  TeamName,
+} from 'ccstats/types';
 import type { RendererVideo } from 'main/types';
 import { withMatch } from 'renderer/videos';
 import { VideoCategory } from 'types/VideoCategory';
@@ -118,4 +124,26 @@ test('a recording without a match stays as it is', () => {
   const old = { ...video, pvpStats: fromPlugin() };
   expect(withMatch(old, [late]).pvpStats?.id).toBe('plugin');
   expect(withMatch(old, [match()]).pvpStats?.id).toBe('plugin');
+});
+
+test('the replay shows the crystal from the plugin if the log has none', () => {
+  const crystal = { id: '4', name: '', kind: 'crystal', vit: [], tgt: [] };
+  const replay = {
+    zone: 1034,
+    t0: 1000,
+    start: 500,
+    actors: [{ ...crystal, pos: [] }],
+  } as unknown as Replay;
+  const match = { matchStart: 1500 } as unknown as Match;
+  const timeline = {
+    crystalPosition: [{ t: 21_500, p: 5 }],
+  } as unknown as MatchTimeline;
+  const posOf = (from: Replay) =>
+    withPluginCrystal(from, match, timeline, () => 2).actors[0]?.pos;
+  expect(posOf(replay)).toEqual([20_500, 6, 0, 2, 0]);
+  const known = {
+    ...replay,
+    actors: [{ ...crystal, pos: [0, 0, 0, 0, 0] }],
+  } as unknown as Replay;
+  expect(posOf(known)).toEqual([0, 0, 0, 0, 0]);
 });

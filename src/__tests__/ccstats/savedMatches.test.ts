@@ -1,3 +1,4 @@
+import { REPLAY_VERSION } from 'pvp-log';
 import { api } from 'ccstats/api';
 import { pack, READER_VERSION, type Details } from 'ccstats/data/build';
 import type { Match } from 'ccstats/types';
@@ -24,7 +25,7 @@ const match = (id: string, rest: Partial<Match>): Match => ({
 const details = (length: number, kits: number) =>
   pack({
     timeline: { pickups: Array(kits).fill({ t: 1 }) },
-    replay: { length },
+    replay: { length, v: REPLAY_VERSION, actors: [] },
   } as unknown as Details);
 
 test('reading a match again keeps its results and kits', async () => {

@@ -34,6 +34,7 @@ import { alignLogDeaths, unpackActions, type KeyAction } from './log';
 import {
   CC,
   matchDuration,
+  percent,
   startOfMatch,
   teamColor,
   TEAMS,
@@ -234,9 +235,9 @@ const scoresAt = (
 ) => {
   const isEnd = event.kind === 'map' && event.isEnd;
   const team = (name: TeamName) =>
-    isEnd
-      ? (teams[name]?.progress ?? 0)
-      : progressAt(teamProgress[name], event.t);
+    isEnd ? teams[name]?.progress : progressAt(teamProgress[name], event.t);
+  if (!crystalPosition.length)
+    return isEnd ? { astra: team('Astra'), umbra: team('Umbra') } : {};
   return {
     crystal: progressAt(crystalPosition, isEnd ? Infinity : event.t),
     astra: team('Astra'),
@@ -465,7 +466,8 @@ const Timeline = ({
     .filter((e) => isShown(e, view))
     .map((e, i) => {
       const scores = scoresAt(e, match, timeline);
-      const crystalColor = scores.crystal > 0 ? astra : umbra;
+      const { crystal = 0 } = scores;
+      const crystalColor = crystal > 0 ? astra : umbra;
       return (
         <tr
           key={i}
@@ -486,16 +488,16 @@ const Timeline = ({
             {timeSpan((e.t - startOfMatch(match)) / 1000)} :
           </td>
           <td className="im-num" style={{ color: astra }}>
-            {scores.astra.toFixed(1)}
+            {percent(scores.astra)}
           </td>
           <td
             className="im-num"
-            style={{ color: scores.crystal ? crystalColor : CC.white }}
+            style={{ color: crystal ? crystalColor : CC.white }}
           >
-            {Math.abs(scores.crystal).toFixed(1)}
+            {percent(scores.crystal && Math.abs(crystal))}
           </td>
           <td className="im-num" style={{ color: umbra }}>
-            {scores.umbra.toFixed(1)}
+            {percent(scores.umbra)}
           </td>
           <td className="!whitespace-normal">
             <EventText

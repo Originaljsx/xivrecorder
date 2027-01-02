@@ -2,7 +2,8 @@
  * Puts the matches from the logs together with the plugin's. A match that both
  * have is one match: the log's, with the plugin's exact scores and ranks.
  */
-import type { ActionSummary, Match, MatchTimeline } from '../types';
+import { arenaOf, isCrystalTracked, pointAt } from 'pvp-log';
+import type { ActionSummary, Match, MatchTimeline, Replay } from '../types';
 import { noSums } from './timeline';
 
 /** The PC's clock can be off from the server's, which the log uses. */
@@ -83,6 +84,29 @@ export const mergeMatches = (logs: Match[], plugins: Match[]) => {
     return together(log, same);
   });
   return [...merged, ...[...left].map(alone)];
+};
+
+/** The plugin always knows where the crystal is, and the log doesn't. */
+export const withPluginCrystal = (
+  replay: Replay,
+  { matchStart = replay.t0 }: Match,
+  timeline: MatchTimeline | undefined,
+  heightAt: (x: number, y: number) => number,
+): Replay => {
+  const points = timeline?.crystalPosition ?? [];
+  const arena = arenaOf(replay.zone)?.arena;
+  if (!points.length || !arena || isCrystalTracked(replay)) return replay;
+  const offset = (replay.start ?? matchStart - replay.t0) - matchStart;
+  const pos = points.flatMap(({ t, p }) => {
+    const { x, y } = pointAt(arena, p);
+    return [Math.max(0, t + offset), x, y, heightAt(x, y), 0];
+  });
+  return {
+    ...replay,
+    actors: replay.actors.map((a) =>
+      a.kind === 'crystal' ? { ...a, pos } : a,
+    ),
+  };
 };
 
 /** The plugin's export doesn't have who the actions were on. */

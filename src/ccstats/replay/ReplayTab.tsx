@@ -10,6 +10,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { api } from '../api';
+import { withPluginCrystal } from '../data/plugin';
 import {
   Hover,
   ImButton,
@@ -18,7 +19,13 @@ import {
   Lines,
   Tooltip,
 } from '../stats/imgui';
-import { CC, matchDuration, startOfMatch } from '../stats/match';
+import {
+  CC,
+  hasCrystal,
+  matchDuration,
+  NO_CRYSTAL,
+  startOfMatch,
+} from '../stats/match';
 import { changeSettings, useSettings } from '../stats/settings';
 import type { Video, View as MatchView } from '../stats/view';
 import { trackPointer } from '../utils';
@@ -38,7 +45,7 @@ import Replay2D from './Replay2D';
 import Replay3D from './Replay3D';
 import Roster from './Roster';
 import { modelNames } from './scene';
-import { buildTerrain } from './terrain';
+import { buildTerrain, heightAt } from './terrain';
 
 const SPEEDS = ['0.5x', '1x', '2x', '4x', '8x'] as const;
 const MODES = ['2D', 'Simple 2D', '3D'] as const;
@@ -312,11 +319,13 @@ const Player = ({
   onShowVideo,
   paused,
 }: Props & { replay: Replay }) => {
-  const model = useMemo(
-    () => buildModel(replay, match, timeline),
-    [replay, match, timeline],
-  );
   const terrain = useMemo(() => buildTerrain(replay), [replay]);
+  const model = useMemo(() => {
+    const whole = withPluginCrystal(replay, match, timeline, (x, y) =>
+      heightAt(terrain, x, y),
+    );
+    return buildModel(whole, match, timeline);
+  }, [replay, match, timeline, terrain]);
   const walked = useMemo(() => planFromTerrain(terrain), [terrain]);
   const plan = useFloorPlan(replay.zone) ?? walked;
 
@@ -501,6 +510,14 @@ const Player = ({
             time={shownTime}
             showTimer={options.arena}
           />
+          {!hasCrystal(timeline) && (
+            <div
+              className="pointer-events-none absolute bottom-1.5 right-2"
+              style={{ color: CC.grey }}
+            >
+              {tr(NO_CRYSTAL)}
+            </div>
+          )}
           {arena.isLoading && (
             <div
               className="pointer-events-none absolute bottom-1.5 left-2"

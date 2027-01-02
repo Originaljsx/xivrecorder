@@ -2,6 +2,7 @@
 import { timeOf } from 'pvp-log';
 import type { Visit } from 'main/ccstats/logs';
 import { api, type ReadMatch } from './api';
+import type { Seen } from './data/build';
 import { trust } from './trust';
 
 /** Leaves something for the game. */
@@ -15,11 +16,11 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const startWorker = () =>
   new Worker(new URL('./visitWorker.ts', import.meta.url), { type: 'module' });
 
-const ask = (worker: Worker, player: string, text: Uint8Array) =>
+const ask = (worker: Worker, player: string, text: Uint8Array, seen: Seen) =>
   new Promise<ReadMatch | undefined>((done, failed) => {
     worker.onmessage = ({ data }) => done(trust<ReadMatch | undefined>(data));
     worker.onerror = ({ message }) => failed(new Error(message));
-    worker.postMessage({ player, text });
+    worker.postMessage({ player, text, seen });
   });
 
 /**
@@ -32,6 +33,7 @@ export const readOldLogs = async (
   isWanted: () => boolean,
 ) => {
   const entered = await api.getEntered();
+  const seen = await api.getSeen();
   const newest = files.at(-1);
   const left = files.toReversed();
   const visits: { file: string; visit: Visit }[] = [];
@@ -70,7 +72,7 @@ export const readOldLogs = async (
       try {
         const { from, to } = visit;
         const text = await api.readVisit(source, file, from, to);
-        const match = await ask(worker, visit.player, text);
+        const match = await ask(worker, visit.player, text, seen);
         if (match) found.push(match);
       } catch (error) {
         console.warn('Match not read:', file, error);

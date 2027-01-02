@@ -1,6 +1,12 @@
 /** Colors and formats from the PvpStats plugin. */
 import { lang, t } from '../lang';
-import type { Match, MatchPlayer, Rank, TeamName } from '../types';
+import type {
+  Match,
+  MatchPlayer,
+  MatchTimeline,
+  Rank,
+  TeamName,
+} from '../types';
 import { getSettings, type ColorKey } from './settings';
 
 export const CC = {
@@ -146,6 +152,17 @@ export const ARENA_NAMES: Partial<Record<string, string>> = {
   ArcheiaHarmonias: 'Archeia Harmonias',
 };
 
+/** ACT's log only has it with OverlayPlugin, and the game while the app is open. */
+export const NO_CRYSTAL =
+  "This log doesn't have the crystal's position, so it isn't shown.";
+
+/** The log of some matches doesn't have where the crystal was. */
+export const hasCrystal = (timeline: MatchTimeline | undefined) =>
+  Boolean(timeline?.crystalPosition.length);
+
+export const percent = (progress: number | undefined, unit = '') =>
+  progress === undefined ? '–' : `${progress.toFixed(1)}${unit}`;
+
 export const arenaName = (arena = 'Unknown') => t(ARENA_NAMES[arena] ?? arena);
 
 const hasCredit = (tier: string) =>
@@ -203,6 +220,9 @@ export const timeSpan = (seconds = NaN) => {
   ].join('');
 };
 
+/** Nothing shows a match without one. */
+export const hasWinner = ({ winner }: Match) => winner !== 'Unknown';
+
 export const pct = (v: number, digits = 1) =>
   Number.isFinite(v) ? `${(v * 100).toFixed(digits)}%` : '';
 
@@ -233,7 +253,7 @@ export type Range = readonly [low: number, high: number];
 /** From the low color to the high one, as bright as it can be. */
 export const colorScale = (v: number, [low, high]: Range, invert = false) => {
   const { colors, colorScaleStats } = getSettings();
-  if (!colorScaleStats) return CC.white;
+  if (!colorScaleStats || Number.isNaN(v)) return CC.white;
   const share = clamp01((v - low) / (high - low));
   const to = rgb(colors.statHigh);
   const mixed = rgb(colors.statLow).map(

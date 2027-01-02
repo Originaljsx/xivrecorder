@@ -69,7 +69,7 @@ export type Replay = {
   start?: number;
   end?: number;
   actors: ReplayActor[];
-  /** When the log has the crystal, if the way in between is worked out. */
-  crystalKnown?: number[];
+  /** The crystal is from the game's packets, as the log doesn't have it. */
+  hasGameCrystal?: true;
   events: ReplayEvent[];
 };

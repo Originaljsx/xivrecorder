@@ -2,7 +2,7 @@
 import type { Details } from '../data/build';
 import { WORLDS, type PlayerStats } from 'pvp-log';
 import { TIERS, jobOf, type LogPart } from '../data/build';
-import { aliasOf, matchPlayers } from '../stats/match';
+import { aliasOf, hasCrystal, matchPlayers } from '../stats/match';
 import type { Match, MatchPlayer, Rank } from '../types';
 import { packed, type PlaceOf } from './format';
 import { replayFor, signsFor } from './replay';
@@ -99,7 +99,9 @@ export const matchFor = async (
   );
   const uploader = stayed.find((p) => aliasOf(p) === match.localPlayer);
   const { matchStart: start = 0, matchEnd: end = 0 } = match;
-  const isDetailed = included.details && timeline && log;
+  // The website would show the crystal in the middle all the time.
+  const isDetailed =
+    included.details && timeline && log && hasCrystal(timeline);
   return {
     clientId: match.id,
     map: match.arena,

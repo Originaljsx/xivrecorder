@@ -13,7 +13,7 @@ import {
 } from './filter';
 import Filters from './Filters';
 import { ImTabBar } from './imgui';
-import { CC, matchTime } from './match';
+import { CC, hasWinner, matchTime } from './match';
 import Matches from './Matches';
 import MatchWindow from './MatchWindow';
 import Records from './Records';
@@ -162,7 +162,9 @@ const LanguageSwitch = () => (
 
 /** Same layout as the plugin's window. */
 const StatsPage = () => {
-  const matches = useMatches();
+  const all = useMatches();
+  const matches = useMemo(() => all?.filter(hasWinner), [all]);
+  const left = (all?.length ?? 0) - (matches?.length ?? 0);
   const { iinactLogPath } = useAppSettings();
   return (
     <div className="im-root im-window flex flex-col w-full min-h-0 self-end h-[calc(100%-32px)]">
@@ -176,6 +178,14 @@ const StatsPage = () => {
         {!iinactLogPath && (
           <div style={{ color: CC.orange }}>
             {t('Choose the log folder of ACT or IINACT in the settings.')}
+          </div>
+        )}
+        {left > 0 && (
+          <div className="im-disabled">
+            {t(
+              "Matches left out because the log doesn't say who won: {0}",
+              left,
+            )}
           </div>
         )}
         {matches ? (

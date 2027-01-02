@@ -4,6 +4,7 @@
  * included), u8 op, u32 channel, data. Opcodes change with every patch, so
  * packets are found by what they hold.
  */
+import type { GameCrystal } from 'ccstats/data/results';
 import { ARENAS, DUTIES } from 'pvp-log/data';
 
 const HEADER = 9;
@@ -198,3 +199,82 @@ export const resultsIn = ({ data }: Packet) => {
   }
   return undefined;
 };
+
+/** BNpcBase and BNpcName, next to each other in the packet it appears with. */
+const CRYSTAL = Buffer.alloc(8);
+CRYSTAL.writeUInt32LE(14470, 0);
+CRYSTAL.writeUInt32LE(11350, 4);
+const SPAWN_MIN_SIZE = 400;
+/** The only packet of this size about the crystal. */
+const MOVE_SIZE = 16;
+
+/** An actor control about the match, like the log's line 33. */
+const DIRECTOR = { category: 109, size: 40, content: 0x8003 };
+const START = 0x40000001;
+const END = 0x40000002;
+/** The furthest a team has been, in 0.1%. */
+const PROGRESS = 0x17;
+/** How far a team is with the checkpoint, in percent. */
+const CHECKPOINT = 0x1a;
+
+const hundredths = (value: number) => Math.round(value * 100) / 100;
+
+/** x, y, z and heading, like in the log: z is up. */
+const placeOf = (data: Buffer) => {
+  const part = (at: number) => data.readUInt16LE(at) / 65535;
+  const yalms = (at: number) => hundredths(part(at) * 2000 - 1000);
+  const heading = hundredths((part(0) * 2 - 1) * Math.PI);
+  return [yalms(6), yalms(10), yalms(8), heading];
+};
+
+const directorUpdate = (data: Buffer) => {
+  const isDirector =
+    data.length === DIRECTOR.size &&
+    data.readUInt16LE(0) === DIRECTOR.category &&
+    data.readUInt16LE(6) === DIRECTOR.content;
+  if (!isDirector) return undefined;
+  const [kind, team, value] = [8, 12, 16].map((at) => data.readUInt32LE(at));
+  return { kind, team: team ?? 0, value: value ?? 0 };
+};
+
+type Seen = Omit<GameCrystal, 'start' | 'end'> & {
+  id: number;
+  start?: number;
+};
+
+/**
+ * Where the crystal is, and how far both teams are. ACT's log only has that
+ * with OverlayPlugin. A match counts if it was seen from before the start to
+ * the end, so there's never a piece missing.
+ */
+export class CrystalReader {
+  private seen?: Seen | undefined;
+
+  /** Gives the whole match back when it ends. */
+  add({ source, time, data }: Packet): GameCrystal | undefined {
+    const body = data.subarray(IPC_HEADER);
+    if (body.length >= SPAWN_MIN_SIZE && body.includes(CRYSTAL)) {
+      // Again after a disconnect, with a piece missing in between.
+      this.seen = { id: source, crystal: [], progress: [], checkpoint: [] };
+      return undefined;
+    }
+    const { seen } = this;
+    if (!seen) return undefined;
+    if (source === seen.id && body.length === MOVE_SIZE) {
+      seen.crystal.push(time, ...placeOf(body));
+      return undefined;
+    }
+    const update = directorUpdate(body);
+    if (!update) return undefined;
+    const { kind, team, value } = update;
+    if (kind === START) seen.start = time;
+    if (kind === PROGRESS) seen.progress.push([time, team, value]);
+    if (kind === CHECKPOINT) seen.checkpoint.push([time, team, value]);
+    if (kind !== END) return undefined;
+    this.seen = undefined;
+    const { start, crystal, progress, checkpoint } = seen;
+    return start === undefined
+      ? undefined
+      : { crystal, start, end: time, progress, checkpoint };
+  }
+}

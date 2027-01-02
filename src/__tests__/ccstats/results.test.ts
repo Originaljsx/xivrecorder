@@ -1,5 +1,11 @@
-import type { LogMatch } from 'pvp-log';
-import { resultsOf, withKits, type GameResults } from 'ccstats/data/results';
+import { pointAt, type LogMatch } from 'pvp-log';
+import {
+  resultsOf,
+  withCrystal,
+  withCrystalOf,
+  withKits,
+  type GameResults,
+} from 'ccstats/data/results';
 
 const START = Date.parse('2026-12-31T06:00:00Z');
 const names = ['Alice Aa', 'Bob Bb'];
@@ -49,4 +55,51 @@ test('puts kits where the player was, and only the ones of this match', () => {
     { player: '10000001', t: START + 500, x: 12, y: 20 },
   ]);
   expect(withKits(log, []).arenaLog.pickups).toBeUndefined();
+});
+
+const way = (...percents: number[]) =>
+  percents.flatMap((p, i) => {
+    const { x, y } = pointAt('CloudNine', p);
+    return [START + 30_000 + i * 1000, x, y, 2, 1];
+  });
+const seen = (crystal: number[], start = START) => ({
+  crystal,
+  start,
+  end: start + 300_000,
+  progress: [[START + 31_000, 0, 50]] as [number, number, number][],
+  checkpoint: [],
+});
+const log = {
+  ...match,
+  arena: 'CloudNine',
+  replay: {
+    t0: START - 1000,
+    actors: [{ id: '4', kind: 'crystal', pos: [] }],
+  },
+} as unknown as LogMatch;
+
+test('puts in the crystal from the game, if it has its whole way', () => {
+  const { replay, progress } = withCrystal(log, [seen(way(3, 6))]);
+  expect(replay?.actors[0]?.pos.slice(0, 11)).toEqual([
+    0, 0, 0, 2, 1, 31_000, 3.6, 0, 2, 1, 32_000,
+  ]);
+  expect(progress?.furthest.Astra).toEqual([{ t: START + 31_000, p: 5 }]);
+  expect(withCrystal(log, [seen(way(3, 30))])).toBe(log);
+  expect(withCrystal(log, [seen(way(20, 23))])).toBe(log);
+  expect(withCrystal(log, [seen(way(3), START - 600_000)])).toBe(log);
+});
+
+test('a newer reading of the log keeps it', () => {
+  const timeline = { crystalPosition: [{ t: 1, p: 3 }] };
+  const before = {
+    replay: withCrystal(log, [seen(way(3))]).replay,
+    timeline,
+  } as unknown as Parameters<typeof withCrystalOf>[1];
+  const next = {
+    replay: { ...log.replay, t0: START - 500 },
+    timeline: { crystalPosition: [] },
+  } as unknown as typeof before;
+  const { replay, timeline: shown } = withCrystalOf(next, before);
+  expect(replay?.actors[0]?.pos[5]).toBe(30_500);
+  expect(shown?.crystalPosition).toEqual(timeline.crystalPosition);
 });

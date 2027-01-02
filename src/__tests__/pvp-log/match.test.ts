@@ -122,3 +122,74 @@ test('a match that was left is over', () => {
     [],
   );
 });
+
+test('the Series EXP says who won', () => {
+  const wonOf = (s: number, text: string, code = '0040') =>
+    read([...MATCH, `00|${ts(s)}|${code}||${text}|hash`])[0]?.won;
+  expect(wonOf(330, 'Player 3 acquires 900 Series EXP.')).toBe(true);
+  expect(wonOf(331, 'Player 3 acquires 700 Series EXP.', '0840')).toBe(false);
+  expect(wonOf(330, 'You gain 702,900 archer experience points.')).toBe(
+    undefined,
+  );
+  expect(wonOf(330, 'Player 3 acquires 1,900 Series EXP.')).toBe(undefined);
+  // In any language.
+  expect(wonOf(330, 'Player 3は900シリーズEXPを得た。')).toBe(true);
+  expect(wonOf(330, 'Player 3は７００シリーズEXPを得た。')).toBe(false);
+  expect(wonOf(330, 'Vous gagnez 702 900 points.')).toBe(undefined);
+  expect(wonOf(330, 'Du erhältst 702.900 Punkte.')).toBe(undefined);
+  expect(wonOf(330, 'Player 3 says 900 Series EXP.', '000A')).toBe(undefined);
+  const early = `00|${ts(329)}|0040||Player 3 acquires 900 Series EXP.|hash`;
+  expect(read([...MATCH.slice(0, -1), early, ...MATCH.slice(-1)])[0]?.won).toBe(
+    true,
+  );
+});
+
+test('leaves out the crystal if the log only has it now and then', () => {
+  const crystal = `03|${ts(1)}|40000009|Tactical Crystal|00|1|0000|00||11350|14470|100|100|100|10000|||0|0|1|0|hash`;
+  const placed = (s: number, x: number, y: number) =>
+    `270|${ts(s)}|40000009|0|0|0|${x}|${y}|1|hash`;
+  const wayOf = (...lines: string[]) =>
+    read([
+      ...MATCH.slice(0, 2),
+      crystal,
+      ...MATCH.slice(2, -1),
+      ...lines,
+      ...MATCH.slice(-1),
+    ])[0]?.replay?.actors.find((a) => a.kind === 'crystal')?.pos.length;
+  expect(wayOf()).toBe(0);
+  expect(wayOf(placed(60, 0, -3))).toBe(10);
+  const late = `261|${ts(61)}|Change|40000009|PosX|2|PosY|-1|hash`;
+  expect(wayOf(placed(60, 0, -3), late)).toBe(10);
+  // OverlayPlugin was started in the middle of it.
+  expect(wayOf(placed(60, 0, -3), placed(90, 30, -30))).toBe(0);
+});
+
+test('the crystal can move a last time right after the end', () => {
+  const crystal = `03|${ts(1)}|40000009|Tactical Crystal|00|1|0000|00||11350|14470|100|100|100|10000|||0|0|1|0|hash`;
+  const placed = (s: number, y: number) =>
+    `270|${ts(s)}|40000009|0|0|0|0|${y}|1|hash`;
+  const [match] = read([
+    ...MATCH.slice(0, 2),
+    crystal,
+    ...MATCH.slice(2, -1),
+    placed(300, -3),
+    ...MATCH.slice(-1),
+    placed(330.3, -4),
+    placed(332, 0),
+  ]);
+  const pos = match?.replay?.actors.find((a) => a.kind === 'crystal')?.pos;
+  expect(pos?.filter((_, i) => i % 5 === 2)).toEqual([0, -3, -4]);
+});
+
+test('the crystal says when it gets to a goal', () => {
+  const goalOf = (x: number, y: number) => {
+    const at = ['100|100|100|10000||', x, y, 0, 0].join('|');
+    const self = '40000009|Tactical Crystal';
+    const none = '0|'.repeat(16);
+    const goal = `21|${ts(330.1)}|${self}|7034|unknown_7034|${self}|${none}${at}|${at}|000007F3|0|1|00||01|7034|7034|3.1|hash`;
+    return read([...MATCH, goal])[0]?.goal;
+  };
+  expect(goalOf(60, 0)).toBe('Astra');
+  expect(goalOf(-60, 0)).toBe('Umbra');
+  expect(goalOf(0, -5)).toBe(undefined);
+});

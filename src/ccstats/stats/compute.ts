@@ -50,17 +50,21 @@ const boardFrom = (score: (key: BoardKey) => number): Board => ({
 
 const total = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 
+/** NaN if the log doesn't have the crystal. */
+const scoreOf = (scores: Scores, key: Score) =>
+  scores[key] ?? (key === 'timeOnCrystal' ? NaN : 0);
+
 export const boardOf = (scores: Scores) =>
   boardFrom((key) =>
     key === 'killsAndAssists'
       ? (scores.kills ?? 0) + (scores.assists ?? 0)
-      : (scores[key] ?? 0),
+      : scoreOf(scores, key),
   );
 
 /** The scoreboard's own totals where it has them. */
 export const teamBoard = (team?: Team) => {
   const sum = (key: Score) =>
-    team?.[key] ?? total((team?.players ?? []).map((p) => p[key] ?? 0));
+    team?.[key] ?? total((team?.players ?? []).map((p) => scoreOf(p, key)));
   return boardFrom((key) =>
     key === 'killsAndAssists' ? sum('kills') + sum('assists') : sum(key),
   );
@@ -126,9 +130,22 @@ const statsOf = (played: Appearance[]) => {
     .map(({ match, player }) => ({
       own: boardOf(player),
       team: teamBoard(match.teams[player.team]),
+      minutes: (match.duration ?? 0) / 60,
     }));
-  const sums = boardFrom((key) => total(boards.map(({ own }) => own[key])));
+  const known = (key: BoardKey) =>
+    boards.filter(({ own }) => !Number.isNaN(own[key]));
+  const sums = boardFrom((key) => {
+    const some = known(key);
+    if (boards.length && !some.length) return NaN;
+    return total(some.map(({ own }) => own[key]));
+  });
   const minutes = total(played.map(({ match }) => match.duration ?? 0)) / 60;
+  const unknownMinutes = (key: BoardKey) =>
+    total(
+      boards
+        .filter(({ own }) => Number.isNaN(own[key]))
+        .map((board) => board.minutes),
+    );
   const teamKills = total(boards.map(({ team }) => team.kills));
   return {
     all: tally(
@@ -142,11 +159,19 @@ const statsOf = (played: Appearance[]) => {
     opponent: localTally(played.filter((a) => a.side === 'opponent')),
     boards: boards.length,
     total: sums,
-    perMatch: boardFrom((key) => div(sums[key], boards.length)),
-    perMin: boardFrom((key) => div(sums[key], minutes)),
+    perMatch: boardFrom((key) =>
+      Number.isNaN(sums[key]) ? NaN : div(sums[key], known(key).length),
+    ),
+    perMin: boardFrom((key) =>
+      Number.isNaN(sums[key])
+        ? NaN
+        : div(sums[key], minutes - unknownMinutes(key)),
+    ),
     /** Median share of the team's total. */
     contrib: boardFrom((key) =>
-      middle(boards.map(({ own, team }) => div(own[key], team[key]))),
+      Number.isNaN(sums[key])
+        ? NaN
+        : middle(known(key).map(({ own, team }) => div(own[key], team[key]))),
     ),
     derived: derived(sums, teamKills),
   };
@@ -286,7 +311,7 @@ type RecordRow = {
 const progressOf = (match: Match, winner: boolean) => {
   if (match.winner === 'Unknown') return undefined;
   const team = winner ? match.winner : otherTeam(match.winner);
-  return match.teams[team]?.progress ?? 0;
+  return match.teams[team]?.progress;
 };
 
 const localBoard = (match: Match) => {
@@ -294,6 +319,11 @@ const localBoard = (match: Match) => {
   return match.duration && player?.kills !== undefined
     ? boardOf(player)
     : undefined;
+};
+
+const localScore = (match: Match, key: BoardKey) => {
+  const score = localBoard(match)?.[key];
+  return Number.isNaN(score) ? undefined : score;
 };
 
 const killAdvantage = (match: Match) => {
@@ -352,14 +382,14 @@ export const computeRecords = (matches: Match[]) => {
     },
     ...RECORD_SCORES.map(([key, label]) => ({
       label,
-      value: (m: Match) => localBoard(m)?.[key],
+      value: (m: Match) => localScore(m, key),
       format: key === 'timeOnCrystal' ? timeSpan : String,
     })),
     ...RECORD_SCORES.map(([key, label, format]) => ({
       label: t('{0} per min', t(label)),
       value: (m: Match) => {
-        const board = localBoard(m);
-        return board && (board[key] / (m.duration ?? 0)) * 60;
+        const score = localScore(m, key);
+        return score && (score / (m.duration ?? 0)) * 60;
       },
       format,
     })),

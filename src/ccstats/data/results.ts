@@ -1,4 +1,11 @@
-import { pickupsAt, type LogMatch } from 'pvp-log';
+import {
+  isWholeWay,
+  pickupsAt,
+  pointAt,
+  type Arena,
+  type LogMatch,
+} from 'pvp-log';
+import type { Details } from './build';
 
 /** The results screen, as crates/game-data reads it. */
 export type GameRank = {
@@ -38,6 +45,12 @@ export type GameResults = {
   }[];
 };
 
+/** It waits there until it first moves. */
+const middleOf = (arena: Arena, [, , , z = 0, heading = 0]: number[]) => {
+  const { x, y } = pointAt(arena, 0);
+  return [0, x, y, z, heading];
+};
+
 /** Someone took a medicine kit. */
 export type GameKit = {
   /** Their entity ID. */
@@ -54,6 +67,82 @@ export const withKits = (log: LogMatch, kits: GameKit[]): LogMatch => {
   const pickups = pickupsAt(log.replay, taken);
   if (!pickups.length) return log;
   return { ...log, arenaLog: { ...log.arenaLog, pickups } };
+};
+
+/** Epoch ms, 0 for Astra or 1 for Umbra, value. */
+type Step = [t: number, team: number, value: number];
+
+/** The crystal in a whole match. Times are on the server's clock. */
+export type GameCrystal = {
+  /** [t, x, y, z, heading] */
+  crystal: number[];
+  start: number;
+  end: number;
+  /** In 0.1%. */
+  progress: Step[];
+  /** In percent. */
+  checkpoint: Step[];
+};
+
+const SAME_MATCH_MS = 5000;
+
+const byTeam = (steps: Step[], scale: number) => {
+  const of = (wanted: number) =>
+    steps
+      .filter(([, team]) => team === wanted)
+      .map(([t, , value]) => ({ t, p: value / scale }));
+  return { Astra: of(0), Umbra: of(1) };
+};
+
+/** The game always has the crystal, and the log only with OverlayPlugin. */
+export const withCrystal = (log: LogMatch, all: GameCrystal[]): LogMatch => {
+  const { replay, arena, start, end } = log;
+  const seen = all.find(
+    (c) =>
+      Math.abs(c.start - start) < SAME_MATCH_MS &&
+      Math.abs(c.end - end) < SAME_MATCH_MS,
+  );
+  const old = replay?.actors.find((a) => a.kind === 'crystal');
+  if (!seen || !replay || !old) return log;
+  const pos = middleOf(arena, seen.crystal).concat(
+    seen.crystal.map((v, i) => (i % 5 ? v : Math.max(0, v - replay.t0))),
+  );
+  if (!isWholeWay(arena, pos)) return log;
+  return {
+    ...log,
+    progress: {
+      furthest: byTeam(seen.progress, 10),
+      checkpoint: byTeam(seen.checkpoint, 1),
+    },
+    replay: {
+      ...replay,
+      hasGameCrystal: true,
+      actors: replay.actors.map((a) => (a === old ? { ...a, pos } : a)),
+    },
+  };
+};
+
+/** Puts the crystal the game told about into a newer reading of the log. */
+export const withCrystalOf = (next: Details, before: Details): Details => {
+  const { replay, timeline } = next;
+  const old = before.timeline;
+  const from = before.replay;
+  const crystal = from?.actors.find((a) => a.kind === 'crystal');
+  if (!replay || !timeline || !old || !from || !crystal) return next;
+  const late = from.t0 - replay.t0;
+  const pos = crystal.pos.map((v, i) => (i % 5 ? v : Math.max(0, v + late)));
+  const { crystalPosition, teamProgress, teamMidProgress } = old;
+  return {
+    ...next,
+    timeline: { ...timeline, crystalPosition, teamProgress, teamMidProgress },
+    replay: {
+      ...replay,
+      hasGameCrystal: true,
+      actors: replay.actors.map((a) =>
+        a.kind === 'crystal' ? { ...a, pos } : a,
+      ),
+    },
+  };
 };
 
 /** The PC's clock can be minutes off from the log's. */

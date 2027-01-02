@@ -4,7 +4,12 @@
  */
 import { ActionTracker, type KeyAction, type MitigationStat } from './actions';
 import { ArenaTracker, type ArenaLog } from './arena';
-import { fillCrystal } from './crystalWay';
+import {
+  crystalOf,
+  crystalPercent,
+  isWholeWay,
+  withoutCrystal,
+} from './crystal';
 import { arenaOf, matchTypeOf, type Arena, type MatchType } from './data';
 import { DEATH_LINE_MS, DeathTracker, type Death } from './deaths';
 import { HealTracker, type HealingStat } from './healing';
@@ -40,6 +45,11 @@ export type PlayerStats = {
   abilities?: AbilityTotals[];
 };
 
+type Progress = Record<TeamName, { t: number; p: number }[]>;
+
+/** How far the teams were, as the game says it. Epoch ms and percent. */
+type GameProgress = { furthest: Progress; checkpoint: Progress };
+
 export type LogMatch = {
   arena: Arena;
   custom: boolean;
@@ -52,6 +62,10 @@ export type LogMatch = {
   end: number;
   /** Missing if the log doesn't say who is playing. */
   localPlayer?: string;
+  /** What the local player got for it. Missing for custom matches. */
+  won?: boolean;
+  /** Who got the crystal all the way. */
+  goal?: TeamName;
   players: LogPlayer[];
   /** By player ID. */
   stats: Record<string, PlayerStats>;
@@ -61,6 +75,8 @@ export type LogMatch = {
   keyActions: KeyAction[];
   arenaLog: ArenaLog;
   replay: Replay | null;
+  /** Not in the log. */
+  progress?: GameProgress;
 };
 
 /** "2026-12-12T01:31:53.3800000-05:00" -> epoch ms */
@@ -76,6 +92,17 @@ const timeOfNext = (text: string) => {
 
 /** The log has a knockout this long after the last hit, also past the end. */
 const LATE_MS = 3000;
+/** The crystal's last move can come this long after the end. */
+const LAST_MOVE_MS = 1000;
+
+/** The crystal uses it when it gets to a goal. */
+const GOAL = '7034';
+const AT_GOAL = 95;
+
+/** The Series EXP, in any language: 900 for a win and 700 for a loss. */
+const WON = /(?<!\d[.,\s]?)(900|700)(?![.,\s]?\d)/;
+/** It can come a bit before the match ends. */
+const REWARD_MS = 5000;
 
 type Seen = { name: string; worldId: number; job: number; spawn?: Point };
 
@@ -95,6 +122,10 @@ class Visit {
   private start?: number;
 
   private end?: number;
+
+  private goal?: TeamName;
+
+  private reward?: { t: number; won: boolean };
 
   constructor(
     private entered: number,
@@ -116,10 +147,10 @@ class Visit {
   }
 
   add(f: LogLine, t: number): LogMatch | undefined {
+    if (f[0] === '00') this.rewarded(f, t);
     if (this.end !== undefined) {
       if (t > this.end + LATE_MS) return this.finish();
-      if (f[0] === '25') this.trackers?.late(f, t, this.end);
-      if (f[0] === '37') this.trackers?.landedLate(f);
+      this.ended(f, t, this.end);
       return undefined;
     }
     if (f[0] === '02') this.localPlayer = f[2];
@@ -141,6 +172,30 @@ class Visit {
     this.trackers.add(f, t);
     if (f[0] === '33' && f[3] === MATCH_END) this.end = t;
     return undefined;
+  }
+
+  /** What still counts after the end. */
+  private ended(f: LogLine, t: number, end: number) {
+    if (f[0] === '25') this.trackers?.late(f, t, end);
+    if (f[0] === '37') this.trackers?.landedLate(f);
+    if (t > end + LAST_MOVE_MS) return;
+    this.trackers?.lastMove(f, t);
+    if (f[0] === '21' && f[4] === GOAL && f[2] === f[6]) this.scored(f);
+  }
+
+  private scored(f: LogLine) {
+    const at = { x: Number(f[40]), y: Number(f[41]) };
+    const percent = crystalPercent(this.place.arena, at);
+    if (Math.abs(percent) > AT_GOAL)
+      this.goal = percent > 0 ? 'Astra' : 'Umbra';
+  }
+
+  private rewarded(f: LogLine, t: number) {
+    const isReward = f[2] === '0040' || f[2] === '0840';
+    if (!isReward) return;
+    // Japanese can have wide digits.
+    const amount = WON.exec(f[4].normalize('NFKC'))?.[1];
+    if (amount) this.reward = { t, won: amount === '900' };
   }
 
   private joined(f: LogLine) {
@@ -185,7 +240,11 @@ class Visit {
       return undefined;
     const teamOf = this.teams();
     const { replay, hasCrystal, ...results } = this.trackers.results(end);
-    const isAstra = (id: string) => teamOf(id) === 'Astra';
+    const { reward } = this;
+    const isRewarded = reward && Math.abs(reward.t - end) < REWARD_MS;
+    const { arena } = this.place;
+    const isKnown =
+      replay && hasCrystal && isWholeWay(arena, crystalOf(replay));
     return {
       ...this.place,
       type: this.type,
@@ -194,6 +253,8 @@ class Visit {
       start: this.start,
       end,
       localPlayer: this.localPlayer,
+      ...(isRewarded && { won: reward.won }),
+      ...(this.goal && { goal: this.goal }),
       players: [...this.players].map(([id, { name, job, worldId }]) => ({
         id,
         name,
@@ -202,10 +263,7 @@ class Visit {
         team: teamOf(id),
       })),
       ...results,
-      replay:
-        replay && !hasCrystal
-          ? fillCrystal(this.place.arena, replay, isAstra)
-          : replay,
+      replay: replay && !isKnown ? withoutCrystal(replay) : replay,
     };
   }
 }
@@ -293,6 +351,7 @@ const createTrackers = (start: number) => {
     add: (f: LogLine, t: number) => trackers.forEach((x) => x.add(f, t)),
     late,
     landedLate: (f: LogLine) => totals.landedLate(f),
+    lastMove: (f: LogLine, t: number) => replay.lastMove(f, t),
     results,
   };
 };

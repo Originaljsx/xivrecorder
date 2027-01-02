@@ -1,7 +1,6 @@
 export * from './actions';
 export * from './arena';
 export * from './crystal';
-export * from './crystalWay';
 export * from './data';
 export * from './deaths';
 export * from './healing';

@@ -30,7 +30,8 @@ export type MatchPlayer = Scores & {
 };
 
 export type Team = Scores & {
-  progress: number;
+  /** Missing if the log doesn't have the crystal. */
+  progress?: number;
   players: MatchPlayer[];
 };
 

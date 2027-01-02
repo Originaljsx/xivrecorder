@@ -126,9 +126,40 @@ type ProgressPoint = { t: number; p: number };
 export const crystalOf = (replay: Replay) =>
   replay.actors.find((a) => a.kind === 'crystal')?.pos ?? [];
 
-/** Without OverlayPlugin the log has the crystal only every few seconds. */
+/** Yalms. It's slower than this between two positions in a row. */
+const MAX_JUMP = 10;
+const OFF_TRACK = 1;
+
+/** If the crystal starts in the middle, stays on its track and never jumps. */
+export const isWholeWay = (arena: Arena, pos: number[]) => {
+  const points: Point[] = [];
+  for (let i = 0; i + 4 < pos.length; i += 5)
+    points.push({ x: pos[i + 1] ?? 0, y: pos[i + 2] ?? 0 });
+  let last = pointAt(arena, 0);
+  return (
+    points.length > 1 &&
+    points.every((p) => {
+      const jump = manhattan(p, last);
+      last = p;
+      const far = Math.min(
+        along(arena, p).far,
+        along(arena, otherHalf(arena, p)).far,
+      );
+      return jump < MAX_JUMP && far < OFF_TRACK;
+    })
+  );
+};
+
+/** Only if it's known for the whole match. */
 export const isCrystalTracked = (replay: Replay) =>
-  crystalOf(replay).length > 5;
+  crystalOf(replay).length > 0;
+
+export const withoutCrystal = (replay: Replay): Replay => ({
+  ...replay,
+  actors: replay.actors.map((a) =>
+    a.kind === 'crystal' ? { ...a, pos: [] } : a,
+  ),
+});
 
 /** Every time the crystal moved. Times are epoch ms. */
 export const crystalProgress = (arena: Arena, replay: Replay) => {
@@ -143,11 +174,11 @@ export const crystalProgress = (arena: Arena, replay: Replay) => {
 
 /** Center to center, in yalms. Closest to the results screens. */
 const REACH = 5;
-export const UNCHAINED_MS = 20_000;
-export const STEP_MS = 250;
+const UNCHAINED_MS = 20_000;
+const STEP_MS = 250;
 
 /** Goes through rows of `size` numbers that start with their time. */
-export const rowReader = (flat: number[], size: number) => {
+const rowReader = (flat: number[], size: number) => {
   let i = 0;
   return (t: number, column: number) => {
     while ((flat[i + size] ?? Infinity) <= t) i += size;
@@ -193,7 +224,7 @@ export const timeOnCrystal = (replay: Replay) => {
   );
 };
 
-export const CHECKPOINT = 50;
+const CHECKPOINT = 50;
 const AT_CHECKPOINT = 0.06;
 /**
  * Percent of the checkpoint a second, by how many more players a team has on
