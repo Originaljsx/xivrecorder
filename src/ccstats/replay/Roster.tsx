@@ -78,27 +78,29 @@ const cooldownText = (life: ActorState['life'], left: number) => {
   return left ? tr('{0}s left.', left) : tr('Ready.');
 };
 
+const COOLDOWN_TIPS = {
+  Guard:
+    'Reduces damage taken by 99% and grants immunity to Stun, Heavy, Bind, Silence, Deep Freeze, and knockback and draw-in effects.\nDuration: 4s\nRecast: 30s',
+  Guardian:
+    "Rush to a target party member's side.\nAdditional Effect: Take all damage intended for the targeted party member\nDuration: 8s\nRecast: 30s",
+};
 const CooldownIcon = ({
   skill,
   icon,
   left,
   life,
 }: {
-  skill: string;
+  skill: keyof typeof COOLDOWN_TIPS;
   icon: number;
   left: number;
   life: ActorState['life'];
 }) => {
   const shown = life === 'alive' ? left : 0;
-  const about = tr(
-    '{0} cooldown: {0} can be used every 30s. A knockout resets it.',
-    tr(skill),
-  );
   return (
     <Icon
       icon={icon}
       left={shown}
-      tip={`${about} ${cooldownText(life, shown)}`}
+      tip={`${tr('{0} cooldown', tr(skill))}: ${cooldownText(life, shown)}\n${tr(COOLDOWN_TIPS[skill])}`}
       isDim={life !== 'alive' || shown > 0}
     />
   );
@@ -212,7 +214,7 @@ const Player = ({
                   key={name}
                   icon={icon}
                   left={left}
-                  tip={`${tr(name)}: ${tr(tip)} ${tr('{0}s left.', left)}`}
+                  tip={`${tr(name)}: ${tr('{0}s left.', left)}\n${tr(tip)}`}
                 />
               ))}
             </span>

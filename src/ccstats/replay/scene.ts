@@ -141,12 +141,15 @@ const thing = (
 /** Same text as in the plugin. */
 const CREATURE_TIPS = {
   Antlion:
-    'Red Sands antlion: pulls in everyone in the large circle, then Devour for 99,999 in the small one.',
-  Sabotender: 'Sabotender: 100,000 Needles, split between everyone in range.',
-  Acutender: 'Acutender: a shield split between everyone in range.',
-  Yojimbo: 'Clockwork yojimbo: Tsujigiri, about 100,000.',
+    'Red Sands Antlion\nDrags all players in range deep into the nest, rendering them immobile before erupting from the sands to deal massive damage.',
+  Sabotender:
+    'Sabotender\nUnleashes 100,000 Needles upon all players in range. As the needles are split between affected players, the damage dealt to each player will change accordingly.',
+  Acutender:
+    'Acutender\nUnleashes Therapeutic Needles upon all players in range, granting them a barrier effect. As the needles are split between affected players, the strength of the barrier granted to each player will change accordingly.',
+  Yojimbo:
+    'Clockwork Yojimbo\nObliterates its surroundings with strong physical damage upon arriving in the vicinity of the centerpoint, checkpoints, and goals.',
   Onmyoji:
-    'Clockwork onmyoji: its gaze shrinks you for 15s. You are slower, deal about 90% less damage and take about 90% more.',
+    'Clockwork Onmyoji\nThose unfortunate enough to meet its gaze will be greatly shrunk in size and suffer the following effects:\nSlower movement and lower inflicted damage.\nIncreased damage taken.',
 };
 
 const bombAt = (m: ArenaMarker, t: number): Item[] => {
@@ -174,7 +177,7 @@ const bombAt = (m: ArenaMarker, t: number): Item[] => {
         'bomb',
         m,
         '#c02020',
-        'Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.',
+        'Eruption\nThe Volcanic Heart periodically erupts, scattering self-destructing bombs across the field. Those who fail to avoid their explosive radii will take damage.',
         { text: wholeSeconds(fuse) },
       ),
     );
@@ -200,7 +203,7 @@ const healingCircleAt = (m: ArenaMarker, t: number): Item[] => {
       radius: GEYSER.radius,
       fill: 0,
       edge: 1,
-      tip: 'Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.',
+      tip: 'Sandpearl shroud\nPlayers standing in one of the small circular indicators on the ground will be granted HP recovery and a boost to the limit gauge.',
     },
   ];
 };
@@ -228,7 +231,7 @@ const featherAt = (m: ArenaMarker, t: number): Item[] => {
       'feather',
       pathAt(m, t),
       '#303030',
-      'Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.',
+      'Black chocobo feather\nGrants players the following:\nA soft landing, nullifying the typical damage taken from turbulence.\nAn effect increasing attack speed and movement speed for a short time.\nA boost to the limit gauge.',
       launch > 0
         ? { text: wholeSeconds(launch) }
         : {
@@ -244,9 +247,15 @@ const featherAt = (m: ArenaMarker, t: number): Item[] => {
 const goldAt = (m: ArenaMarker, t: number): Item[] => {
   if (t <= m.end)
     return [
-      thing('gold', m, '#f0d830', 'Pile of gold: limit gauge.', {
-        isSmall: true,
-      }),
+      thing(
+        'gold',
+        m,
+        '#f0d830',
+        'Pile of gold\nPlayers who get their hands on a pile of gold will enjoy a boost to the limit gauge.',
+        {
+          isSmall: true,
+        },
+      ),
     ];
   if (!m.holder || t >= m.end + TAKER_MS) return [];
   const { name, color } = m.holder;
@@ -273,7 +282,7 @@ const markerAt = (m: ArenaMarker, t: number): Item[] => {
           color: '#e8e0c8',
           fill: 0.06,
           edge: 0.45,
-          tip: 'Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is purple for the last 3s, and red when it flips.',
+          tip: 'Trick floor\nStanding upon a trick floor for too long will trigger a Tatami Twist, launching the unwitting loiterer into the air and inflicting damage.',
         },
       ];
     case 'Flip':
@@ -286,7 +295,7 @@ const markerAt = (m: ArenaMarker, t: number): Item[] => {
           'bomborb',
           pathAt(m, t),
           ORANGE,
-          'Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.',
+          'Bomb core\nGrants those who acquire it the following:\nAn effect increasing damage dealt for a short time. Stacks up to 10 times.\nA boost to the limit gauge.',
           { isSmall: true },
         ),
       ];
@@ -296,7 +305,7 @@ const markerAt = (m: ArenaMarker, t: number): Item[] => {
           'swiftorb',
           pathAt(m, t),
           GREEN,
-          'Green orb: Swift Sprint for 5s.',
+          'Swift Sprint\nGreatly increases player movement speed.',
           {
             isSmall: true,
           },
@@ -304,9 +313,15 @@ const markerAt = (m: ArenaMarker, t: number): Item[] => {
       ];
     case 'Tornado':
       return [
-        thing('tornado', pathAt(m, t), '#c0c0c0', 'Turbulence: 15,000 a hit.', {
-          turn: (-t / 1000) * 6,
-        }),
+        thing(
+          'tornado',
+          pathAt(m, t),
+          '#c0c0c0',
+          'Twister\nStumbling into these twisters will result in damage and knockback.',
+          {
+            turn: (-t / 1000) * 6,
+          },
+        ),
       ];
     case 'Yojimbo':
     case 'Onmyoji': {
@@ -475,7 +490,7 @@ export const itemsAt = (
             color: RED,
             fill: 0.3,
             edge: 1,
-            tip: 'Geyser: hits for 15,000 and knocks back. The blue circles around it heal.',
+            tip: 'Geyser\nThe force of the geyser will deal damage to and knock back any who approach its center.',
           },
         ]),
       );

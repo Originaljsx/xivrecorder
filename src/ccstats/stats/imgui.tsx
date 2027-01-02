@@ -35,7 +35,12 @@ export const Tooltip = ({
     <div className="im-root">
       <div
         className="im-tooltip"
-        style={inViewport({ x: x + 14, y: y + 16 }, 300, 120)}
+        style={{
+          left: Math.min(x + 14, window.innerWidth - 308),
+          top: y + 16,
+          // moved up by as much as its own height needs
+          transform: `translateY(min(0px, calc(100vh - ${y + 24}px - 100%)))`,
+        }}
       >
         {children}
       </div>

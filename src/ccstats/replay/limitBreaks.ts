@@ -24,7 +24,7 @@ type CircleInfo = {
 const MESOTES = {
   id: 29266,
   name: 'Mesotes',
-  tip: "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.",
+  tip: 'Mesotes\nParty members inside: Negates all damage from enemies who are not under the effect of Lype.\nEnemies inside: Lype, damage over time with a potency of 9,000.\nThe barrier can be relocated once before its effect expires.',
   // It's orange for enemies in the game, but always blue here.
   model: 'mesotesfx',
   status: 3118,
@@ -41,7 +41,7 @@ const CIRCLES: CircleInfo[] = [
   {
     id: 39215,
     name: 'Chocobastion',
-    tip: "Chocobastion: the pictomancer's party takes 25% less damage and gets 25% more from healing inside.",
+    tip: 'Chocobastion\nReduces damage taken by 25% while increasing HP recovered by healing actions by 25% for self and all party members within the area.',
     model: 'chocobastion',
     status: 4116,
     radius: 8,
@@ -52,7 +52,7 @@ const CIRCLES: CircleInfo[] = [
   {
     id: 29237,
     name: 'Seraph',
-    tip: "Seraph: the scholar's party gets 10% more from healing actions inside. Seraph also casts Seraphic Veil on party members within 30 yalms.",
+    tip: 'Seraph\nAutomatically casts Seraphic Veil on party members within 30 yalms.\nAutomatically grants Seraphic Illumination to party members within 15 yalms.\nSeraphic Illumination Effect: Increases HP recovery via healing actions on self by 10%',
     model: 'seraph',
     status: 3095,
     radius: 15,
@@ -63,7 +63,7 @@ const CIRCLES: CircleInfo[] = [
   {
     id: 29412,
     name: 'Bishop',
-    tip: "Bishop Autoturret: about every 2 seconds it hits enemies inside and gives the machinist's party members inside a barrier.",
+    tip: 'Bishop Autoturret\nDeploys an area of effect battle turret which will deliver auto-attacks to enemies within range with a potency of 8,000.\nAdditional Effect: Creates a barrier that absorbs damage equivalent to a heal of 8,000 potency',
     model: 'bishop',
     status: 3155,
     radius: 5,
@@ -74,7 +74,7 @@ const CIRCLES: CircleInfo[] = [
   {
     id: 29514,
     name: 'Doton',
-    tip: 'Doton: damages enemies who enter. The ninja takes 15% less damage inside.',
+    tip: "Doton\nCreates a patch of corrupted earth, dealing damage with a potency of 3,000 to any enemies who enter.\nReduces the ninja's damage taken by 15% while standing in the patch.",
     model: 'doton',
     status: 3187,
     radius: 5,
@@ -85,7 +85,7 @@ const CIRCLES: CircleInfo[] = [
   {
     id: 29094,
     name: 'Salted Earth',
-    tip: 'Salted Earth: damage over time to enemies inside. The dark knight recovers HP and takes 20% less damage inside. Salt and Darkness hits and binds enemies in it.',
+    tip: "Salted Earth\nCreates a patch of salted earth, dealing unaspected damage over time to any enemies inside.\nPotency: 5,000\nAdditional Effect: Gradually restores the dark knight's HP and reduces damage taken by 20% while standing in the patch",
     model: 'saltbluefx',
     status: 3036,
     radius: 5,
@@ -218,7 +218,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 6,
       ms: 4000,
-      tip: 'Relentless Rush: keeps hitting enemies inside, and each hit makes them take 5% more damage, up to 25%. The gunbreaker takes 25% less.',
+      tip: "Relentless Rush\nUnleashes a flurry of blade strikes on nearby enemies, dealing damage over time with a potency of 4,500 and reducing damage taken by 25% until effect expires.\nAdditional Effect: Afflicts target with Relentless Shrapnel, increasing target's damage taken by 5%",
     },
   },
   {
@@ -229,7 +229,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 6,
       ms: 1300,
-      tip: 'Terminal Trigger: hits enemies inside at the end of Relentless Rush.',
+      tip: 'Terminal Trigger\nDelivers an attack with a potency of 12,000 to all nearby enemies.\nAdditional Effect: Stun for 3s',
     },
   },
   {
@@ -249,7 +249,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 15,
       ms: 2500,
-      tip: 'Celestial River: allies inside deal and heal 30% more, and enemies inside deal 30% less. It fades over 15 seconds.',
+      tip: 'Celestial River\nIncreases damage dealt and healing potency of self and nearby party members by 30%, while reducing damage dealt by nearby enemies by 30%.\nEffect is reduced by 10% every 5 seconds.',
     },
   },
   { id: 29401, name: 'Final Fantasia', model: 'finalfantasia', ms: 3850 },
@@ -268,7 +268,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 15,
       ms: 2150,
-      tip: 'Contradance: seduces enemies inside for 2 seconds once the dance ends. Damage from the dancer adds 2 more, once.',
+      tip: 'Contradance\nAfflicts nearby enemies with Seduced.\nSeduced Effect: Renders targets unable to act of their own volition\nDuration: 2s\nDamage dealt by the dancer extends the effect duration by 2s. This effect can only be extended once.',
     },
   },
   {
@@ -289,7 +289,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 10,
       ms: 1200,
-      tip: 'Sky Shatter: hits enemies inside, for double within 5 yalms. The dragoon gets a barrier.',
+      tip: 'Sky Shatter\nDelivers an attack with a potency of 16,000 to all nearby enemies.\nPotency is doubled when targets are within 5 yalms.\nAdditional Effect: Creates a barrier around self that absorbs damage equivalent to a heal of 24,000 potency',
     },
   },
   {
@@ -322,7 +322,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 10,
       ms: 2000,
-      tip: 'Tenebrae Lemurum: enemies inside get Hysteria for 2 seconds.',
+      tip: 'Tenebrae Lemurum\nAfflicts nearby enemies with Hysteria.\nHysteria Effect: Afflicted enemies are unable to act of their own free will\nDuration: 2s',
     },
   },
   { id: 29662, name: 'Soul Resonance', model: 'soulresonance', ms: 3000 },
@@ -337,7 +337,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 15,
       ms: 2150,
-      tip: 'Megaflare: Demi-Bahamut hits enemies inside for 20,000.',
+      tip: 'Megaflare\nDeals unaspected damage with a potency of 20,000 to all nearby enemies.',
     },
   },
   { id: 29678, name: 'Summon Phoenix', model: 'phoenix', ms: 2400 },
@@ -351,7 +351,7 @@ const EFFECTS: Effect[] = [
     range: {
       radius: 15,
       ms: 2150,
-      tip: 'Everlasting Flight: Demi-Phoenix heals allies inside over 18 seconds, with a larger heal once they fall below 25% HP.',
+      tip: 'Everlasting Flight\nGradually restores own HP and the HP of all nearby party members.\nCure Potency: 4,000\nDuration: 18s\nAdditional Effect: Restores HP when HP falls below 25% or upon effect duration expiration\nCure Potency: 16,000',
     },
   },
   {

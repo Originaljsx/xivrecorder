@@ -219,21 +219,21 @@ export const arenaTimerAt = ({ heatWaves, turbulences }: Arena, t: number) => {
       name: 'Heat Wave',
       icon: 214990,
       text: `${heat}s`,
-      tip: 'Heat Wave: everyone takes 5,000 every 3s.',
+      tip: 'Heat waves\nHeat waves atop the Red Sands will deal damage over time to all competitors.',
     };
   if (launch)
     return {
       name: 'Turbulence',
       icon: 214981,
       text: tr('Launch {0}s', launch),
-      tip: 'Turbulence: everyone is launched into the air. Be on a feather for Blackfeather Boost and no fall damage.',
+      tip: 'Turbulence\nPlayers cast up into the air by turbulence will take damage upon being returned unceremoniously to the ground.\nBlack chocobo feathers grant a soft landing, nullifying the typical damage taken from turbulence.\nThose who do not wish to go flying can negate the effects of turbulence by using Guard.',
     };
   if (tornadoes)
     return {
       name: 'Turbulence',
       icon: 214981,
       text: tr('Tornadoes {0}s', tornadoes),
-      tip: 'Turbulence: the tornadoes hit for 15,000.',
+      tip: 'Twister\nStumbling into these twisters will result in damage and knockback.',
     };
   return undefined;
 };

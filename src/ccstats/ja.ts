@@ -565,8 +565,6 @@ const ja: Record<string, string> = {
   'Knocked out.': '戦闘不能です。',
   'Ready.': '使用できます。',
   '{0}s left.': '残り{0}秒。',
-  '{0} cooldown: {0} can be used every 30s. A knockout resets it.':
-    '{0}のリキャスト: {0}は30秒ごとに使えます。戦闘不能になるとリセットされます。',
   '{0} knocked out by {1}': '{0} が {1} に倒された',
   '{0} knocked out': '{0} が倒された',
   'No replay for this match.': 'この試合のリプレイはありません。',
@@ -609,137 +607,162 @@ const ja: Record<string, string> = {
   'Nobody took this one.': '誰も拾っていません。',
   'Launch {0}s': '乱気流 {0}秒',
   'Tornadoes {0}s': '竜巻 {0}秒',
-  'Heat Wave: everyone takes 5,000 every 3s.':
-    '灼熱波: 全員が3秒ごとに5,000ダメージを受けます。',
-  'Turbulence: everyone is launched into the air. Be on a feather for Blackfeather Boost and no fall damage.':
-    '乱気流: 全員が打ち上げられます。羽根に乗っていると強化効果が付き、落下ダメージもありません。',
-  'Turbulence: the tornadoes hit for 15,000.':
-    '乱気流: 竜巻に当たると15,000ダメージを受けます。',
-  'Turbulence: 15,000 a hit.': '竜巻: 1回15,000ダメージ。',
-  'Red Sands antlion: pulls in everyone in the large circle, then Devour for 99,999 in the small one.':
-    'アントリオン: 大きい円の中の全員を引き寄せ、小さい円に99,999ダメージの捕食。',
-  'Sabotender: 100,000 Needles, split between everyone in range.':
-    'サボテンダー: 針十万本。範囲内の人数で頭割り。',
-  'Acutender: a shield split between everyone in range.':
-    '鍼治療のサボテンダー: 範囲内の人数で分け合うバリア。',
-  'Clockwork yojimbo: Tsujigiri, about 100,000.':
-    'からくり用心棒: からくり辻斬、約100,000ダメージ。',
-  'Clockwork onmyoji: its gaze shrinks you for 15s. You are slower, deal about 90% less damage and take about 90% more.':
-    'からくり陰陽師: 視線を受けると15秒間小さくなります。移動が遅くなり、与ダメージが約90％下がり、被ダメージが約90％上がります。',
-  'Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.':
-    'ボム: 約4秒後に円の中へ落ちて30,000ダメージ。その約5秒後に爆発し、ステージ全体の東西と南北の直線に30,000ダメージ。壁も貫通します。',
-  'Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.':
-    'ボムの魂: 1スタックごとに与ダメージ+5％(30秒)とリミットゲージ。',
-  'Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.':
-    '回復の円: たまったときに中にいる全員が15,000回復し、リミットゲージも増えます。',
-  'Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.':
-    '黒チョコボの羽根: 乱気流のときに乗っていると強化効果が付き、落下ダメージもありません。',
-  'Green orb: Swift Sprint for 5s.': '緑の玉: 5秒間スーパースプリント。',
-  'Pile of gold: limit gauge.': '小判: リミットゲージが増えます。',
-  'Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is purple for the last 3s, and red when it flips.':
-    'どんでん返し: 誰かが乗ると約5秒後に作動し、上にいる全員が飛ばされて30,000ダメージを受けます。最後の3秒は紫、作動すると赤になります。',
-  'Geyser: hits for 15,000 and knocks back. The blue circles around it heal.':
-    '間欠泉: 15,000ダメージとノックバック。周りの青い円は回復します。',
 
   // Limit breaks and abilities in the replay
   Chocobastion: 'ウォール・オブ・ファット',
   Seraph: 'セラフィム',
   Bishop: 'ビショップ',
-  "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.":
-    'メソテース: 中にいる賢者の味方は、リュペーの付いた敵以外からダメージを受けません。中の敵には継続ダメージのリュペーが付きます。賢者は1度だけ移動できます。',
-  "Chocobastion: the pictomancer's party takes 25% less damage and gets 25% more from healing inside.":
-    'ウォール・オブ・ファット: 中にいるピクトマンサーの味方は、被ダメージが25％下がり、受ける回復が25％上がります。',
-  "Seraph: the scholar's party gets 10% more from healing actions inside. Seraph also casts Seraphic Veil on party members within 30 yalms.":
-    'セラフィム: 中にいる学者の味方は、受ける回復が10％上がります。セラフィムは30m以内の味方にセラフィックヴェールも使います。',
-  "Bishop Autoturret: about every 2 seconds it hits enemies inside and gives the machinist's party members inside a barrier.":
-    'オートタレット・ビショップ: 約2秒ごとに中の敵を攻撃し、中にいる機工士の味方にバリアを付けます。',
-  'Doton: damages enemies who enter. The ninja takes 15% less damage inside.':
-    '土遁の術: 入った敵にダメージを与えます。忍者は中で被ダメージが15％下がります。',
-  'Salted Earth: damage over time to enemies inside. The dark knight recovers HP and takes 20% less damage inside. Salt and Darkness hits and binds enemies in it.':
-    'ソルトアース: 中の敵に継続ダメージ。暗黒騎士は中でHPが回復し、被ダメージが20％下がります。ソルト・アンド・ダークは中の敵を攻撃し、バインドします。',
-  'Relentless Rush: keeps hitting enemies inside, and each hit makes them take 5% more damage, up to 25%. The gunbreaker takes 25% less.':
-    '連続剣: 中の敵を攻撃し続け、1回ごとに被ダメージを5％、最大25％まで上げます。ガンブレイカーは被ダメージが25％下がります。',
-  'Terminal Trigger: hits enemies inside at the end of Relentless Rush.':
-    'フィニッシュトリガー: 連続剣の最後に中の敵を攻撃します。',
-  'Celestial River: allies inside deal and heal 30% more, and enemies inside deal 30% less. It fades over 15 seconds.':
-    '星河一天: 中の味方は与ダメージと回復量が30％上がり、中の敵は与ダメージが30％下がります。効果は15秒かけて弱まります。',
-  'Contradance: seduces enemies inside for 2 seconds once the dance ends. Damage from the dancer adds 2 more, once.':
-    'コントラダンス: 踊り終わると、中の敵を2秒間誘惑します。踊り子がダメージを与えると、1度だけ2秒延びます。',
-  'Sky Shatter: hits enemies inside, for double within 5 yalms. The dragoon gets a barrier.':
-    'スカイシャッター: 中の敵を攻撃し、5m以内なら2倍のダメージ。竜騎士にはバリアが付きます。',
-  'Tenebrae Lemurum: enemies inside get Hysteria for 2 seconds.':
-    'レムール・テネブレー: 中の敵を2秒間恐慌にします。',
-  'Megaflare: Demi-Bahamut hits enemies inside for 20,000.':
-    'メガフレア: デミ・バハムートが中の敵に20,000ダメージを与えます。',
-  'Everlasting Flight: Demi-Phoenix heals allies inside over 18 seconds, with a larger heal once they fall below 25% HP.':
-    '不死鳥の翼: デミ・フェニックスが中の味方を18秒間回復し、HPが25％を下回ると大きく回復します。',
+
+  // Tooltips in the replay: abilities from the Japanese job guide
+  'Acutender\nUnleashes Therapeutic Needles upon all players in range, granting them a barrier effect. As the needles are split between affected players, the strength of the barrier granted to each player will change accordingly.':
+    '鍼治療のサボテンダー\n範囲内の全員に針治療を行い、バリアを付与する。針は範囲内の人数で分け合うため、バリア量は人数によって変わる。',
+  'Afflicted enemies are unable to act of their own free will.':
+    '恐怖で行動できなくなり、勝手に動いてしまう。',
+  'Bishop Autoturret\nDeploys an area of effect battle turret which will deliver auto-attacks to enemies within range with a potency of 8,000.\nAdditional Effect: Creates a barrier that absorbs damage equivalent to a heal of 8,000 potency':
+    'オートタレット・ビショップ\n継続的に周囲の敵に範囲魔法攻撃を実行する。\n威力：8000\n追加効果：周囲のパーティメンバーに一定量のダメージを防ぐバリアを張る。\nバリア量：8000',
+  'Black chocobo feather\nGrants players the following:\nA soft landing, nullifying the typical damage taken from turbulence.\nAn effect increasing attack speed and movement speed for a short time.\nA boost to the limit gauge.':
+    '黒チョコボの羽根\n取ると安全に着地でき、乱気流の落下ダメージを受けない。\nさらに短時間攻撃速度と移動速度が上昇し、リミットゲージが増える。',
+  'Bomb core\nGrants those who acquire it the following:\nAn effect increasing damage dealt for a short time. Stacks up to 10 times.\nA boost to the limit gauge.':
+    'ボムの魂\n取ると短時間与ダメージが上昇し(最大10スタック)、リミットゲージが増える。',
+  'Celestial River\nIncreases damage dealt and healing potency of self and nearby party members by 30%, while reducing damage dealt by nearby enemies by 30%.\nEffect is reduced by 10% every 5 seconds.':
+    '星河一天\n自身と周囲のパーティメンバーの与ダメージと回復効果を30％上昇させ、さらに自身の周囲の敵の与ダメージを30％減少させる。\nこれらの効果は、5秒ごとに10％ずつ低下する。',
+  'Chocobastion\nReduces damage taken by 25% while increasing HP recovered by healing actions by 25% for self and all party members within the area.':
+    'ウォール・オブ・ファット\n範囲内にいる自身およびパーティメンバーの被ダメージを25％軽減し、受けるＨＰ回復効果を25％上昇させる。',
+  'Clockwork Onmyoji\nThose unfortunate enough to meet its gaze will be greatly shrunk in size and suffer the following effects:\nSlower movement and lower inflicted damage.\nIncreased damage taken.':
+    'からくり陰陽師\n視線を受けたプレイヤーは小さくなり、与ダメージと移動速度が低下し、被ダメージが上昇する。',
+  'Clockwork Yojimbo\nObliterates its surroundings with strong physical damage upon arriving in the vicinity of the centerpoint, checkpoints, and goals.':
+    'からくり用心棒\n中央、チェックポイント、ゴールの付近に着くと、強力な物理攻撃を放つ。',
+  'Contradance\nAfflicts nearby enemies with Seduced.\nSeduced Effect: Renders targets unable to act of their own volition\nDuration: 2s\nDamage dealt by the dancer extends the effect duration by 2s. This effect can only be extended once.':
+    'コントラダンス\n自身の周囲の敵を誘惑する。\n誘惑効果：心奪われ行動できなくなり、勝手に動いてしまう。\n効果時間：2秒\n自身から誘惑状態の対象にダメージを与えると、誘惑の効果時間が2秒延長される。この効果は一度しか発動しない。',
+  "Creates a barrier that will nullify the next status affliction that can be removed by Purify.\nGrants Warden's Grace upon successfully removing or nullifying a status affliction.":
+    '次に受ける浄化で解除可能な状態異常を1つ防ぐバリアを張る。\n状態異常の解除かバリアで防ぐことに成功した場合、「時神の護り」が付与される。',
+  'Damage over time\nPotency: 9,000': '継続ダメージを受ける。\n威力：9000',
+  'Defeating an enemy under the effect of Death Link will grant Unsealed Seiton Tenchu, allowing a second execution of Seiton Tenchu.':
+    '死の連鎖の対象が戦闘不能になると、忍者に「星遁天誅実行可」が付与され、星遁天誅を再使用できる。',
+  'Unable to move.': '移動できない。',
+  "Doton\nCreates a patch of corrupted earth, dealing damage with a potency of 3,000 to any enemies who enter.\nReduces the ninja's damage taken by 15% while standing in the patch.":
+    '土遁の術\n範囲内に入った敵に継続ダメージを与える。\n威力：3000\n範囲内にいる自身の被ダメージを15％軽減する。',
+  'Eruption\nThe Volcanic Heart periodically erupts, scattering self-destructing bombs across the field. Those who fail to avoid their explosive radii will take damage.':
+    '噴火\n火山が定期的に噴火し、自爆するボムが飛び散る。爆発の範囲内にいるとダメージを受ける。',
+  'Everlasting Flight\nGradually restores own HP and the HP of all nearby party members.\nCure Potency: 4,000\nDuration: 18s\nAdditional Effect: Restores HP when HP falls below 25% or upon effect duration expiration\nCure Potency: 16,000':
+    '不死鳥の翼\n周囲のパーティメンバーのＨＰを継続回復する。\n回復力：4000\n効果時間：18秒\n対象のＨＰが25％を下回るか効果時間が経過すると、回復効果が発動する。\n回復力：16000',
+  "Forcibly transforms target into a diminutive creature, preventing them from using actions other than Purify.\nIncreases target's damage taken by 20%.":
+    'カッパもしくはポーキーに変身し、浄化以外のアクションを実行できない。\n受けるダメージが20％上昇する。',
+  'Geyser\nThe force of the geyser will deal damage to and knock back any who approach its center.':
+    '間欠泉\n中心に近づくとダメージを受け、ノックバックする。',
+  'Greatly increases player movement speed.': '移動速度が大きく上昇する。',
+  'Heat waves\nHeat waves atop the Red Sands will deal damage over time to all competitors.':
+    '灼熱波\n全員が継続ダメージを受ける。',
+  'A stifling magic is preventing the use of any actions.':
+    '沈黙してアクションを実行できない。',
+  'Increases damage dealt and healing potency by 10%, while also increasing movement speed by 25%.':
+    '与ダメージと回復効果を10％上昇させ、移動速度を25％上昇させる。',
+  'Increases damage dealt and healing potency by 20%.':
+    '与ダメージと回復効果を20％上昇させる。',
+  'Increases damage dealt and healing potency by 30%.\nEffect is reduced by 10% every 5 seconds.':
+    '与ダメージと回復効果を30％上昇させる。\nこの効果は、5秒ごとに10％ずつ低下する。',
+  'Increases damage dealt by 10% and movement speed by 25%.\nEffect also gradually fills the limit gauge when targets are in combat.':
+    '与ダメージを10％、移動速度を25％上昇させる。\nさらに、対象が戦闘状態の場合は、リミットゲージを継続増加させる。',
+  'Increases damage dealt by 10%.': '与ダメージを10％上昇させる。',
+  'Increases damage dealt by 15%.': '与ダメージを15％上昇させる。',
+  'Increases damage dealt by 25% and damage suffered by 15%.':
+    '与ダメージを25％上昇させる代わりに被ダメージが15％上昇する。',
+  'Increases damage dealt by 5%.': '与ダメージを5％上昇させる。',
+  'Increases damage dealt by 8%, while reducing damage taken by 8%.':
+    '与ダメージを8％上昇させ、被ダメージを8％軽減する。',
+  'Increases damage dealt.': '与ダメージを上昇させる。',
+  'Increases damage the red mage deals to target by 15% while lowering damage taken from target by 15%.':
+    '赤魔道士から対象に与えるダメージを15％上昇させ、さらに対象から受けるダメージを15％軽減させる。',
+  'Increases damage the samurai deals to this target by 15%.':
+    '侍から対象に与えるダメージを15％上昇させる。',
+  'Increases damage the samurai deals to this target by 25%.':
+    '侍から対象に与えるダメージを25％上昇させる。',
+  'Increases damage the viper deals to this target by 25%.':
+    'ヴァイパーから対象に与えるダメージを25％上昇させる。',
+  "Increases target's damage taken by 10%, while reducing HP recovered by healing actions by 15%.":
+    '受けるダメージを10％上昇させ、さらに受ける回復効果を15％減少させる。',
+  "Increases target's damage taken by 10%.": '受けるダメージを10％上昇させる。',
+  "Increases target's damage taken by 20%.": '受けるダメージを20％上昇させる。',
+  "Increases target's damage taken by 5%.": '受けるダメージを5％上昇させる。',
+  'Megaflare\nDeals unaspected damage with a potency of 20,000 to all nearby enemies.':
+    'メガフレア\n周囲の敵に範囲魔法攻撃。\n威力：20000',
+  'Mesotes\nParty members inside: Negates all damage from enemies who are not under the effect of Lype.\nEnemies inside: Lype, damage over time with a potency of 9,000.\nThe barrier can be relocated once before its effect expires.':
+    'メソテース\n範囲内のパーティメンバー：「リュペー」が付与されていない敵からのダメージを無効化する。\n範囲内の敵：「リュペー」による継続ダメージを受ける。威力：9000\n効果時間中に一度だけ、別の地点にシールドを生成しなおすことができる。',
+  'Most attacks cannot reduce your HP to less than 1, and you absorb 100% of weaponskill damage dealt as HP.':
+    '一部を除くすべての攻撃に対してＨＰが1より減ることがなくなる。さらに自身のウェポンスキルに与ダメージの100％分のＨＰを吸収する効果を付与する。',
+  'Negates all damage from enemies who are not under the effect of Lype.':
+    '「リュペー」が付与されていない敵からのダメージを無効化する。',
+  'Nullifies status afflictions that can be removed by Purify, as well as knockback and draw-in effects.':
+    '浄化で解除可能な状態異常とノックバック、引き寄せの効果を無効化する。',
+  'Pile of gold\nPlayers who get their hands on a pile of gold will enjoy a boost to the limit gauge.':
+    '小判\n取るとリミットゲージが増える。',
+  'Unable to execute actions.': 'アクションを実行できない。',
+  'Frozen solid and unable to execute actions.':
+    '凍りついてアクションを実行できない。',
+  'Red Sands Antlion\nDrags all players in range deep into the nest, rendering them immobile before erupting from the sands to deal massive damage.':
+    'アントリオン\n範囲内の全員を巣の奥へ引きずり込んで動けなくし、砂から飛び出して大ダメージを与える。',
+  'Reduces damage taken by 25% while increasing HP recovered by healing actions and movement speed by 25%.':
+    '被ダメージを25％軽減し、さらに受ける回復効果と移動速度を25％上昇させる。',
+  'Reduces damage taken by 33% and delivers an attack with a potency of 4,000 every time you suffer damage.\nAdditional Effect: Afflicts target with Kuzushi':
+    '被ダメージを33％軽減させ、かつ攻撃を受けた場合に反撃ダメージを与える。\n反撃威力：4000\n反撃効果：対象に「崩し」を付与する。',
+  'Reduces damage taken by 50% and grants immunity to Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, and knockback and draw-in effects.\nUnable to move while under the effect of Hardened Scales.':
+    '被ダメージを50％軽減させ、さらに浄化で解除可能な状態異常とノックバック、引き寄せの効果を無効化する。\n効果中は移動できない。',
+  'Reduces damage taken by 99% and grants immunity to Stun, Heavy, Bind, Silence, Deep Freeze, and knockback and draw-in effects.\nDuration: 4s\nRecast: 30s':
+    '受けるダメージを99％軽減させる。さらに、浄化で解除可能な状態異常とノックバック、引き寄せの効果を無効化する。\n効果時間：4秒\nリキャストタイム：30秒',
+  'Reduces damage taken by 99% and grants immunity to Stun, Heavy, Bind, Silence, Deep Freeze, and knockback and draw-in effects.\nMovement speed is reduced by 33% for the duration of this effect.':
+    '受けるダメージを99％軽減させる。さらに、浄化で解除可能な状態異常とノックバック、引き寄せの効果を無効化する。\n移動速度が33％低下する。',
+  'Reduces damage taken by 99% and grants immunity to Stun, Heavy, Bind, Silence, Deep Freeze, and knockback and draw-in effects.\nMovement speed is reduced by 33% for the duration of this effect.\nShield Smite and Chain Stratagem halve the defensive bonus of Guard.':
+    '受けるダメージを99％軽減させる。さらに、浄化で解除可能な状態異常とノックバック、引き寄せの効果を無効化する。\n移動速度が33％低下する。\nシールドスマイトと連環計は、防御の被ダメージ軽減効果を半減させる。',
+  'Movement speed is reduced.': '移動速度が低下する。',
+  "Relentless Rush\nUnleashes a flurry of blade strikes on nearby enemies, dealing damage over time with a potency of 4,500 and reducing damage taken by 25% until effect expires.\nAdditional Effect: Afflicts target with Relentless Shrapnel, increasing target's damage taken by 5%":
+    '連続剣\n自身の周囲の敵に継続的に範囲物理攻撃。\n威力：4500\n効果時間中は自身の被ダメージを25％軽減する。\n追加効果：対象の被ダメージを5％上昇させる。',
+  'Renders target unable to move.': '移動できない。',
+  'Renders targets unable to act of their own volition.\nDamage dealt by the dancer extends the effect duration by 2s. This effect can only be extended once.':
+    '心奪われ行動できなくなり、勝手に動いてしまう。\n踊り子からダメージを受けると、効果時間が2秒延長される。この効果は一度しか発動しない。',
+  'Renders you impervious to most attacks.':
+    '一部を除くすべてのダメージを無効化する。',
+  'Restores your HP and MP to maximum. Casting will be interrupted when damage is taken.':
+    '自身のＨＰとＭＰを全回復する。詠唱中に敵から攻撃を受けると、詠唱が中断される。',
+  "Rush to a target party member's side.\nAdditional Effect: Take all damage intended for the targeted party member\nDuration: 8s\nRecast: 30s":
+    'パーティメンバーひとりを対象として、対象の目前まで素早く移動する。\n追加効果：対象が受ける攻撃を肩代わりする。\n効果時間：8秒\nリキャストタイム：30秒',
+  'Sabotender\nUnleashes 100,000 Needles upon all players in range. As the needles are split between affected players, the damage dealt to each player will change accordingly.':
+    'サボテンダー\n範囲内の全員に針十万本を放つ。針は範囲内の人数で分け合うため、受けるダメージは人数によって変わる。',
+  "Salted Earth\nCreates a patch of salted earth, dealing unaspected damage over time to any enemies inside.\nPotency: 5,000\nAdditional Effect: Gradually restores the dark knight's HP and reduces damage taken by 20% while standing in the patch":
+    'ソルトアース\n範囲内に入った敵に継続ダメージを与える。\n威力：5000\n範囲内にいる自身のＨＰを継続回復し、さらに受けるダメージを20％軽減させる。',
+  'Sandpearl shroud\nPlayers standing in one of the small circular indicators on the ground will be granted HP recovery and a boost to the limit gauge.':
+    '回復の円\n地面の小さな円の中にいると、ＨＰが回復し、リミットゲージが増える。',
+  'Seraph\nAutomatically casts Seraphic Veil on party members within 30 yalms.\nAutomatically grants Seraphic Illumination to party members within 15 yalms.\nSeraphic Illumination Effect: Increases HP recovery via healing actions on self by 10%':
+    'セラフィム\n周囲30m以内にいるパーティメンバーにセラフィックヴェールを実行する。\n周囲15m以内にいるパーティメンバーに「セラフィックイルミネーション」を付与し続ける。\nセラフィックイルミネーション効果：受けるＨＰ回復効果を10％上昇させる。',
+  'Sky Shatter\nDelivers an attack with a potency of 16,000 to all nearby enemies.\nPotency is doubled when targets are within 5 yalms.\nAdditional Effect: Creates a barrier around self that absorbs damage equivalent to a heal of 24,000 potency':
+    'スカイシャッター\n周囲の敵に範囲物理攻撃を実行する。\n威力：16000\n対象との距離が5m以内の場合は、威力が2倍になる。\n追加効果：自身に一定量のダメージを防ぐバリアを張る。\nバリア量：回復力24000相当',
+  'Swift Sprint\nGreatly increases player movement speed.':
+    'スーパースプリント\n移動速度が大きく上昇する。',
+  'Tenebrae Lemurum\nAfflicts nearby enemies with Hysteria.\nHysteria Effect: Afflicted enemies are unable to act of their own free will\nDuration: 2s':
+    'レムール・テネブレー\n自身の周囲の敵に「恐慌」を付与する。\n恐慌効果：恐怖で行動できなくなり、勝手に動いてしまう。\n効果時間：2秒',
+  'Terminal Trigger\nDelivers an attack with a potency of 12,000 to all nearby enemies.\nAdditional Effect: Stun for 3s':
+    'フィニッシュトリガー\n自身の周囲の敵に範囲物理攻撃。\n威力：12000\n追加効果：対象をスタンさせる。\n効果時間：3秒',
+  'The paladin takes all damage intended for the targeted party member.':
+    'ナイトが攻撃を肩代わりする。',
+  'Trick floor\nStanding upon a trick floor for too long will trigger a Tatami Twist, launching the unwitting loiterer into the air and inflicting damage.':
+    'どんでん返し\n長く乗っていると作動し、打ち上げられてダメージを受ける。',
+  'Turbulence\nPlayers cast up into the air by turbulence will take damage upon being returned unceremoniously to the ground.\nBlack chocobo feathers grant a soft landing, nullifying the typical damage taken from turbulence.\nThose who do not wish to go flying can negate the effects of turbulence by using Guard.':
+    '乱気流\n打ち上げられたプレイヤーは、着地時にダメージを受ける。\n黒チョコボの羽根に乗っていると安全に着地でき、ダメージを受けない。\n防御を使うと、乱気流の効果を無効化できる。',
+  'Twister\nStumbling into these twisters will result in damage and knockback.':
+    '竜巻\n触れるとダメージを受け、ノックバックする。',
+  '{0} cooldown': '{0}のリキャスト',
 
   // Statuses in the replay
   'Guard, halved': '防御［弱］',
-  'Damage taken is reduced. All Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, knockback, and draw-in effects are nullified. Movement speed is reduced.':
-    '被ダメージが軽減され、スタン、ヘヴィ、バインド、沈黙、睡眠、氷結、ノックバック、引き寄せを無効化する。移動速度は低下する。',
   'Nullifying status afflictions that can be removed by Purify.':
     '浄化で解除できる弱体効果を無効化する。',
   'Nullifying status afflictions that can be removed by Purify, as well as knockback and draw-in effects.':
     '浄化で解除できる弱体効果と、ノックバック、引き寄せを無効化する。',
-  'Damage taken is increased.': '被ダメージが上昇する。',
-  'Damage dealt is increased.': '与ダメージが上昇する。',
-  'Damage dealt and potency of HP restoration actions are increased.':
-    '与ダメージとHP回復量が上昇する。',
   'Damage dealt and potency of HP restoration actions are increased. Movement speed is also increased.':
     '与ダメージとHP回復量が上昇し、移動速度も上がる。',
-  'Transfiguration magicks have changed your form. Unable to execute actions and damage taken is increased.':
-    '姿を変えられ、アクションを実行できず、被ダメージが上昇する。',
-  'Impervious to most attacks.': '一部を除くすべての攻撃を無効化する。',
-  'Most attacks cannot reduce your HP to less than 1. HP is restored with each weaponskill successfully delivered.':
-    '一部を除く攻撃ではHPが1未満にならない。ウェポンスキルが命中するとHPを回復する。',
-  'Damage taken is reduced while countering attacks.':
-    '被ダメージが軽減され、攻撃に反撃する。',
-  'Though unable to move, damage taken is reduced. All Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, knockback, and draw-in effects are nullified.':
-    '移動できないが被ダメージが軽減され、スタン、ヘヴィ、バインド、沈黙、睡眠、氷結、ノックバック、引き寄せを無効化する。',
-  'Negating all damage from enemies not under the effect of Lype.':
-    'リュペーの付いていない敵からのダメージを無効化する。',
-  'Sustaining damage over time. Can damage enemies with Mesotes.':
-    '継続ダメージを受ける。メソテースの付いた敵にダメージを与えられる。',
-  'Under the protection of a party member.': '味方にかばわれている。',
-  'Damage taken is reduced while HP recovered via healing actions is increased. Movement speed is also increased.':
-    '被ダメージが軽減され、受けるHP回復量と移動速度が上昇する。',
-  'Grants the ninja who applied this effect Unsealed Seiton Tenchu if defeated before effect expires.':
-    '効果中に倒されると、付与した忍者に星遁天誅実行可が付く。',
-  'Unable to execute actions.': 'アクションを実行できない。',
-  'A stifling magic is preventing the use of any actions.':
-    '沈黙してアクションを実行できない。',
-  'Frozen solid and unable to execute actions.':
-    '凍りついてアクションを実行できない。',
-  'Unable to act on your own free will.': '自分の意思で行動できない。',
-  'Enthralled by an irresistible force and unable to act of your own volition.':
-    '誘惑され、自分の意思で行動できない。',
-  'Unable to move or execute actions.': '移動もアクションもできない。',
-  'Unable to move.': '移動できない。',
-  'Movement speed is reduced.': '移動速度が低下する。',
-  'Movement speed is increased.': '移動速度が上昇する。',
-  'Damage taken is increased while HP recovered via healing actions is reduced.':
-    '被ダメージが上昇し、受けるHP回復量が低下する。',
-  'Damage taken from the samurai who applied this effect is increased.':
-    '付与した侍からの被ダメージが上昇する。',
-  'Damage taken from the red mage who applied this effect is increased while damage dealt to said red mage is reduced.':
-    '付与した赤魔道士からの被ダメージが上昇し、その赤魔道士への与ダメージが低下する。',
-  'Damage taken from the viper who applied this effect is increased.':
-    '付与したヴァイパーからの被ダメージが上昇する。',
-  'Damage dealt and damage taken are increased.':
-    '与ダメージと被ダメージが上昇する。',
-  'Damage dealt and movement speed is increased. Limit gauge is gradually filling.':
-    '与ダメージと移動速度が上昇し、リミットゲージが少しずつ増える。',
-  'Damage dealt is increased while damage taken is reduced.':
-    '与ダメージが上昇し、被ダメージが軽減される。',
   'Shrunk to a fraction of your normal size. Damage dealt and movement speed are reduced, while damage taken is increased.':
     '体が小さくなり、与ダメージと移動速度が低下し、被ダメージが上昇する。',
   'Movement speed is increased while weaponskill and spell cast and recast time are reduced.':
     '移動速度が上昇し、ウェポンスキルと魔法のキャストとリキャストが短くなる。',
-  'Damage dealt is increased by 5% a stack, up to 10 stacks.':
-    '1スタックごとに与ダメージが5％上昇する。最大10スタック。',
-  'Restores HP and MP to maximum when the cast finishes.':
-    '詠唱が終わるとHPとMPを最大まで回復する。',
   Website: 'ウェブサイト',
   "Uploads the scoreboard, advanced stats, 2D replay, timeline, graphs, actions and your rank for ranked Crystalline Conflict matches from Season 12 on.\n\nAll ten players' character names are public on the website.\n\nChat, account IDs and other game modes are never uploaded.":
     'シーズン12以降のクリスタルコンフリクト（ランクマッチ）のスコアボード、詳細データ、2Dリプレイ、タイムライン、グラフ、アクション、自分のランクをアップロードします。\n\n参加した10人全員のキャラクター名がウェブサイトで公開されます。\n\nチャット、アカウントID、他のコンテンツは一切送信されません。',

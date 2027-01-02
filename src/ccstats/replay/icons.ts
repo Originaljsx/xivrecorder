@@ -20,96 +20,102 @@ const CELESTIAL_RIVER = 3105;
 /** From the bomb orbs on Volcanic Heart. */
 const HARDCORE = 2994;
 
-const GUARD_TIP =
-  'Damage taken is reduced. All Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, knockback, and draw-in effects are nullified. Movement speed is reduced.';
-const NO_AILMENTS_TIP =
-  'Nullifying status afflictions that can be removed by Purify';
-const TAKES_MORE = 'Damage taken is increased.';
-const DEALS_MORE = 'Damage dealt is increased.';
-const HEALS_MORE =
-  'Damage dealt and potency of HP restoration actions are increased.';
-
 const MIRACLE: IconInfo = {
   id: MIRACLE_OF_NATURE,
   name: 'Miracle of Nature',
   icon: 214979,
-  tip: 'Transfiguration magicks have changed your form. Unable to execute actions and damage taken is increased.',
+  tip: "Forcibly transforms target into a diminutive creature, preventing them from using actions other than Purify.\nIncreases target's damage taken by 20%.",
 };
 
 /** All of these are in the order they're shown. */
 const STATUSES: IconInfo[] = [
-  { id: GUARD, name: 'Guard', icon: 214890, tip: GUARD_TIP },
-  { id: HALVED_GUARD, name: 'Guard, halved', icon: 214715, tip: GUARD_TIP },
+  {
+    id: GUARD,
+    name: 'Guard',
+    icon: 214890,
+    tip: 'Reduces damage taken by 99% and grants immunity to Stun, Heavy, Bind, Silence, Deep Freeze, and knockback and draw-in effects.\nMovement speed is reduced by 33% for the duration of this effect.',
+  },
+  {
+    id: HALVED_GUARD,
+    name: 'Guard, halved',
+    icon: 214715,
+    tip: 'Reduces damage taken by 99% and grants immunity to Stun, Heavy, Bind, Silence, Deep Freeze, and knockback and draw-in effects.\nMovement speed is reduced by 33% for the duration of this effect.\nShield Smite and Chain Stratagem halve the defensive bonus of Guard.',
+  },
   {
     id: 1302,
     name: 'Hallowed Ground',
     icon: 212504,
     seconds: 10,
-    tip: 'Impervious to most attacks.',
+    tip: 'Renders you impervious to most attacks.',
   },
   {
     id: 3039,
     name: 'Undead Redemption',
     icon: 213124,
     seconds: 10,
-    tip: 'Most attacks cannot reduce your HP to less than 1. HP is restored with each weaponskill successfully delivered.',
+    tip: 'Most attacks cannot reduce your HP to less than 1, and you absorb 100% of weaponskill damage dealt as HP.',
   },
   {
     id: 1240,
     name: 'Chiten',
     icon: 214820,
     seconds: 4,
-    tip: 'Damage taken is reduced while countering attacks.',
+    tip: 'Reduces damage taken by 33% and delivers an attack with a potency of 4,000 every time you suffer damage.\nAdditional Effect: Afflicts target with Kuzushi',
   },
   {
     id: 4096,
     name: 'Snake Scales',
     icon: 214992,
-    tip: 'Though unable to move, damage taken is reduced. All Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, knockback, and draw-in effects are nullified.',
+    tip: 'Reduces damage taken by 50% and grants immunity to Stun, Heavy, Bind, Silence, Half-asleep, Sleep, Deep Freeze, and knockback and draw-in effects.\nUnable to move while under the effect of Hardened Scales.',
   },
   {
     id: 3119,
     name: 'Mesotes',
     icon: 214911,
-    tip: 'Negating all damage from enemies not under the effect of Lype.',
+    tip: 'Negates all damage from enemies who are not under the effect of Lype.',
   },
   {
     id: 3120,
     name: 'Lype',
     icon: 214912,
-    tip: 'Sustaining damage over time. Can damage enemies with Mesotes.',
+    tip: 'Damage over time\nPotency: 9,000',
   },
   {
     id: 1301,
     name: 'Guardian',
     icon: 212502,
-    tip: 'Under the protection of a party member.',
+    tip: 'The paladin takes all damage intended for the targeted party member.',
   },
   {
     id: PAEAN,
     name: "The Warden's Paean",
     icon: 212611,
-    tip: `${NO_AILMENTS_TIP}.`,
+    tip: "Creates a barrier that will nullify the next status affliction that can be removed by Purify.\nGrants Warden's Grace upon successfully removing or nullifying a status affliction.",
   },
   {
     id: WARDENS_GRACE,
     name: "Warden's Grace",
     icon: 212618,
-    tip: 'Damage taken is reduced while HP recovered via healing actions is increased. Movement speed is also increased.',
+    tip: 'Reduces damage taken by 25% while increasing HP recovered by healing actions and movement speed by 25%.',
   },
   {
     id: 3248,
     name: 'Resilience',
     icon: 214891,
-    tip: `${NO_AILMENTS_TIP}, as well as knockback and draw-in effects.`,
+    tip: 'Nullifies status afflictions that can be removed by Purify, as well as knockback and draw-in effects.',
   },
   {
     id: 3191,
     name: 'Death Link',
     icon: 214944,
-    tip: 'Grants the ninja who applied this effect Unsealed Seiton Tenchu if defeated before effect expires.',
+    tip: 'Defeating an enemy under the effect of Death Link will grant Unsealed Seiton Tenchu, allowing a second execution of Seiton Tenchu.',
   },
-  { id: 1343, name: 'Stun', icon: 215004, tip: 'Unable to execute actions.' },
+  {
+    id: 1343,
+    name: 'Stun',
+    icon: 215004,
+    tip: 'Unable to execute actions.',
+  },
   {
     id: 1347,
     name: 'Silence',
@@ -127,101 +133,176 @@ const STATUSES: IconInfo[] = [
     id: 3023,
     name: 'Hysteria',
     icon: 215552,
-    tip: 'Unable to act on your own free will.',
+    tip: 'Afflicted enemies are unable to act of their own free will.',
   },
   {
     id: 3024,
     name: 'Seduced',
     icon: 214889,
-    tip: 'Enthralled by an irresistible force and unable to act of your own volition.',
+    tip: 'Renders targets unable to act of their own volition.\nDamage dealt by the dancer extends the effect duration by 2s. This effect can only be extended once.',
   },
   {
     id: 3174,
     name: 'Meteodrive',
     icon: 214933,
-    tip: 'Unable to move or execute actions.',
+    tip: 'Renders target unable to move.',
   },
-  { id: 1345, name: 'Bind', icon: 215003, tip: 'Unable to move.' },
+  {
+    id: 1345,
+    name: 'Bind',
+    icon: 215003,
+    tip: 'Unable to move.',
+  },
   { id: 1344, name: 'Heavy', icon: 215002, tip: 'Movement speed is reduced.' },
 ];
 
 /** Raise the damage a player deals or takes. */
 const AMPS: IconInfo[] = [
   MIRACLE,
-  { id: 3154, name: 'Chain Saw', icon: 214923, tip: TAKES_MORE },
-  { id: 3053, name: 'Relentless Shrapnel', icon: 218046, tip: TAKES_MORE },
-  { id: 4283, name: 'Shield Smite', icon: 214716, tip: TAKES_MORE },
-  { id: 3029, name: 'Onslaught', icon: 214895, tip: TAKES_MORE },
-  { id: 1406, name: 'Chain Stratagem', icon: 212809, tip: TAKES_MORE },
-  { id: 1451, name: 'Lord of Crowns', icon: 214841, tip: TAKES_MORE },
-  { id: 3113, name: 'Toxikon', icon: 214908, tip: TAKES_MORE },
-  { id: 4303, name: 'Dokumori', icon: 214726, tip: TAKES_MORE },
+  {
+    id: 3154,
+    name: 'Chain Saw',
+    icon: 214923,
+    tip: "Increases target's damage taken by 20%.",
+  },
+  {
+    id: 3053,
+    name: 'Relentless Shrapnel',
+    icon: 218046,
+    tip: "Increases target's damage taken by 5%.",
+  },
+  {
+    id: 4283,
+    name: 'Shield Smite',
+    icon: 214716,
+    tip: "Increases target's damage taken by 10%.",
+  },
+  {
+    id: 3029,
+    name: 'Onslaught',
+    icon: 214895,
+    tip: "Increases target's damage taken by 10%.",
+  },
+  {
+    id: 1406,
+    name: 'Chain Stratagem',
+    icon: 212809,
+    tip: "Increases target's damage taken by 10%.",
+  },
+  {
+    id: 1451,
+    name: 'Lord of Crowns',
+    icon: 214841,
+    tip: "Increases target's damage taken by 10%.",
+  },
+  {
+    id: 3113,
+    name: 'Toxikon',
+    icon: 214908,
+    tip: "Increases target's damage taken by 10%.",
+  },
+  {
+    id: 4303,
+    name: 'Dokumori',
+    icon: 214726,
+    tip: "Increases target's damage taken by 10%.",
+  },
   {
     id: 4111,
     name: 'Clawed Muse',
     icon: 214707,
-    tip: 'Damage taken is increased while HP recovered via healing actions is reduced.',
+    tip: "Increases target's damage taken by 10%, while reducing HP recovered by healing actions by 15%.",
   },
   {
     id: 3202,
     name: 'Kuzushi',
     icon: 214954,
-    tip: 'Damage taken from the samurai who applied this effect is increased.',
+    tip: 'Increases damage the samurai deals to this target by 25%.',
   },
   {
     id: 4306,
     name: 'Debana',
     icon: 214729,
-    tip: 'Damage taken from the samurai who applied this effect is increased.',
+    tip: 'Increases damage the samurai deals to this target by 15%.',
   },
   {
     id: 3242,
     name: 'Monomachy',
     icon: 214822,
-    tip: 'Damage taken from the red mage who applied this effect is increased while damage dealt to said red mage is reduced.',
+    tip: 'Increases damage the red mage deals to target by 15% while lowering damage taken from target by 15%.',
   },
   {
     id: 4099,
     name: 'Noxious Gnash',
     icon: 214995,
-    tip: 'Damage taken from the viper who applied this effect is increased.',
+    tip: 'Increases damage the viper deals to this target by 25%.',
   },
   {
     id: 3177,
     name: 'Life of the Dragon',
     icon: 214935,
-    tip: 'Damage dealt and damage taken are increased.',
+    tip: 'Increases damage dealt by 25% and damage suffered by 15%.',
   },
   {
     id: CELESTIAL_RIVER,
     name: 'Celestial River',
     icon: 218327,
-    tip: HEALS_MORE,
+    tip: 'Increases damage dealt and healing potency by 30%.\nEffect is reduced by 10% every 5 seconds.',
   },
   {
     id: 3145,
     name: "Heroes' Fantasia",
     icon: 214915,
-    tip: 'Damage dealt and movement speed is increased. Limit gauge is gradually filling.',
+    tip: 'Increases damage dealt by 10% and movement speed by 25%.\nEffect also gradually fills the limit gauge when targets are in combat.',
   },
-  { id: 3139, name: 'Frontline March', icon: 212602, tip: DEALS_MORE },
-  { id: 4119, name: 'Star Prism', icon: 213812, tip: DEALS_MORE },
-  { id: 3093, name: 'Desperate Measures', icon: 212816, tip: DEALS_MORE },
+  {
+    id: 3139,
+    name: 'Frontline March',
+    icon: 212602,
+    tip: 'Increases damage dealt by 5%.',
+  },
+  {
+    id: 4119,
+    name: 'Star Prism',
+    icon: 213812,
+    tip: 'Increases damage dealt by 10%.',
+  },
+  {
+    id: 3093,
+    name: 'Desperate Measures',
+    icon: 212816,
+    tip: 'Increases damage dealt by 10%.',
+  },
   {
     id: 2282,
     name: 'Embolden',
     icon: 213409,
-    tip: 'Damage dealt is increased while damage taken is reduced.',
+    tip: 'Increases damage dealt by 8%, while reducing damage taken by 8%.',
   },
-  { id: 2022, name: 'Saber Dance', icon: 214859, tip: DEALS_MORE },
-  { id: 1991, name: 'Sword Oath', icon: 212505, tip: DEALS_MORE },
+  {
+    id: 2022,
+    name: 'Saber Dance',
+    icon: 214859,
+    tip: 'Increases damage dealt by 10%.',
+  },
+  {
+    id: 1991,
+    name: 'Sword Oath',
+    icon: 212505,
+    tip: 'Increases damage dealt by 15%.',
+  },
   {
     id: 3042,
     name: 'No Mercy',
     icon: 213601,
-    tip: `${HEALS_MORE} Movement speed is also increased.`,
+    tip: 'Increases damage dealt and healing potency by 10%, while also increasing movement speed by 25%.',
   },
-  { id: 4109, name: 'Pom Muse', icon: 214705, tip: HEALS_MORE },
+  {
+    id: 4109,
+    name: 'Pom Muse',
+    icon: 214705,
+    tip: 'Increases damage dealt and healing potency by 20%.',
+  },
 ];
 
 /** From the arena's events. */
@@ -242,13 +323,13 @@ const ARENA: IconInfo[] = [
     id: 4385,
     name: 'Swift Sprint',
     icon: 214980,
-    tip: 'Movement speed is increased.',
+    tip: 'Greatly increases player movement speed.',
   },
   {
     id: HARDCORE,
     name: 'Hardcore',
     icon: 217670,
-    tip: 'Damage dealt is increased by 5% a stack, up to 10 stacks.',
+    tip: 'Increases damage dealt.',
   },
 ];
 
@@ -325,7 +406,7 @@ export const playerIconsAt = (
     icons.push({
       name: 'Standard-issue Elixir',
       icon: ELIXIR_ICON,
-      tip: 'Restores HP and MP to maximum when the cast finishes.',
+      tip: 'Restores your HP and MP to maximum. Casting will be interrupted when damage is taken.',
       left: wholeSeconds(cast.from + ELIXIR_CAST_MS - t),
     });
   }

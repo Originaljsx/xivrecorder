@@ -348,7 +348,7 @@ describe('limit gauge', () => {
 const tips = (m: ReplayModel, t: number, options: Partial<ViewOptions>) => [
   ...new Set(
     itemsAt(m, t, { ...DEFAULT_OPTIONS, ...options }).flatMap(
-      ({ tip }) => tip?.split(':')[0] ?? [],
+      ({ tip }) => tip?.split('\n')[0] ?? [],
     ),
   ),
 ];
@@ -510,7 +510,7 @@ describe('arena markers', () => {
       ],
     });
     // The bomb is gone by the second one.
-    expect(tips(m, 21_000, {})).toEqual(['Bomb core', 'Trick floor']);
+    expect(tips(m, 21_000, {})).toEqual(['Eruption', 'Trick floor']);
     expect(tips(m, 31_000, {})).toEqual(['Trick floor']);
     expect(tips(m, 21_000, { arena: false })).toEqual([]);
     const mat = get(itemsAt(m, 31_000, DEFAULT_OPTIONS), -1);
