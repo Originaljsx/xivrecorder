@@ -22,6 +22,7 @@ import { useSettings } from './settings';
 import SettingsWindow, { type Tab as SettingsTab } from './SettingsWindow';
 import Summary from './Summary';
 import { parseJson, trust } from '../trust';
+import { useWaiting } from '../oldLogs';
 import { ShareQuestion } from '../upload/WebsiteSettings';
 
 const TABS = [
@@ -160,6 +161,26 @@ const LanguageSwitch = () => (
   </span>
 );
 
+/** Read in a moment, so it's not worth a line. */
+const FEW = 10;
+
+/** `left` is how many matches aren't in the list. */
+const LogStatus = ({ left }: { left: number }) => {
+  const waiting = useWaiting();
+  if (waiting > FEW)
+    return (
+      <div className="im-disabled">
+        {t('Reading matches from the logs: {0} left', waiting)}
+      </div>
+    );
+  if (!left) return null;
+  return (
+    <div className="im-disabled">
+      {t("Matches left out because the log doesn't say who won: {0}", left)}
+    </div>
+  );
+};
+
 /** Same layout as the plugin's window. */
 const StatsPage = () => {
   const all = useMatches();
@@ -180,14 +201,7 @@ const StatsPage = () => {
             {t('Choose the log folder of ACT or IINACT in the settings.')}
           </div>
         )}
-        {left > 0 && (
-          <div className="im-disabled">
-            {t(
-              "Matches left out because the log doesn't say who won: {0}",
-              left,
-            )}
-          </div>
-        )}
+        <LogStatus left={left} />
         {matches ? (
           <Tracker matches={matches} />
         ) : (

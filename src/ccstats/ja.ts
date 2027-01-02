@@ -164,6 +164,8 @@ const ja: Record<string, string> = {
   'Post game statistics unavailable.': '試合結果のデータがありません。',
   'Scores are added up from the log and can be slightly off.':
     'スコアはログから集計しているため、わずかな誤差が出ることがあります。',
+  'Reading matches from the logs: {0} left':
+    'ログから試合を読み込み中: 残り{0}試合',
   "Matches left out because the log doesn't say who won: {0}":
     'ログから勝敗が分からないため表示されない試合: {0}',
   "This log doesn't have the crystal's position, so it isn't shown.":
